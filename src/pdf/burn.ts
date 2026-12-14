@@ -1,0 +1,310 @@
+/**
+ * Burning ink into a page.
+ *
+ * The drawing rules of the workbench and the drawing rules of the export have
+ * to agree down to the last point, so both use the same geometry: a layer
+ * keeps its placement in PDF user space and the direction of its text as an
+ * angle in the same space.
+ *
+ * A page that keeps its `/Rotate` entry is drawn in user space. A page that
+ * was flattened for a redaction carries the displayed sheet instead, so the
+ * same layer is drawn in displayed space there.
+ */
+import { degrees, rgb } from '@cantoo/pdf-lib';
+import type { PDFPage } from '@cantoo/pdf-lib';
+
+import { burnLines, centredBaseline, lineHeight, textAnchor, textUp } from '../core/burn';
+import { parseHexColor } from '../core/color';
+import type { FaceWeight } from '../core/faces';
+import { displayedRect, displayedToUser, userToDisplayed } from '../core/frame';
+import type { PageBox } from '../core/frame';
+import type { BurnLayer, Point, Rect } from '../core/types';
+import { corners, drawPolygon, drawStrokes } from './burnShapes';
+import { carriedFor, widthOfText } from './faces';
+import type { BurnFonts } from './faces';
+import { drawShaped } from './shapedInk';
+
+/** The space a layer is drawn in. */
+export type BurnSpace = 'user' | 'displayed';
+
+/**
+ * Burns every layer of a page into it.
+ *
+ * A layer with a number that is not one is left out: pdf-lib would write the
+ * word `NaN` or `Infinity`, or stop at it. The other layers of the page are
+ * burned all the same.
+ */
+export function drawBurns(
+  page: PDFPage,
+  burns: readonly BurnLayer[],
+  box: PageBox,
+  rotation: number,
+  fonts: BurnFonts,
+  space: BurnSpace,
+): void {
+  /** Displayed space into the space the layer is drawn in. */
+  const fromCanonical = (point: Point): Point =>
+    space === 'displayed' ? point : displayedToUser(box, rotation, point);
+
+  /** User space into the space the layer is drawn in. */
+  const fromUser = (point: Point): Point =>
+    space === 'displayed' ? userToDisplayed(box, rotation, point) : point;
+
+  for (const burn of burns) {
+    if (!isFiniteBurn(burn)) continue;
+
+    const canonical = displayedRect(box, rotation, burn.rect);
+    const canonicalAngle = burn.angle - rotation;
+    const angle = space === 'displayed' ? canonicalAngle : burn.angle;
+
+    switch (burn.kind) {
+      case 'text':
+        drawText(
+          page,
+          burn,
+          fromUser(textAnchor(burn.rect, burn.angle, burn.fontSize)),
+          angle,
+          fonts,
+          'regular',
+        );
+        break;
+
+      case 'stamp': {
+        const strokeColor = parseHexColor(burn.color);
+        drawPolygon(page, corners(canonical).map(fromCanonical), {
+          stroke: strokeColor,
+          lineWidth: 1.8,
+        });
+        const gap = Math.min(3.5, Math.min(canonical.width, canonical.height) * 0.14);
+        if (canonical.width > 16 && canonical.height > 14 && gap >= 1) {
+          drawPolygon(
+            page,
+            corners({
+              x: canonical.x + gap,
+              y: canonical.y + gap,
+              width: canonical.width - gap * 2,
+              height: canonical.height - gap * 2,
+            }).map(fromCanonical),
+            { stroke: strokeColor, lineWidth: 0.75 },
+          );
+        }
+        drawStampText(page, burn, canonical, canonicalAngle, angle, fromCanonical, fonts);
+        break;
+      }
+
+      case 'watermark':
+        drawCentred(page, burn, pageRect(box, rotation), canonicalAngle, angle, fromCanonical, fonts, 'bold');
+        break;
+
+      case 'signature':
+        if (burn.strokes.length > 0) {
+          drawStrokes(page, burn.strokes, fromUser, burn.color);
+        } else {
+          drawText(
+            page,
+            burn,
+            fromUser(textAnchor(burn.rect, burn.angle, burn.fontSize)),
+            angle,
+            fonts,
+            'oblique',
+          );
+        }
+        break;
+
+      case 'redaction':
+        // A redaction is opaque by definition: anything less would leave the
+        // ink below it readable.
+        drawPolygon(page, corners(canonical).map(fromCanonical), { fill: [0, 0, 0] });
+        break;
+    }
+  }
+}
+
+/**
+ * Whether every number a layer is placed by is one: its rectangle, its
+ * angle, its font size, its opacity, the points of its strokes.
+ *
+ * Exported so that the export can report a layer it had to leave out.
+ */
+export function isFiniteBurn(burn: BurnLayer): boolean {
+  const { x, y, width, height } = burn.rect;
+  const numbers = [x, y, width, height, burn.angle, burn.fontSize, burn.opacity];
+  for (const stroke of burn.strokes) {
+    for (const point of stroke) numbers.push(point.x, point.y);
+  }
+  return numbers.every(Number.isFinite);
+}
+
+/**
+ * The whole sheet in displayed space.
+ */
+function pageRect(box: PageBox, rotation: number): Rect {
+  const points = corners(box).map((corner) => userToDisplayed(box, rotation, corner));
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  return { x: minX, y: minY, width: Math.max(...xs) - minX, height: Math.max(...ys) - minY };
+}
+
+/**
+ * Draws a text block that starts at a baseline.
+ *
+ * Each line is drawn with the face it carries — the standard font of the
+ * weight, or the face of the alphabet the line reaches past it. A line whose
+ * face shapes its letters is written by that shaper, glyph by glyph, because
+ * no run of the format draws a letter whose shape depends on its neighbours.
+ * The lines below stand where they stood before.
+ */
+function drawText(
+  page: PDFPage,
+  burn: BurnLayer,
+  anchor: Point,
+  angle: number,
+  fonts: BurnFonts,
+  weight: FaceWeight,
+): void {
+  const lines = burnLines(burn.text);
+  if (lines.length === 0) return;
+
+  const up = textUp(angle);
+  const step = lineHeight(burn.fontSize);
+  const color = parseHexColor(burn.color);
+
+  lines.forEach((line, index) => {
+    if (line.length === 0) return;
+    const x = anchor.x - index * step * up.x;
+    const y = anchor.y - index * step * up.y;
+    const carried = carriedFor(line, fonts, weight);
+    if (carried?.shaper) {
+      drawShaped(page, carried.shaper, line, {
+        x,
+        y,
+        size: burn.fontSize,
+        angle,
+        color,
+        opacity: burn.opacity,
+      });
+      return;
+    }
+    page.drawText(line, {
+      x,
+      y,
+      size: burn.fontSize,
+      font: carried?.font ?? fonts[weight],
+      color: rgb(...color),
+      rotate: degrees(angle),
+      opacity: burn.opacity,
+    });
+  });
+}
+
+/**
+ * Draws a text block that sits in the middle of a rectangle.
+ *
+ * The layout is worked out in displayed space, because that is the frame the
+ * rectangle was drawn in; the result is then mapped into the space of the
+ * page. The width is measured with the faces the text will draw with, so the
+ * layer sits in the middle of the place its faces say it does.
+ */
+function drawCentred(
+  page: PDFPage,
+  burn: BurnLayer,
+  area: Rect,
+  canonicalAngle: number,
+  angle: number,
+  fromCanonical: (point: Point) => Point,
+  fonts: BurnFonts,
+  weight: FaceWeight,
+): void {
+  const lines = burnLines(burn.text);
+  if (lines.length === 0) return;
+
+  const width = widthOfText(lines[0] ?? '', fonts, weight, burn.fontSize);
+  const anchor = fromCanonical(
+    centredBaseline(area, canonicalAngle, width, burn.fontSize, lines.length),
+  );
+
+  drawText(page, { ...burn, text: lines.join('\n') }, anchor, angle, fonts, weight);
+}
+
+function fitFontSize(
+  text: string,
+  desired: number,
+  maxWidth: number,
+  fonts: BurnFonts,
+  weight: FaceWeight,
+  minSize: number,
+): number {
+  const lines = burnLines(text);
+  const widest = Math.max(1, ...lines.map((line) => widthOfText(line, fonts, weight, desired)));
+  if (widest <= maxWidth) return desired;
+  return Math.max(minSize, Math.floor(((desired * maxWidth) / widest) * 10) / 10);
+}
+
+function drawStampText(
+  page: PDFPage,
+  burn: BurnLayer,
+  canonical: Rect,
+  canonicalAngle: number,
+  angle: number,
+  fromCanonical: (point: Point) => Point,
+  fonts: BurnFonts,
+): void {
+  const innerWidth = Math.max(20, canonical.width - 14);
+  const sub = burn.subline?.trim() ?? '';
+  if (!sub) {
+    const fitted = fitFontSize(
+      burn.text,
+      Math.min(burn.fontSize, Math.max(8, canonical.height * 0.56)),
+      innerWidth,
+      fonts,
+      'bold',
+      7,
+    );
+    drawCentred(page, { ...burn, fontSize: fitted }, canonical, canonicalAngle, angle, fromCanonical, fonts, 'bold');
+    return;
+  }
+
+  const maxTitleHeight = Math.max(8, canonical.height * 0.36);
+  const titleSize = fitFontSize(
+    burn.text,
+    Math.min(burn.fontSize, maxTitleHeight),
+    innerWidth,
+    fonts,
+    'bold',
+    7,
+  );
+  const subSize = fitFontSize(
+    sub,
+    Math.max(6.5, Math.min(titleSize * 0.56, 11)),
+    innerWidth,
+    fonts,
+    'regular',
+    6,
+  );
+  const up = textUp(canonicalAngle);
+  const titleShift = subSize * 0.65;
+  const subShift = -(titleSize * 0.65);
+
+  drawCentred(
+    page,
+    { ...burn, fontSize: titleSize },
+    { ...canonical, x: canonical.x + up.x * titleShift, y: canonical.y + up.y * titleShift },
+    canonicalAngle,
+    angle,
+    fromCanonical,
+    fonts,
+    'bold',
+  );
+  drawCentred(
+    page,
+    { ...burn, text: sub, fontSize: subSize },
+    { ...canonical, x: canonical.x + up.x * subShift, y: canonical.y + up.y * subShift },
+    canonicalAngle,
+    angle,
+    fromCanonical,
+    fonts,
+    'regular',
+  );
+}

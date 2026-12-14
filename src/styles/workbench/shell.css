@@ -1,0 +1,385 @@
+/*
+ * shell.css — the frame of the workbench.
+ *
+ * The grid and its zones, the stage that waits for a document, the status
+ * bar, the banner and the class that hides text from the eye.
+ */
+
+.workbench {
+  display: grid;
+  /* The first row follows the toolbar, which wraps where the window is narrow. */
+  grid-template-rows: auto minmax(0, 1fr) var(--status-height);
+  grid-template-columns: var(--rail-width) minmax(0, 1fr) var(--inspector-width);
+  grid-template-areas:
+    'toolbar toolbar toolbar'
+    'rail canvas inspector'
+    'status status status';
+  height: 100%;
+  overflow: hidden;
+}
+
+.workbench--no-rail {
+  grid-template-columns: 0 minmax(0, 1fr) var(--inspector-width);
+}
+
+.workbench--no-inspector {
+  grid-template-columns: var(--rail-width) minmax(0, 1fr) 0;
+}
+
+.workbench--no-rail.workbench--no-inspector {
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+}
+
+.workbench--empty {
+  grid-template-areas:
+    'toolbar toolbar toolbar'
+    'rail stage stage'
+    'status status status';
+}
+
+.workbench--empty.workbench--no-rail {
+  grid-template-areas:
+    'toolbar toolbar toolbar'
+    'stage stage stage'
+    'status status status';
+}
+
+/* ------------------------------------------------------------------- stage */
+
+.stage {
+  grid-area: stage;
+  display: flex;
+  padding: 24px;
+  overflow-y: auto;
+  background: var(--canvas);
+}
+
+.stage__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 680px;
+  margin: auto;
+}
+
+.stage__sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.stage__sheethead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.stage__sheettitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.stage__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--accent-bright);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* The box is a button: on a phone there is no drag, and it is the way in. */
+.stage__target {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 28px 24px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--surface-sunken);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--motion) ease,
+    background-color var(--motion) ease;
+}
+
+.stage__target:hover {
+  border-color: var(--accent);
+  background: var(--surface-raised);
+}
+
+.stage--over .stage__target {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.stage__dropicon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--surface-raised);
+  color: var(--accent-bright);
+}
+
+.stage__headline,
+.stage__hint,
+.stage__keys {
+  display: block;
+}
+
+.stage__headline {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.stage__hint {
+  margin-top: 6px;
+  max-width: 54ch;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.stage__keys {
+  margin-top: 12px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.stage__cleared {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12px;
+  text-align: center;
+}
+
+.stage__keep {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* The session file stands under the switch while work waits for its password
+ * and nothing is open: from the first screen it is the only way that work
+ * leaves this browser. */
+.stage__session {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.stage__stack .banner {
+  position: static;
+  align-self: center;
+  max-width: 100%;
+  flex-wrap: wrap;
+  transform: none;
+}
+
+.stage__session-note {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+@media (hover: none) {
+  .stage__keys {
+    display: none;
+  }
+}
+
+kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+/* ------------------------------------------------------------------ status */
+
+.status {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-sunken);
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.status__document {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.status__docname {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status__dirty {
+  flex: none;
+  color: var(--warning);
+  white-space: nowrap;
+}
+
+.status__privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.status__privacy .icon {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
+
+.status__kept,
+.status__warning {
+  white-space: nowrap;
+}
+
+.status__kept {
+  color: var(--success);
+}
+
+.status__warning {
+  color: var(--danger);
+}
+
+.status__hint {
+  color: var(--accent-bright);
+  white-space: nowrap;
+}
+
+.status__measure {
+  margin-left: auto;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ banner */
+
+.banner {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  bottom: 48px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 2 * max(var(--rail-width), var(--inspector-width)) - 24px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text-1);
+  font-size: 12px;
+}
+
+.banner > span {
+  overflow-wrap: anywhere;
+}
+
+.banner .btn {
+  flex: none;
+}
+
+.banner--kept {
+  border-color: var(--border);
+}
+
+.banner--export {
+  border-color: var(--border);
+}
+
+/* ------------------------------------------------------------------- crash */
+
+.crash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+
+.crash__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.crash__text {
+  margin: 4px 0 0;
+  max-width: 46ch;
+  color: var(--text-2);
+}
+
+.crash__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.crash__note {
+  margin: 0;
+  max-width: 46ch;
+  color: var(--warning);
+  font-size: 12px;
+}
+
+/* ------------------------------------------------------------------ helper */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

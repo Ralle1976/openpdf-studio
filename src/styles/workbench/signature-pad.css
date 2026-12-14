@@ -1,0 +1,51 @@
+/*
+ * signature-pad.css — the pad a signature is drawn on.
+ */
+
+/*
+ * The pad is a sheet of paper on the dark bench: a signature is ink on white,
+ * so the paper keeps its own colour while the frame stays in the workbench
+ * palette.
+ */
+.sigpad {
+  position: relative;
+  display: inline-flex;
+  /* A dialog on a narrow screen is smaller than the sheet: the frame takes
+   * the room there is instead of running over the edge of the panel. */
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface-sunken);
+}
+
+.sigpad__canvas {
+  /* The canvas reads the colour of the ink from here, the stylesheet owns it. */
+  --sigpad-ink: var(--surface);
+  /* A flex item does not shrink below its own width unless it is told to. */
+  min-width: 0;
+  max-width: 100%;
+  display: block;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: #ffffff;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.sigpad__canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The stroke count for screen readers, hidden from the eye. */
+.sigpad__status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

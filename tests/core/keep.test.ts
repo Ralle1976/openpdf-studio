@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+
+import { DEFAULT_BATES } from '../../src/core/bates';
+import { EMPTY_METADATA } from '../../src/core/metadata';
+import type { BurnLayer, Markup, PageEntry } from '../../src/core/types';
+import { DEFAULT_WATERMARK } from '../../src/core/watermark';
+import {
+  KEEP_WARNING,
+  KEPT_TEXT,
+  KEPT_VERSION,
+  keptNoticeText,
+  keepReason,
+} from '../../src/core/keep';
+import type { KeptNotice } from '../../src/core/keep';
+import { parseKeptSession } from '../../src/core/keptRecord';
+
+const markup: Markup = {
+  id: 'mk-1',
+  kind: 'highlight',
+  rect: { x: 10, y: 10, width: 100, height: 20 },
+  color: '#f2c14e',
+  opacity: 0.6,
+  text: '',
+  author: 'Studio',
+  quads: [{ x1: 10, y1: 10, x2: 110, y2: 10 }],
+};
+
+const burn: BurnLayer = {
+  id: 'burn-1',
+  kind: 'signature',
+  pageId: 'page-0',
+  rect: { x: 10, y: 10, width: 120, height: 60 },
+  text: '',
+  color: '#1b1f27',
+  fontSize: 12,
+  opacity: 1,
+  angle: 0,
+  strokes: [[{ x: 10, y: 10 }, { x: 40, y: 50 }]],
+  author: 'Studio',
+};
+
+const entry: PageEntry = {
+  id: 'page-0',
+  sourceIndex: 0,
+  rotation: 90,
+  deleted: false,
+  markups: [markup],
+  burns: [burn],
+};
+
+/** A record as the studio writes it, with two documents. */
+function record(): Record<string, unknown> {
+  return {
+    version: KEPT_VERSION,
+    savedAt: 1_700_000_000_000,
+    active: 0,
+    export: {
+      bates: { ...DEFAULT_BATES, prefix: 'INV-' },
+      batesEnabled: true,
+      batesScope: 'selection',
+      flattenForms: true,
+      watermark: { ...DEFAULT_WATERMARK, text: 'DRAFT' },
+      watermarkEnabled: true,
+    },
+    documents: [
+      {
+        name: 'quarterly-report.pdf',
+        sizeBytes: 2048,
+        file: 'file-a',
+        active: 0,
+        order: [structuredClone(entry)],
+        formValues: { 'invoice.recipient': 'ACME' },
+        metadata: { ...EMPTY_METADATA, title: 'Q3' },
+        stripMetadata: true,
+      },
+      {
+        name: 'notes.pdf',
+        sizeBytes: 512,
+        file: 'file-b',
+        active: 0,
+        order: [{ id: 'notes-page', sourceIndex: 0, rotation: 0, deleted: true, markups: [], burns: [] }],
+        formValues: {},
+        metadata: { ...EMPTY_METADATA },
+        stripMetadata: false,
+      },
+    ],
+  };
+}
+
+/** The record with one value changed; `path` walks into it and `set` is applied. */
+function changed(path: (string | number)[], set: (value: unknown) => unknown): unknown {
+  const value = record();
+  let at: Record<string, unknown> = value;
+  for (const key of path.slice(0, -1)) {
+    at = at[key] as Record<string, unknown>;
+  }
+  at[path[path.length - 1]!] = set(at[path[path.length - 1]!]);
+  return value;
+}
+
+const without = () => undefined;
+const to = (value: unknown) => () => value;
+
+describe('the record of a kept session', () => {
+  it('AT-T04 reads every document of a record of the version of the studio', () => {
+    const parsed = parseKeptSession(record());
+
+    expect(parsed?.version).toBe(KEPT_VERSION);
+    expect(parsed?.active).toBe(0);
+    expect(parsed?.documents.map((document) => document.name)).toEqual([
+      'quarterly-report.pdf',
+      'notes.pdf',
+    ]);
+    expect(parsed?.documents[0]?.order).toEqual([entry]);
+    expect(parsed?.documents[0]?.formValues).toEqual({ 'invoice.recipient': 'ACME' });
+    expect(parsed?.documents[0]?.file).toBe('file-a');
+    expect(parsed?.export.bates.prefix).toBe('INV-');
+    expect(parsed?.export.watermark.text).toBe('DRAFT');
+  });
+
+  it('AT-T50 reads the crop a record carries for a page', () => {
+    const crop = { x: 72, y: 120, width: 300, height: 400 };
+    const withCrop = changed(['documents', 0, 'order', 0, 'crop'], to(crop));
+
+    expect(parseKeptSession(withCrop)?.documents[0]?.order[0]?.crop).toEqual(crop);
+  });
+
+  it('AT-T04 refuses a record of another version', () => {
+    expect(parseKeptSession(changed(['version'], () => KEPT_VERSION + 1))).toBeNull();
+    expect(parseKeptSession(changed(['version'], () => '1'))).toBeNull();
+    expect(parseKeptSession(changed(['version'], without))).toBeNull();
+    expect(parseKeptSession(null)).toBeNull();
+    expect(parseKeptSession('kept')).toBeNull();
+  });
+
+  it('AT-T04 refuses a shape the studio does not know', () => {
+    const page = ['documents', 0, 'order', 0];
+    const refused: [string, unknown][] = [
+      ['an active document beyond the list', changed(['active'], () => 2)],
+      ['no active document that is not null', changed(['active'], () => 'none')],
+      ['a stamp time that is no number', changed(['savedAt'], () => 'now')],
+      ['no documents', changed(['documents'], () => [])],
+      ['no export settings', changed(['export'], without)],
+      ['a Bates prefix that is no text', changed(['export', 'bates', 'prefix'], () => 3)],
+      ['a Bates corner the sheet does not have', changed(['export', 'bates', 'position'], () => 'middle')],
+      ['a Bates scope that is no scope', changed(['export', 'batesScope'], () => 'odd')],
+      ['a switch that is no switch', changed(['export', 'batesEnabled'], () => 'yes')],
+      ['a watermark scope that is no scope', changed(['export', 'watermark', 'scope'], () => 'weekly')],
+      ['a file key that is empty', changed(['documents', 0, 'file'], () => '')],
+      ['a size that is negative', changed(['documents', 0, 'sizeBytes'], () => -1)],
+      ['a negative page', changed(['documents', 0, 'active'], () => -1)],
+      ['a page the order does not have', changed(['documents', 0, 'active'], () => 1)],
+      ['a document without a page', changed(['documents', 1, 'order'], () => [])],
+      ['a property that is no text', changed(['documents', 0, 'metadata', 'title'], () => 7)],
+      ['a missing property', changed(['documents', 0, 'metadata', 'producer'], without)],
+      ['a form value that is no text', changed(['documents', 0, 'formValues'], to({ paid: true }))],
+      ['a strip flag that is no flag', changed(['documents', 0, 'stripMetadata'], () => 'no')],
+      ['a page without a slot', changed(page, (value) => ({ ...(value as object), id: 3 }))],
+      ['a turn that is no step of 90°', changed([...page, 'rotation'], () => 45)],
+      ['a turn that is no number', changed([...page, 'rotation'], () => 'flat')],
+      ['a page that is no page index', changed([...page, 'sourceIndex'], () => 1.5)],
+      ['a crop that is no rectangle', changed([...page, 'crop'], () => 'wide')],
+      ['a crop without a side', changed([...page, 'crop'], to({ x: 0, y: 0, width: 10 }))],
+      ['marks that are no list', changed([...page, 'markups'], () => 'none')],
+      ['a mark of an unknown kind', changed([...page, 'markups', 0, 'kind'], () => 'circle')],
+      ['a mark without its colour', changed([...page, 'markups', 0, 'color'], without)],
+      ['a quad without its second point', changed(
+        [...page, 'markups', 0, 'quads', 0],
+        (value) => ({ ...(value as object), x2: undefined }),
+      )],
+      ['ink without its strokes', changed([...page, 'burns', 0, 'strokes'], without)],
+      ['a stroke point without a place', changed(
+        [...page, 'burns', 0, 'strokes', 0, 0],
+        (value) => ({ ...(value as object), y: undefined }),
+      )],
+      ['ink of an unknown kind', changed([...page, 'burns', 0, 'kind'], () => 'paint')],
+      ['ink without a size', changed([...page, 'burns', 0, 'fontSize'], () => 'big')],
+    ];
+
+    for (const [what, value] of refused) {
+      expect(parseKeptSession(value), what).toBeNull();
+    }
+  });
+});
+
+describe('the words of the kept work', () => {
+  const notice = (patch: Partial<KeptNotice>): KeptNotice => ({
+    restored: [],
+    lost: [],
+    unreadable: false,
+    ...patch,
+  });
+
+  it('AT-T09 names the one document that was brought back', () => {
+    expect(
+      keptNoticeText(notice({ restored: [{ id: 'doc-1', name: 'quarterly-report.pdf' }] })),
+    ).toBe('Brought back the unsaved work on quarterly-report.pdf.');
+  });
+
+  it('AT-T10 counts the documents that were brought back and names the lost one', () => {
+    const restored = ['a.pdf', 'b.pdf', 'quarterly-report.pdf'].map((name, index) => ({
+      id: `doc-${index}-${name}`,
+      name,
+    }));
+
+    expect(keptNoticeText(notice({ restored, lost: ['notes.pdf'] }))).toBe(
+      'Brought back the unsaved work on 3 documents. The work on notes.pdf could not be brought back.',
+    );
+    expect(keptNoticeText(notice({ restored }))).toBe(
+      'Brought back the unsaved work on 3 documents.',
+    );
+    expect(keptNoticeText(notice({ lost: ['notes.pdf'] }))).toBe(
+      'The work on notes.pdf could not be brought back.',
+    );
+    expect(keptNoticeText(notice({}))).toBe('');
+  });
+
+  it('says of a record that could not be read that it was left as it is', () => {
+    const text = keptNoticeText(notice({ unreadable: true }));
+
+    expect(text).toContain('could not be read');
+    expect(text).toContain('left as it is');
+  });
+
+  it('AT-T12 names a reason while the keeping does not stand, and none while it stands', () => {
+    expect(KEEP_WARNING).toBe('Not kept — export to save');
+    expect(keepReason('blocked')).toMatch(/another tab/i);
+    expect(keepReason('unavailable')).toBeTruthy();
+    expect(keepReason('on')).toBeNull();
+    expect(keepReason('storing')).toBeNull();
+    expect(keepReason('restoring')).toBeNull();
+    expect(keepReason('checking')).toBeNull();
+  });
+
+  it('AT-T30 says of kept work that it is kept in this browser', () => {
+    expect(KEPT_TEXT).toBe('Kept in this browser');
+  });
+});

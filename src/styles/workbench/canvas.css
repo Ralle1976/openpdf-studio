@@ -1,0 +1,510 @@
+/*
+ * canvas.css — the pages on the bench.
+ *
+ * The column of the sheets, the ink burned into them and the hit of a
+ * search.
+ */
+
+.canvas {
+  grid-area: canvas;
+  overflow: auto;
+  background: var(--canvas);
+}
+
+/* The stack is as wide as its widest page and never narrower than the port.
+ * Centered inside a narrower stack, a page larger than the port at a big zoom
+ * would lose its left half: the scroll bar reaches only what lies to the
+ * right of the stack. */
+.canvas__pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--page-gap);
+  width: max-content;
+  min-width: 100%;
+  padding: 16px 16px 64px;
+}
+
+.canvas__slot {
+  display: block;
+}
+
+.sheet {
+  position: relative;
+  display: inline-block;
+}
+
+.sheet__canvas {
+  display: block;
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-sheet);
+  background: #ffffff;
+  touch-action: none;
+}
+
+/* The placeholder of a page the viewer cannot show. The paper stands empty and
+ * says why, so a buyer knows the file is damaged and not the workbench. */
+.sheet__unavailable,
+.sheet__loading {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-sheet);
+  background: #f4f6f9;
+  color: #495464;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.sheet__unavailable {
+  background: #ffffff;
+  color: var(--text-3);
+}
+
+.sheet__loading-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid #d5dce6;
+  border-radius: var(--radius-control);
+  background: #ffffff;
+  color: #334052;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.sheet__overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.mark--pending {
+  fill: var(--accent-wash);
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+/* -------------------------------------------------------------- burned ink */
+
+/* The family of the burned ink comes from the drawing, not the sheet: the ink
+ * is measured with the sans of the standard fonts, and a family of the
+ * interface would draw the words wider or narrower than they were measured. */
+
+.burn--redaction {
+  /* Ink, not chrome: a redaction covers what is under it. */
+  fill: #000000;
+  fill-opacity: 0.94;
+}
+
+.burn--selected {
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.burn--selected .burn__text {
+  paint-order: stroke;
+  stroke: var(--accent);
+  stroke-width: 0.5px;
+}
+
+.burn__frame {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1.2;
+}
+
+.mark--hit {
+  fill: var(--accent);
+  fill-opacity: 0.26;
+  stroke: var(--accent-bright);
+  stroke-width: 1;
+}
+
+/* ------------------------------------------------------------- the crop */
+
+/* The part of the sheet the written file does not keep. A veil, not a wash:
+ * the page under it stays readable enough to tell what is left out. */
+.crop-veil {
+  fill: var(--canvas);
+  fill-opacity: 0.55;
+}
+
+.crop-frame {
+  fill: none;
+  stroke: var(--accent-bright);
+  stroke-width: 1;
+  stroke-dasharray: 6 4;
+}
+
+/* -------------------------------------------------- fields of the form */
+
+/* A field the workbench authored: it is not ink, it stays interactive in the
+ * file. It is drawn the way the export writes it — a radio group lays its
+ * options from the top down, a signature field is a dashed frame. */
+.field__box,
+.field--signature {
+  fill: var(--accent-wash);
+  fill-opacity: 0.35;
+  stroke: var(--accent);
+  stroke-width: 1.2;
+}
+
+.field--signature {
+  stroke-dasharray: 6 3;
+}
+
+.field--text,
+.field--checkbox,
+.field--dropdown {
+  fill: var(--accent-wash);
+  fill-opacity: 0.32;
+  stroke: var(--accent);
+  stroke-width: 1.2;
+}
+
+/* Inline PDF text editing overlay */
+.sheet__textedits {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.sheet__textblock {
+  position: absolute;
+  pointer-events: auto;
+  border: 1px dashed transparent;
+  border-radius: 2px;
+  cursor: text;
+  transition:
+    border-color var(--motion) ease,
+    background-color var(--motion) ease;
+}
+
+.sheet__textblock:hover,
+.sheet__textblock:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  outline: none;
+}
+
+.sheet__textedit-badge {
+  position: absolute;
+  pointer-events: auto;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sheet__textedit-badge:hover,
+.sheet[data-tool='edit-text'] .sheet__textedit-badge {
+  border-color: var(--accent);
+}
+
+.sheet__textedit-wrap {
+  position: absolute;
+  z-index: 6;
+  pointer-events: auto;
+}
+
+.sheet__textedit-bar {
+  position: absolute;
+  left: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.sheet__textedit-btn {
+  padding: 0 8px;
+}
+
+.sheet__textedit-btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-bright);
+}
+
+.sheet__textedit-input {
+  display: block;
+  min-width: 120px;
+  padding: 2px 4px;
+  border: 2px solid var(--accent-bright);
+  border-radius: 2px;
+  line-height: 1.2;
+  resize: both;
+  outline: none;
+}
+
+/* A value the user typed: the look the source drew carries the value of the
+ * file, so the typed value is written over it, inside the box of its widget.
+ * The paper under the value takes the look out of the way — a value drawn over
+ * the old one would leave both unreadable — and the paper is washed with the
+ * accent while the box holds what the user put there, so a filled field is
+ * found at a glance. The wash is the screen's own: the file carries the value,
+ * not the wash. The ink is the ink of a page and not the accent of the
+ * workbench: it stands for what the export writes. */
+.field--typed .field__paper {
+  fill: var(--field-tint);
+}
+
+.field--typed .field__value {
+  fill: #111318;
+  white-space: pre;
+  /* The family comes from the drawing, not the sheet: the value is measured
+   * with the family the export writes, and a family of the interface would
+   * leave the wrap and the drawing measuring apart. */
+}
+
+.field--typed .field__check {
+  fill: none;
+  stroke: #111318;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.field--typed .field__dot {
+  fill: #111318;
+}
+
+/* ----------------------------------------------------------- the words of a page */
+
+/* The canvas of a page is a picture: what is written on it cannot be selected
+ * or copied. The words of the page lie over the picture as invisible text, in
+ * the place they stand, so the browser can take them out.
+ *
+ * The layer is measured in the scale of the page and the page is measured in
+ * the scale of the canvas, so the two agree on the size of a letter. The
+ * rules below are the ones of pdf.js, scoped to the layer of the workbench. */
+.sheet__text {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: clip;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: initial;
+  text-size-adjust: none;
+  -webkit-text-size-adjust: none;
+  forced-color-adjust: none;
+  color-scheme: only light;
+  transform-origin: 0 0;
+  z-index: 1;
+  /* The layer itself takes no pointer; the words take it, so a click beside a
+   * word still reaches the page below. */
+  pointer-events: none;
+
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.sheet__text :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  pointer-events: auto;
+}
+
+.sheet__text > :not(.markedContent),
+.sheet__text .markedContent span:not(.markedContent) {
+  z-index: 1;
+
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.sheet__text .markedContent {
+  display: contents;
+}
+
+.sheet__text ::selection {
+  background: rgba(0 0 255 / 0.25);
+  color: transparent;
+}
+
+.sheet__text::-moz-selection {
+  background: rgba(0 0 255 / 0.25);
+  color: transparent;
+}
+
+/* A page that is turned stands sideways; its words turn with it. */
+.sheet__text[data-main-rotation='90'] {
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.sheet__text[data-main-rotation='180'] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+
+.sheet__text[data-main-rotation='270'] {
+  transform: rotate(270deg) translateX(-100%);
+}
+
+/* -------------------------------------------------------------- the links of a page */
+
+/* A link is a box over the words: it opens an address, or it brings another
+ * page of the document into view. */
+.sheet__links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.sheet__link {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  color: transparent;
+  font-size: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  border-radius: 2px;
+}
+
+.sheet__link:hover,
+.sheet__link:focus-visible {
+  background: var(--accent-wash);
+  outline: 1px solid var(--accent);
+}
+
+/* A tool is armed: the pointer belongs to the tool, and neither the words nor
+ * the links of the page take it. */
+.sheet[data-tool] .sheet__text :is(span, br),
+.sheet[data-tool] .sheet__link,
+.sheet[data-tool] .sheet__form .sheet__field {
+  pointer-events: none;
+}
+
+/* ------------------------------------------------ interactive form fields */
+
+.sheet__form {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.sheet__field {
+  position: absolute;
+  margin: 0;
+  padding: 0 2px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: transparent;
+  line-height: 1.15;
+  pointer-events: auto;
+  transition:
+    border-color var(--motion) ease,
+    background-color var(--motion) ease;
+}
+
+.sheet__form--highlighted .sheet__field {
+  background: var(--accent-wash);
+  border-color: rgba(15, 156, 142, 0.45);
+}
+
+.sheet__field:hover {
+  border-color: var(--accent);
+}
+
+.sheet__field--active {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 1px;
+}
+
+.sheet__field--text,
+.sheet__field--area,
+.sheet__field--select {
+  cursor: text;
+}
+
+.sheet__field--select {
+  cursor: pointer;
+}
+
+.sheet__field--area {
+  padding-top: 2px;
+  resize: none;
+}
+
+.sheet__field--text:focus,
+.sheet__field--area:focus,
+.sheet__field--select:focus {
+  background: var(--widget-paper, var(--field-tint));
+  border-color: var(--accent-bright);
+  color: var(--widget-ink, #111318);
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 1px;
+}
+
+/* Native browser checkboxes and radios would draw an extra box or dot over the
+ * PDF appearance; the SVG overlay draws the value while the control holds the
+ * hit target and keyboard semantics. */
+.sheet__field--check,
+.sheet__field--radio {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.sheet__field--radio {
+  border-radius: 999px;
+}
+
+.sheet__field--cleared {
+  background: var(--widget-paper, var(--field-tint));
+}
+
+.sheet__field--check:focus-visible,
+.sheet__field--radio:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+.sheet__tabbadge {
+  position: absolute;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 4px;
+  border: 1px solid var(--accent-ink);
+  border-radius: var(--radius-swatch);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}

@@ -1,0 +1,62 @@
+/*
+ * bates.css — the panel of the Bates stamp of the export.
+ */
+
+/* The label is the target of the box, so it is as tall as a target has to be. */
+.batespanel__toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--target);
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.batespanel__settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.batespanel__field {
+  display: block;
+}
+
+.batespanel__field .input {
+  margin-top: 4px;
+}
+
+.batespanel__preview {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+  color: var(--text-1);
+  font-size: 13px;
+}
+
+.batespanel__scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.batespanel__radio {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.batespanel__note {
+  color: var(--text-3);
+  font-size: 12px;
+}

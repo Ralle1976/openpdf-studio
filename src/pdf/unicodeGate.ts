@@ -1,0 +1,152 @@
+/**
+ * The gate of the ink: which faces an export needs, and which sign it
+ * refuses.
+ *
+ * The ink of the workbench and the values of the form reach past the wall of
+ * the Latin encodings the standard fonts know. The ink is asked strictly: a
+ * line no carried face can draw refuses the export, so no page is written
+ * with a hole where a word stood. The values of the form are asked softly: a
+ * value whose sign no carried face has keeps its value and the reader draws
+ * it (AT-I21).
+ */
+import { PDFDocument } from '@cantoo/pdf-lib';
+
+import { weightFor } from '../core/faces';
+import type { FaceFamily, FaceWeight } from '../core/faces';
+import type { ExportPage } from '../core/types';
+import { PdfError } from './document';
+import type { ExportOptions } from './export';
+import { familiesOfText } from './faces';
+import { carriesInFamily, embedUnicodeFont, firstMissInFamily, needsUnicodeFont, unencodable } from './unicodeFont';
+import type { UnicodeFont } from './unicodeFont';
+
+/** The ink of the workbench that the export draws as text, with its weight. */
+function inkTextsOf(
+  pages: readonly ExportPage[],
+  options: ExportOptions,
+): { text: string; weight: FaceWeight }[] {
+  const texts: { text: string; weight: FaceWeight }[] = [];
+  for (const entry of pages) {
+    for (const burn of entry.burns) {
+      if (burn.kind === 'redaction') continue;
+      // A hand-drawn signature draws its strokes, not its words.
+      if (burn.kind === 'signature' && burn.strokes.length > 0) continue;
+      texts.push({ text: burn.text, weight: weightOf(burn.kind) });
+      if (burn.subline) {
+        texts.push({ text: burn.subline, weight: 'regular' });
+      }
+    }
+    for (const edit of entry.textEdits ?? []) {
+      const weight: FaceWeight = edit.bold ? 'bold' : edit.italic ? 'oblique' : 'regular';
+      texts.push({ text: edit.text, weight });
+    }
+  }
+  if (options.watermark) {
+    texts.push({ text: options.watermark.text, weight: 'bold' });
+  }
+  if (options.bates) {
+    texts.push({ text: options.bates.prefix, weight: 'regular' });
+    texts.push({ text: options.bates.footer, weight: 'regular' });
+  }
+  return texts.filter((entry) => entry.text.length > 0);
+}
+
+/**
+ * The weight the ink of a layer is drawn with.
+ *
+ * A stamp and a watermark ask for the bold face, a typed signature for the
+ * oblique one, everything else for the regular face.
+ */
+function weightOf(kind: string): FaceWeight {
+  if (kind === 'stamp' || kind === 'watermark') return 'bold';
+  if (kind === 'signature') return 'oblique';
+  return 'regular';
+}
+
+/**
+ * The carried face a text asks for, at the weight its alphabet has.
+ *
+ * The families the signs reach past the standard font for are tried in the
+ * order the signs stand: a line of two alphabets is drawn by the face that
+ * carries both, and that is not always the family of its first sign.
+ */
+async function faceOfText(
+  text: string,
+  weight: FaceWeight,
+): Promise<{ family: FaceFamily; weight: FaceWeight } | null> {
+  for (const family of familiesOfText(text)) {
+    const at = weightFor(family, weight);
+    if (await carriesInFamily(family, at, text)) return { family, weight: at };
+  }
+  return null;
+}
+
+/**
+ * The Unicode font of an export, when the ink needs one.
+ *
+ * The gate runs before a page is written: the export embeds the faces once,
+ * refuses a line no carried face can draw, and hands the faces to the
+ * drawing, so every line picks the face it needs.
+ */
+export async function unicodeGate(
+  output: PDFDocument,
+  pages: readonly ExportPage[],
+  options: ExportOptions,
+): Promise<UnicodeFont | null> {
+  const ink = inkTextsOf(pages, options);
+  const values = Object.values(options.formValues ?? {}).flatMap((fields) =>
+    Object.values(fields),
+  );
+
+  // The values of the form ask for their faces softly: a value whose sign no
+  // face carries keeps its value and the reader draws it.
+  const valueTexts = values
+    .filter((value) => needsUnicodeFont(value))
+    .map((value) => ({ text: value, weight: 'regular' as FaceWeight }));
+
+  const asked = new Map<string, { family: FaceFamily; weight: FaceWeight }>();
+  if (options.pdfa) {
+    // PDF/A prohibits unembedded Standard 14 fonts: embed Noto Sans weights unconditionally.
+    asked.set('latin/regular', { family: 'latin', weight: 'regular' });
+    asked.set('latin/bold', { family: 'latin', weight: 'bold' });
+    asked.set('latin/oblique', { family: 'latin', weight: 'oblique' });
+  }
+  for (const { text, weight } of [...ink, ...valueTexts]) {
+    const face = await faceOfText(text, weight);
+    if (!face) continue;
+    asked.set(`${face.family}/${face.weight}`, face);
+  }
+
+  const unicode = asked.size === 0 ? null : await embedUnicodeFont(output, [...asked.values()]);
+
+  // The ink is asked strictly: a line no carried face can draw refuses the
+  // export before a page is written. The sign is named by the face of the
+  // alphabet the signs ask for, so the refusal says which sign to mend.
+  for (const { text, weight } of ink) {
+    if (!needsUnicodeFont(text)) continue;
+    const families = familiesOfText(text);
+    const carried = unicode
+      ? families
+          .map((family) => unicode.face(family, weightFor(family, weight)))
+          .filter((face) => face !== null)
+      : [];
+    if (unicode && carried.some((face) => unicode.carries(face, text))) continue;
+
+    let miss: string | null = null;
+    for (const family of families) {
+      miss = await firstMissInFamily(family, weightFor(family, weight), text);
+      if (miss) break;
+    }
+    miss ??= unencodable(text)[0]!;
+    throw new PdfError(
+      'unsupported',
+      'The ink of the export carries a sign the fonts of the export cannot draw: "' +
+        miss +
+        '" (U+' +
+        miss.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0') +
+        ').',
+    );
+  }
+
+  return unicode;
+}

@@ -1,0 +1,617 @@
+/*
+ * dialog.css — the dialogs of the workbench.
+ *
+ * One dialog is open at a time and each one owns its own small form; they
+ * share the frame, the fields and the preview of the pages.
+ */
+
+.dialog {
+  position: fixed;
+  /* The bar of the page operations is sticky and paints in a layer of its own:
+   * a dialog that names no layer is painted below it. */
+  z-index: 3;
+  inset: 0;
+  display: flex;
+  /* A dialog hangs from a fixed top edge: a message or a longer list grows
+   * downwards and never moves the field that is being typed in. */
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10vh 24px 24px;
+  background: rgba(6, 8, 11, 0.72);
+}
+
+.dialog__panel {
+  width: min(520px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.dialog__panel--wide {
+  width: min(680px, 100%);
+}
+
+.dialog__panel--xl {
+  width: min(1040px, 100%);
+}
+
+/* A sheet whose list is longer than the window keeps its title and its actions;
+ * only the list scrolls. */
+.dialog__panel--sheet {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.dialog__head {
+  flex: none;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.dialog__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 20px 18px;
+}
+
+.dialog__title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.dialog__lead {
+  margin-top: 8px;
+  color: var(--text-2);
+}
+
+.dialog__queue {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.dialog__label {
+  display: block;
+  margin-top: 14px;
+  color: var(--text-2);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+
+.dialog__list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A document of the merge queue: its name and its page count, then its range
+ * beside the buttons that move it, then the line of its message. */
+.dialog__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+/* A file name is written as it is spelled; it shortens when the row is narrow. */
+.dialog__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.dialog__row .dialog__message {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+.dialog__meta {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+/* The line under a field is always there, so the dialog keeps its shape
+ * while a message comes and goes. */
+.dialog__message {
+  min-height: 18px;
+  margin-top: 6px;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* An example of what to type stands under its field, named as an example. In
+ * the field it is a value that is not there. */
+.dialog__hint {
+  margin-top: 6px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.dialog__preview {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.dialog__order {
+  margin-top: 4px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.dialog__parts {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--text-2);
+}
+
+/* The pages of the output name themselves; a number of the list in front of
+ * them would contradict the number of the page. */
+.dialog__parts--pages {
+  list-style: none;
+  padding-left: 0;
+}
+
+/* The note that names the pages the document does not have: it warns, and it
+ * is no line of the list. */
+.dialog__note {
+  margin: 2px 0 0;
+  color: var(--warning);
+  font-size: 12px;
+}
+
+.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.dialog__modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-top: 8px;
+}
+
+/* The label is the target of the radio, so it is as tall as a target has to be. */
+.dialog__radio {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--target);
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* Two columns keep the shortcuts on one screen where the window is wide
+ * enough. The rule is named as a child of the dialog on purpose: under the
+ * bare name `.sheet` it also caught the page sheet on the canvas and laid it
+ * out as two columns, twice as wide as its page. */
+.dialog__columns {
+  columns: 2;
+  column-gap: 40px;
+}
+
+.sheetgroup {
+  margin-top: 12px;
+  break-inside: avoid;
+}
+
+.sheetgroup:first-child {
+  margin-top: 0;
+}
+
+.sheetgroup__list {
+  margin: 6px 0 0;
+}
+
+.sheetgroup__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+}
+
+.sheetgroup__row dt {
+  font-size: 12px;
+}
+
+.sheetgroup__row dd {
+  margin: 0;
+}
+
+/* ----------------------------------------------------------------- dialogs */
+
+.dialog__tabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.dialog__actions--split {
+  justify-content: flex-start;
+  margin-top: 8px;
+}
+
+/* The list of the sheet ends here: a line marks where the scrolling stops. */
+.dialog__panel--sheet .dialog__actions {
+  flex: none;
+  margin-top: 0;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+@media (max-width: 720px) {
+  .dialog__columns {
+    columns: 1;
+  }
+  .templates__grid,
+  .compare__controls,
+  .compare__sidegrid,
+  .ocr__controls,
+  .guide__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Templates gallery */
+.templates__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.templates__card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+}
+
+.templates__cardhead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.templates__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--accent-bright);
+  flex: none;
+}
+
+.templates__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.templates__name {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.templates__badge {
+  font-size: 11px;
+  color: var(--accent-bright);
+}
+
+.templates__desc {
+  margin: 0;
+  flex: 1;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.templates__cardactions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Compare PDFs */
+.compare__headrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.compare__headbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.compare__controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.compare__select {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.compare__modegroup {
+  display: flex;
+  gap: 6px;
+}
+
+.compare__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.compare__pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.compare__pill {
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text-1);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.compare__pill--added {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-bright);
+}
+
+.compare__pill--removed {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.compare__pill--changed {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+.compare__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.compare__sidegrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.compare__pane {
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+}
+
+.compare__pane figcaption {
+  margin-bottom: 6px;
+}
+
+.compare__img {
+  display: block;
+  max-width: 100%;
+  width: auto;
+  max-height: 44vh;
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+
+.compare__hits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.compare__hitlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.compare__hitbtn {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--target);
+  min-width: var(--target);
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text-1);
+  text-align: left;
+  cursor: pointer;
+}
+
+.compare__hitbtn--active,
+.compare__hitbtn:hover {
+  border-color: var(--accent);
+  background: var(--surface-active);
+}
+
+.compare__tag {
+  padding: 1px 6px;
+  border-radius: var(--radius-control);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.compare__tag--added {
+  background: var(--accent-wash);
+  color: var(--accent-bright);
+}
+
+.compare__tag--removed {
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+.compare__tag--changed {
+  border: 1px solid var(--warning);
+  color: var(--warning);
+}
+
+.compare__hitpage {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.compare__hittext {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.compare__hittext del {
+  color: var(--danger);
+}
+
+.compare__hittext ins {
+  color: var(--accent-bright);
+  text-decoration: none;
+}
+
+/* OCR Dialog */
+.ocr__controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ocr__runrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.ocr__status {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.ocr__results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.ocr__stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ocr__output {
+  width: 100%;
+  min-height: 220px;
+  padding: 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+/* Feature guide cards inside Help modal */
+.sheetgroup--guide {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.guide__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.guide__card {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+}
+
+.guide__title {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-bright);
+}
+
+.guide__body {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-2);
+}

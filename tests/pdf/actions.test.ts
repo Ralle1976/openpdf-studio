@@ -1,0 +1,146 @@
+/**
+ * The actions a page brings along into an export.
+ *
+ * A page of another file can start a program or run a script - when it opens,
+ * when the cursor crosses a link, when the link is clicked. None of these
+ * survive the export; what a link is for does.
+ */
+import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRef, PDFString } from '@cantoo/pdf-lib';
+import { describe, expect, it } from 'vitest';
+
+import { loadPdf } from '../../src/pdf/document';
+import { exportPdf } from '../../src/pdf/export';
+import { documentWithActions, documentWithFieldActions, documentWithOddActions } from './actionFixtures';
+import { scriptActions, snapshot } from './objectModel';
+import { annotationText, annotations, exportPage, loadDocument } from './support';
+
+async function exportFirst(document: Uint8Array): Promise<Uint8Array> {
+  const source = await loadPdf(document);
+  const { bytes } = await exportPdf([{ docId: 'a', document: source }], [exportPage('a', 0)]);
+  return bytes;
+}
+
+describe('the actions of a page', () => {
+  it('AT-X14 removes the actions of an annotation that start a program or run a script', async () => {
+    // The page is exported without any markup of its own.
+    const exported = await loadDocument(await exportFirst(await documentWithActions()));
+    const [launch, script, scripted, https, jump, disguised, mixedCase, data, mail] =
+      annotations(exported, 0);
+
+    for (const link of [launch, script, scripted, disguised, mixedCase, data]) {
+      expect(link?.has(PDFName.of('A'))).toBe(false);
+    }
+
+    const kept = https?.lookup(PDFName.of('A'), PDFDict);
+    expect(annotationText(kept!, 'URI')).toBe('https://example.org/invoice');
+    expect(annotationText(mail?.lookup(PDFName.of('A'), PDFDict)!, 'URI')).toBe(
+      'mailto:billing@example.org',
+    );
+
+    // The jump and the address in front of the script stay; the script behind them goes.
+    const step = jump?.lookup(PDFName.of('A'), PDFDict);
+    expect(step?.lookup(PDFName.of('S'), PDFName).asString()).toBe('/GoTo');
+    const next = step?.lookup(PDFName.of('Next'), PDFDict);
+    expect(annotationText(next!, 'URI')).toBe('https://example.org/help');
+    expect(next?.has(PDFName.of('Next'))).toBe(false);
+
+    expect(scriptActions(exported)).toEqual([]);
+  });
+
+  it('AT-X15 keeps the harmless triggers of a page and of an annotation and drops the others', async () => {
+    const source = await loadPdf(await documentWithActions());
+    const before = snapshot(source);
+    const { bytes } = await exportPdf([{ docId: 'a', document: source }], [
+      exportPage('a', 0),
+      exportPage('a', 2),
+    ]);
+
+    const exported = await loadDocument(bytes);
+    const [opened, thirdPage] = exported.getPages();
+
+    const triggers = opened?.node.lookup(PDFName.of('AA'), PDFDict);
+    expect(triggers?.keys().map((key) => key.asString())).toEqual(['/C']);
+    expect(triggers?.lookup(PDFName.of('C'), PDFDict).lookup(PDFName.of('S'), PDFName).asString()).toBe(
+      '/GoTo',
+    );
+
+    // The link that reacts to the cursor keeps its jump and loses its script.
+    const [, , , , , , , , , link] = annotations(exported, 0);
+    const own = link?.lookup(PDFName.of('AA'), PDFDict);
+    expect(own?.keys().map((key) => key.asString())).toEqual(['/D']);
+
+    // A page whose triggers all ran a script is left without the entry.
+    expect(thirdPage?.node.has(PDFName.of('AA'))).toBe(false);
+
+    // The document itself carries nothing either.
+    expect(exported.catalog.has(PDFName.of('OpenAction'))).toBe(false);
+    expect(exported.catalog.has(PDFName.of('AA'))).toBe(false);
+
+    // The document the user has open is read, never written.
+    expect(snapshot(source)).toBe(before);
+    expect(source.getPages()[0]?.node.lookup(PDFName.of('AA'), PDFDict).has(PDFName.of('O'))).toBe(true);
+  });
+
+  it('AT-X14 leaves entries that are no action alone and follows a chain that loops back', async () => {
+    const exported = await loadDocument(await exportFirst(await documentWithOddActions()));
+    const [odd, oddTriggers, looping, previous, previousJump, iconFit] = annotations(exported, 0);
+
+    // A reference to nothing, a string and a number are passed on as they are.
+    expect(odd?.get(PDFName.of('A'))).toBeInstanceOf(PDFRef);
+    expect(odd?.get(PDFName.of('PA'))).toBeInstanceOf(PDFString);
+    expect(odd?.get(PDFName.of('AA'))).toBeInstanceOf(PDFNumber);
+    const triggers = oddTriggers?.lookup(PDFName.of('AA'), PDFDict);
+    expect(triggers?.keys().map((key) => key.asString())).toEqual(['/E', '/X']);
+    expect(triggers?.get(PDFName.of('E'))).toBeInstanceOf(PDFString);
+
+    // The jump stays, the loop stays closed, the script next to it goes.
+    const start = looping?.lookup(PDFName.of('A'), PDFDict);
+    const next = start?.lookup(PDFName.of('Next'), PDFArray);
+    expect(next?.size()).toBe(1);
+    const middle = next?.lookup(0, PDFDict);
+    expect(annotationText(middle!, 'URI')).toBe('https://example.org/loop');
+    expect(middle?.lookup(PDFName.of('Next'), PDFDict)).toBe(start);
+
+    // A link keeps its own action and loses the one it had before.
+    expect(annotationText(previous?.lookup(PDFName.of('A'), PDFDict)!, 'URI')).toBe(
+      'https://example.org/prev',
+    );
+    expect(previous?.has(PDFName.of('PA'))).toBe(false);
+    const former = previousJump?.lookup(PDFName.of('PA'), PDFDict);
+    expect(former?.lookup(PDFName.of('S'), PDFName).asString()).toBe('/GoTo');
+    expect(former?.has(PDFName.of('Next'))).toBe(false);
+
+    // `/A` inside an icon fit is a number pair, not an action.
+    const fit = iconFit?.lookup(PDFName.of('IF'), PDFDict);
+    expect(fit?.lookup(PDFName.of('A'), PDFArray).size()).toBe(2);
+    expect(fit?.lookup(PDFName.of('S'), PDFName).asString()).toBe('/B');
+    expect(annotationText(iconFit?.lookup(PDFName.of('A'), PDFDict)!, 'URI')).toBe(
+      'https://example.org/fit',
+    );
+
+    expect(scriptActions(exported)).toEqual([]);
+  });
+
+  it('AT-X15 removes the scripts of the fields a page keeps', async () => {
+    const exported = await loadDocument(await exportFirst(await documentWithFieldActions()));
+    // The button stays the way the source carried it; the radio widget is
+    // written anew and stands beside it on the page.
+    const [button, radio] = annotations(exported, 0);
+    expect(radio?.lookup(PDFName.of('Subtype'), PDFName).asString()).toBe('/Widget');
+    expect(button?.lookup(PDFName.of('Subtype'), PDFName).asString()).toBe('/Widget');
+
+    // The button loses its script and keeps the rest of its looks.
+    expect(button?.has(PDFName.of('A'))).toBe(false);
+    expect(button?.has(PDFName.of('AP'))).toBe(true);
+
+    // The group is written anew: the option of the exported page stands in the
+    // form of the export, without the scripts the source carried on the field
+    // and on the widget of the page it does not keep.
+    const group = radio?.lookup(PDFName.of('Parent'), PDFDict);
+    const widgets = group?.lookup(PDFName.of('Kids'), PDFArray);
+    expect(widgets?.size()).toBe(1);
+    expect(group?.has(PDFName.of('AA'))).toBe(false);
+    expect(radio?.has(PDFName.of('A'))).toBe(false);
+    expect(scriptActions(exported)).toEqual([]);
+  });
+});

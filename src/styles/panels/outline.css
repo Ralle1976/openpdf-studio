@@ -1,0 +1,65 @@
+/*
+ * outline.css — the panel of the bookmarks, as the tree they are stored in.
+ */
+
+.outline__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Every level of the tree steps one step to the right. */
+.outline__list .outline__list {
+  padding-left: 12px;
+}
+
+.outline__link {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color var(--motion) ease,
+    background-color var(--motion) ease;
+}
+
+.outline__link:hover {
+  background: var(--surface-raised);
+  color: var(--text-1);
+}
+
+.outline__link--muted {
+  color: var(--text-3);
+  cursor: default;
+}
+
+.outline__link--muted:hover {
+  background: transparent;
+  color: var(--text-3);
+}
+
+.outline__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.outline__page {
+  flex: 0 0 auto;
+  color: var(--text-3);
+}
+
+.outline__note {
+  color: var(--text-3);
+  font-size: 12px;
+}

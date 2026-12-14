@@ -1,0 +1,73 @@
+/*
+ * keepswitch.css — the switch of the keeping, on the first screen and at the
+ * end of the inspector.
+ */
+
+.keepswitch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* The whole row and the switch input itself satisfy 44x44 touch targets. */
+.keepswitch__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--target);
+  color: var(--text-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.keepswitch__row input[type='checkbox'] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  margin: 0 -8px 0 -12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.keepswitch__row input[type='checkbox']::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--surface-sunken);
+}
+
+.keepswitch__row input[type='checkbox']:checked::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.keepswitch__row input[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  width: 5px;
+  height: 9px;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  transform: translateY(-1px) rotate(42deg);
+}
+
+.keepswitch__row input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: -4px;
+  border-radius: var(--radius-control);
+}
+
+.keepswitch__hint {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 18px;
+}

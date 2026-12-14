@@ -1,0 +1,229 @@
+/*
+ * form.css — the panel of the form fields.
+ */
+
+.formpanel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.formpanel__count {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.formpanel__fields {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+
+.formpanel__row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.formpanel__row--active {
+  padding-left: 6px;
+  border-left: 2px solid var(--accent-bright);
+  background: var(--surface-active);
+}
+
+.formpanel__rowhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-bottom: 4px;
+}
+
+.formpanel__label {
+  flex: 1 1 84px;
+  min-width: 84px;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.formpanel__check {
+  display: flex;
+  flex: 1 1 72px;
+  align-items: center;
+  gap: 6px;
+  min-width: 72px;
+  min-height: var(--target);
+  cursor: pointer;
+}
+
+.formpanel__check .formpanel__label {
+  min-width: 0;
+}
+
+.formpanel__changed {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--accent-wash);
+  color: var(--accent-bright);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* A field the document hides carries the word where the user fills it in, so
+ * a value typed into an invisible box is no surprise. The sentence under the
+ * word names what is hidden: the whole field, or one box of it. */
+.formpanel__hidden {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--text-3);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.formpanel__required {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-control);
+  color: var(--warning);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The reset of a field and the delete of an authored field are reached with a
+ * finger, so they carry the target of the workbench — the text stays small,
+ * the box around it is a target of 44 px. */
+.formpanel__reset,
+.formpanel__locate {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.formpanel__locate {
+  color: var(--text-3);
+}
+
+.formpanel__value {
+  display: block;
+  overflow: hidden;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.formpanel__note {
+  margin-top: 8px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.formpanel__placed {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.formpanel__placedhead {
+  color: var(--text-3);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.formpanel__kind {
+  flex: 1;
+  color: var(--accent-bright);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.formpanel__footer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.formpanel__toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--target);
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.formpanel__taborder {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.formpanel__tabhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--target);
+  cursor: pointer;
+}
+
+.formpanel__tabbody {
+  margin-top: 4px;
+}
+
+.formpanel__tablist {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.formpanel__tabrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.formpanel__tabpos {
+  width: 50px;
+  padding: 0 4px;
+  text-align: center;
+}
+
+.formpanel__tabname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.formpanel__tabpage {
+  flex: none;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.formpanel__tabbtn {
+  flex: none;
+  padding: 0;
+}

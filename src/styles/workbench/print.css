@@ -1,0 +1,42 @@
+/*
+ * print.css — what the printer sees.
+ *
+ * The browser prints the page it shows, and the page it shows is a workbench.
+ * A print therefore gets a root of its own: the printed pages stand in it and
+ * everything else steps out of the way.
+ */
+
+.printroot {
+  display: none;
+}
+
+@media print {
+  /* Everything but the root of the print steps out of the way. */
+  body > *:not(.printroot) {
+    display: none !important;
+  }
+
+  .printroot {
+    display: block;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* One page of paper per page of the document. */
+  .printroot img {
+    display: block;
+    width: 100%;
+    height: auto;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .printroot img:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  @page {
+    margin: 10mm;
+  }
+}

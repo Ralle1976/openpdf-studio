@@ -1,0 +1,490 @@
+/*
+ * inspector.css — the right properties & tools pane of the workbench.
+ */
+
+.inspector {
+  grid-area: inspector;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 16px;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.inspector__tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-sunken);
+}
+
+.inspector__tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 auto;
+  min-height: var(--target);
+  min-width: var(--target);
+  padding: 0 5px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color var(--motion) ease,
+    border-color var(--motion) ease,
+    background-color var(--motion) ease;
+}
+
+.inspector__tab:hover {
+  color: var(--text-1);
+  background: var(--surface-raised);
+}
+
+.inspector__tab--active {
+  color: var(--text-1);
+  border-bottom-color: var(--accent);
+  background: var(--surface);
+}
+
+.inspector__section {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* ------------------------------------------------------------------- groups */
+
+.inspector__group > .inspector__grouphead {
+  min-height: var(--target);
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.inspector__grouphead .label {
+  display: inline;
+}
+
+.inspector__groupbody {
+  padding-top: 4px;
+}
+
+.inspector__note {
+  margin: 4px 0 0;
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.inspector__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.exportpanel__toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--target);
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.tools__btn {
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 0 9px;
+}
+
+.tools__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+/* A swatch is a 30 px chip on a target of 44 px, the least a finger needs. */
+.swatch {
+  position: relative;
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  cursor: pointer;
+}
+
+.swatch::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-swatch);
+  background: var(--swatch);
+}
+
+.swatch[aria-pressed='true']::before {
+  border: 2px solid var(--text-1);
+}
+
+.swatch--accent {
+  cursor: default;
+}
+
+.docs {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.docs__item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.docs__name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--target);
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.docs__item--active .docs__name {
+  background: var(--surface-active);
+  color: var(--text-1);
+}
+
+.docs__pages {
+  color: var(--text-3);
+}
+
+.markuplist {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.markuplist li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.markuplist__item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--target);
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.markuplist__item--active {
+  background: var(--surface-active);
+  border-color: var(--border-strong);
+  color: var(--text-1);
+}
+
+.markuplist__page {
+  color: var(--text-3);
+}
+
+.input--area {
+  height: auto;
+  min-height: 96px;
+  margin-top: 8px;
+  padding: 6px 8px;
+  resize: vertical;
+}
+
+/* ---------------------------------------------------------------------- find */
+
+.find {
+  margin-top: 8px;
+}
+
+.find__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.find__count {
+  flex: 1;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+/* ---------------------------------------------------------------- inspector */
+
+.inspector__field {
+  display: block;
+  margin-top: 6px;
+}
+
+.inspector__field .input {
+  margin-top: 4px;
+}
+
+.burntools {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+
+.burntools .inspector__field {
+  margin-top: 6px;
+}
+
+.btn--danger:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.inspector__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.find__redact {
+  margin-top: 8px;
+}
+
+.find__redact .btn {
+  width: 100%;
+}
+
+.exportpanel__audit {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+}
+
+.exportpanel__audithead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--text-1);
+}
+
+.exportpanel__auditlist {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.exportpanel__auditlist > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.exportpanel__auditlist dt {
+  margin: 0;
+}
+
+.exportpanel__auditlist dd {
+  margin: 0;
+  color: var(--text-1);
+}
+
+.exportpanel__perms {
+  margin: 4px 0 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+}
+
+.exportpanel__badge {
+  display: inline-block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-bright);
+}
+
+.inspector__notepresets,
+.stamppresets {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.stamppresets__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.stamppresets__btn {
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+.stamppresets__dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: none;
+}
+
+.stamppresets__subrow {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.stamppresets__subrow .inspector__field {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.stamppresets__datebtn {
+  flex: none;
+}
+
+.exportpanel__pdfabox {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.exportpanel__pdfa {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+}
+
+.exportpanel__pdfahead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.exportpanel__pdfabadge {
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.exportpanel__pdfabadge--pass {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.exportpanel__pdfabadge--warn {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+.exportpanel__pdfabadge--fail {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.exportpanel__pdfalist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.exportpanel__pdfaitem {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.exportpanel__pdfamark {
+  flex: none;
+  width: 12px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.exportpanel__pdfaitem--pass .exportpanel__pdfamark {
+  color: var(--success);
+}
+
+.exportpanel__pdfaitem--warn .exportpanel__pdfamark {
+  color: var(--warning);
+}
+
+.exportpanel__pdfaitem--fail .exportpanel__pdfamark {
+  color: var(--danger);
+}

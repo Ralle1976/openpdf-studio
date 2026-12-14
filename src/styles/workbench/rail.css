@@ -1,0 +1,326 @@
+/*
+ * rail.css — the left navigation sidebar (Thumbnails, Bookmarks, Document Info).
+ */
+
+.rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* The bar of the page operations stays on top of the list: a page brought
+     into view has to stop below it. */
+  scroll-padding-top: var(--rail-ops-height);
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.rail__tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  flex: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-sunken);
+}
+
+.rail__tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: var(--target);
+  min-width: var(--target);
+  padding: 0 6px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    color var(--motion) ease,
+    border-color var(--motion) ease,
+    background-color var(--motion) ease;
+}
+
+.rail__tab:hover {
+  color: var(--text-1);
+  background: var(--surface-raised);
+}
+
+.rail__tab--active {
+  color: var(--text-1);
+  border-bottom-color: var(--accent);
+  background: var(--surface);
+}
+
+.rail__tabcount {
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-swatch);
+  background: var(--surface-raised);
+  color: var(--text-2);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.rail__pane {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scroll-padding-top: var(--rail-ops-height);
+}
+
+.rail__pane--padded {
+  padding: 12px;
+}
+
+.rail__info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.rail__inforow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.rail__inforow dd {
+  margin: 0;
+  color: var(--text-1);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.rail__emptynote {
+  margin-top: 10px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.rail__emptyhint {
+  margin-top: 6px;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.rail__list {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rail__list:focus-visible {
+  outline-offset: -2px;
+}
+
+.rail__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  transition:
+    background-color var(--motion) ease,
+    border-color var(--motion) ease;
+}
+
+.rail__item:hover {
+  background: var(--surface-raised);
+}
+
+.rail__item--selected {
+  background: var(--surface-active);
+  border-color: var(--border-strong);
+}
+
+.rail__item--at:not(.rail__item--active) {
+  border-color: var(--text-2);
+}
+
+.rail__item--active .rail__frame {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: var(--radius-sheet);
+}
+
+.rail__item--deleted .rail__placeholder {
+  border-color: var(--text-3);
+}
+
+.rail__placeholder svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--text-3);
+}
+
+.rail__item--deleted .rail__number {
+  text-decoration: line-through;
+}
+
+/* The selection spine — a 1 px accent line, never a floating card. */
+.rail__spine {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: transparent;
+}
+
+.rail__item--selected .rail__spine {
+  background: var(--accent);
+}
+
+.rail__frame {
+  position: relative;
+  display: block;
+  width: 132px;
+  flex: 0 0 auto;
+}
+
+.rail__placeholder {
+  display: block;
+  width: 132px;
+  height: 88px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sheet);
+}
+
+.rail__frame > .thumb {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-sheet);
+  background: #eef1f5;
+}
+
+.rail__frame > .thumb--pending {
+  background: #f4f6f9;
+}
+
+.rail__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.rail__number {
+  color: var(--text-2);
+}
+
+/* --------------------------------------------------------------- rail tools */
+
+.rail__ops {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, max-content);
+  justify-content: start;
+  gap: 2px;
+  padding: 8px 8px 6px 3px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.rail__ops .btn {
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+}
+
+.rail__icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rail__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail__group + .rail__group {
+  padding-left: 4px;
+  border-left: 1px solid var(--border);
+}
+
+.rail__ink {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-swatch);
+  background: var(--surface-active);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 13px;
+  text-align: center;
+}
+
+.rail__crop {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-swatch);
+  background: var(--surface-active);
+  color: var(--accent-bright);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 13px;
+  text-align: center;
+}
+
+.rail__item--drop-before::before,
+.rail__item--drop-after::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 1px;
+  background: var(--accent);
+}
+
+.rail__item--drop-before::before {
+  top: -1px;
+}
+
+.rail__item--drop-after::after {
+  bottom: -1px;
+}
+
+.rail__burns {
+  color: var(--accent-bright);
+}

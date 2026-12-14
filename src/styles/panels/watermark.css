@@ -1,0 +1,92 @@
+/*
+ * watermark.css — the panel of the watermark of the export.
+ */
+
+/* The label is the target of the box, so it is as tall as a target has to be. */
+.watermarkpanel__toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--target);
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.watermarkpanel__settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* The page of the preview: a sheet of paper in the colour of a page, cut to
+ * the shape of the page the mark will run across. */
+.watermarkpanel__preview {
+  display: block;
+  width: 100%;
+  max-width: 180px;
+  margin: 0 auto;
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-sheet);
+}
+
+.watermarkpanel__sheet {
+  fill: var(--paper);
+}
+
+.watermarkpanel__field {
+  display: block;
+}
+
+.watermarkpanel__field .input {
+  margin-top: 4px;
+}
+
+/* The colour well is a square target, not a field that fills the column.
+ * It stands on paper, not on the panel: the default ink of the mark is the
+ * colour of the panel itself, so a well of the panel made the colour a hole
+ * — a square with a border and nothing readable inside. On the paper the
+ * dark ink and a white mark are both told from the panel around them. */
+.watermarkpanel__colour {
+  width: var(--target);
+  height: var(--target);
+  margin-top: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.watermarkpanel__error {
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.watermarkpanel__count {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.watermarkpanel__scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.watermarkpanel__radio {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--target);
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.watermarkpanel__note {
+  color: var(--text-3);
+  font-size: 12px;
+}

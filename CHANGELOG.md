@@ -1,0 +1,1044 @@
+# Changelog
+
+All notable changes to OpenPDF Studio are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+The versions below describe the states of the tree that carry the version in
+`package.json`. A version is done when its acceptance criteria in
+[`docs/ACCEPTANCE_TESTS.md`](docs/ACCEPTANCE_TESTS.md) are green — not when a
+calendar says so.
+
+No version has been tagged yet. The tag `v0.5.0` will carry the tree of the
+`[0.5.0]` section with it. The split of the bundle and the colour well of the
+watermark were written under `Unreleased` by the third wave and stand under
+`[0.6.0]` here, the first version that names them: the notes of the `v0.5.0`
+release carry those two entries beside the `[0.5.0]` section when its tag is
+cut on a tree that holds them.
+
+## [Unreleased]
+
+- **The pictures of the visual proof are carried per platform**
+  (`scripts/visual-proof/pictures.mjs`, `tests/config/proofPictures.test.ts`).
+  The proof drew the letters of the interface with the faces that travel in
+  the bundle and without the text stack of the operating system (`AT-H15`),
+  but the rasteriser under those flags is the one of the platform: Linux draws
+  its letters with FreeType, Windows draws them with DirectWrite, and the two
+  draw the same letterforms with a different weight — measured on the tree of
+  `8479bd2`, where a Linux worker without a system face of IBM Plex drew all
+  twenty-three pictures differently from the committed ones, every differing
+  pixel on the edge of a glyph, the layout standing still (`AT-H08`, issue #1).
+  A run reads and renews the pictures of its own platform now —
+  `docs/visual-proof/linux/`, `windows/` — and the gate keeps every promise it
+  made on each of them: two runs write the same pictures, the tree stays
+  clean, and the pictures are renewed by `npm run proof:commit` and by nothing
+  else.
+
+- **Interactive AcroForm filling directly on the page** (`src/core/formLayout.ts`,
+  `src/ui/PageFormLayer.tsx`, `src/ui/FormPanel.tsx`, `src/pdf/formWrite.ts`,
+  `src/ui/PasswordDialog.tsx`). A document that opens with AcroForm fields now
+  unfolds the *Form* panel by default (`AT-I35`) and highlights interactive
+  widgets on the rendered sheets in visual reading order (`AT-I32`, `AT-I33`).
+  Text fields, multiline boxes, checkboxes, radio groups and dropdowns can be
+  filled, toggled, selected and Tab-traversed directly on the page while
+  syncing live with the inspector, jumping between panel rows and page widgets
+  (`AT-I36`), masking unchecked source checkboxes (`AT-I34`), preserving
+  multi-select option lists on editable export (`AT-I37`), and submitting the
+  seal prompt on Enter (`AT-U161`).
+
+The page that shows what was typed, the redaction that is proven on every path
+that writes a file, the password of a file, the choice of a radio group that
+travels into the export, a field that keeps the face its look names, the value
+the page wraps at its box, the words that stay while the pictures of the
+export shrink, the mark of a field the document hides, the background a
+field names behind the value the user typed, the three flags that keep a
+widget off the screen, the session that carries the unsaved work to another
+machine, the keeping that stores nothing until the user turns it on, the
+crop that keeps the part of a page the written file carries, the redaction on
+a picture page that is proven before the file is given out, the export that
+bakes its ink in black only, the count of what a file hides, and the work
+kept on a sealed file, which waits for its password instead of being lost.
+
+- **The walk of the P2 blueprint** (`src/pdf/export.ts` with `src/pdf/copyPage.ts`
+  and `src/pdf/budget.ts`, the folding of pictures in `src/pdf/compressImages.ts`,
+  the redaction of `src/pdf/redact*.ts`, and the proof of `src/pdf/ocrVerify.ts`
+  and `src/pdf/ocr/`; the gate `tests/config/acceptanceCoverage.test.ts`). The
+  export walks its pages and writes a compact file: object streams and a
+  cross-reference stream on every write (AT-P2-A08), the pictures of the pages
+  folded smaller when the walk's codec can (AT-P2-A03), and a picture two pages
+  name is carried once — the copier of the rail is one per source document, so a
+  page the rail holds twice carries its picture once and the two sheets stand
+  apart (AT-P2-A06). A sealed export writes AES-256 (AT-P2-C01) with every
+  permission bit granted back (AT-P2-C06), refuses above the door of 40 MB by
+  name, with the wait the seal is measured to take named beside the size
+  (AT-P2-C08). The redaction takes the words of a note with its popups and
+  replies (AT-P2-B10), keeps a choice field's list out of the file with its
+  value (AT-P2-B11), takes the alternate text of glyphs away with them
+  (AT-P2-B12), keeps a hidden layer hidden and counted (AT-P2-B13), takes the
+  thumbnails and private keys of a redacted page away (AT-P2-B14), and places
+  every run of a line where the page draws it — consecutive `Tj`/`TJ` runs and
+  a form XObject reading its font from the page (AT-P2-B19/B20). The proof of
+  picture pages reads every page the cut cannot follow; the assets of the proof
+  stay on the origin and are weighed by the gate of the tree (AT-P2-D03), a run
+  asks for nothing before it starts and keeps nothing when it ends (AT-P2-D04),
+  and the gate of the ledger reads the `AT-P2-…` rows the way it reads every
+  row: a row without its named test fails the gate.
+
+- **The redaction that is proven on its picture** (`src/pdf/ocrVerify.ts`,
+  `src/pdf/bakePlan.ts`, `src/pdf/ocr/`, `src/workers/ocrCrop.worker.ts`,
+  `src/pdf/export.ts`, `src/pdf/raster.ts`, `src/state/exportRun.ts`,
+  `src/state/exportReport.ts`, `src/state/exportActions.ts`,
+  `src/state/delivery.ts`, `src/ui/ExportWarning.tsx`, `public/ocr/`,
+  `scripts/fetch-ocr-assets.mjs`). A page the cut cannot follow — a scan, a
+  picture under the box, a font the walker cannot measure — was written as
+  its picture and given out unread. Before anything leaves the export now, a
+  local engine reads the picture the page is written as — the bytes the file
+  embeds, unchanged — in every box the redaction painted, and each box alone:
+  a word the engine believes inside a box refuses the export and names the
+  word. That the engine reads the page at all is shown by what it reads
+  beside the boxes; a page whose bands beside the boxes all read nothing gets
+  one look at the whole page, and a page that cannot be shown to be read
+  anywhere is refused as inconclusive instead of waved through. A page may
+  take twenty seconds and the start of the engine thirty; an engine that does
+  not start, language data that did not arrive whole, or an export with no
+  proof to run refuses by name, and nothing is written. The engine is
+  `tesseract.js` with the fast language data of English and German, laid
+  under `public/ocr/` as files of the origin — 10,849,335 bytes in six
+  files, fetched when a proof first needs them and from no other host; the
+  worker file carries three corrections, applied and counted by the script
+  that lays the files down. The message after the download names every page
+  that was read and at what scale, and the pull of the signal of the export
+  ends the proof, its engine and the crop worker — no control of the panel
+  pulls it yet. The reading gives no page a text layer, and the words it
+  reads are shaped into the spans the search reads by a seam that nothing of
+  the workbench calls (`AT-V01` through `AT-V09`, `AT-V05` by the privacy
+  probe; the seam `PL-S01` through `PL-S03`).
+
+- **Black ink only** (`src/pdf/inkVerify.ts`, `src/pdf/bakePlan.ts`,
+  `src/pdf/export.ts`, `src/pdf/formWrite.ts`, `src/state/types.ts`,
+  `src/state/commands.ts`, `src/state/delivery.ts`, `src/state/reducer.ts`,
+  `src/state/selectors.ts`, `src/ui/ExportPanel.tsx`,
+  `src/ui/ExportWarning.tsx`, `src/ui/germanWordsPanels.ts`). An export baked
+  every layer in the colour it was given; nothing could ask for a file that
+  carries no ink but black. The box *Black ink only* of the export panel
+  bakes text, stamp, watermark, signature and redaction in the one black now,
+  the value of a form field with them; a layer the user asked for translucent
+  stays translucent, in black, and the message after the download says how
+  many. Before the file is given out the written file is rendered back and
+  measured: the interior of every redaction fill and every stroke of an
+  opaque signature must be black — with the tolerance of a JPEG where the page
+  was written as its JPEG picture, and nearly none where the page stayed a
+  page — and a fill that did not survive the crop or the edge band is refused
+  by name. Text, stamps and watermarks are made black and are not measured.
+  Without a verifier the option refuses (`AT-L01` through `AT-L04`).
+
+- **What the file hides** (`src/pdf/hiddenFlags.ts`, `src/pdf/export.ts`,
+  `src/state/exportReport.ts`, `src/state/exportActions.ts`,
+  `src/state/types.ts`, `src/ui/ExportWarning.tsx`,
+  `src/ui/germanWordsPanels.ts`). An export kept every annotation the source
+  carried, the ones flagged Invisible, Hidden or NoView among them, and said
+  nothing about it. An export counts them now in every file it wrote — a
+  split and an extract over all their files together — and the message after
+  the download says how many. They are not removed. A caller of the export can
+  ask for the strip, which takes the hidden annotations out of the written
+  file, and a hidden signature field without anything being signed; the panel
+  offers no switch for it (`AT-G01` through `AT-G03`).
+
+- **The cut refuses a page it cannot follow** (`src/pdf/redactPatterns.ts`,
+  `src/pdf/redact.ts`, `src/pdf/redactPatch.ts`). A pattern that reaches a
+  page by another way than its own resources — inside a form the page draws,
+  in a form or a pattern of its own, in the stroke pattern of an extended
+  graphics state — kept its words in a page that was cut, because the walk
+  does not follow a pattern. A page that draws one form more than once
+  carries the words of that form in one stream, so a cut per drawing left a
+  word under its box or took one the box does not cover. Both pages are
+  written as their picture now, where the words under the box are gone
+  (`AT-X104`, `AT-X105`).
+
+- **The privacy probe drives a proof** (`scripts/privacy-probe.mjs`,
+  `scripts/privacy-probe/proof-run.mjs`, `scripts/privacy-probe/registers.mjs`).
+  The probe held the promise of the workbench against the browser, but a run
+  that never writes a picture measured nothing of the one part that asks its
+  origin for something after the bundle is loaded. The probe makes a page
+  that is only a picture now, covers a line of it the way a hand does and
+  writes the file: every request of the proof stays on the origin, and a
+  first visitor who never throws the switch of the keeping leaves nothing
+  behind after a proof as after any other work. The reading of the network
+  and of the stores lives apart from the walks (`AT-V05`).
+
+- **The proofs start their browser silently and without a window**
+  (`scripts/visual-proof/pictures.mjs`, `scripts/visual-proof/pictures.d.mts`,
+  `scripts/visual-proof.mjs`, `scripts/buyer-veto.mjs`,
+  `scripts/buyer-veto/harness.mjs`, `scripts/live-smoke.mjs`,
+  `scripts/shaped-proof.mjs`, `scripts/wrap-proof.mjs`). The buyer veto, the
+  shaped proof, the wrap proof and the smoke of a live target started a
+  browser with a window on the desk the proof ran on, and a page that played
+  a sound was heard in the room. Every start of a browser of the proofs is
+  headless now and takes `--mute-audio`; `tests/config/browserLaunch.test.ts`
+  holds every start to it. A download that proves its pages by reading them
+  back may name its own wait.
+
+- **The work that waits for its password** (`src/state/keepRestore.ts`,
+  `src/state/keepRecord.ts`, `src/state/keepWrite.ts`, `src/state/keeper.ts`,
+  `src/state/sessionFile.ts`, `src/state/types.ts`, `src/state/waiting.ts`,
+  `src/state/keepReducer.ts`, `src/state/initialState.ts`,
+  `src/state/openingActions.ts`, `src/state/actions.ts`,
+  `src/state/confirmQuestions.ts`, `src/state/describeError.ts`,
+  `src/core/keep.ts`, `src/ui/PasswordDialog.tsx`, `src/ui/KeptNotice.tsx`,
+  `src/ui/WorkbenchNotice.tsx`, `src/ui/Workbench.tsx`,
+  `src/ui/WorkbenchDialogs.tsx`, `src/ui/EmptyState.tsx`,
+  `src/ui/Inspector.tsx`, `src/ui/words.ts`, `src/ui/germanWords.ts`,
+  `src/styles/workbench/shell.css`, `src/styles/workbench/narrow.css`).
+  The kept work of a document that opens only with its password was lost at
+  the next start: the record holds no password (§2.13), so the file could not
+  be opened to lay the work over it, and the notice named lost work that was
+  still in the browser. The work **waits** now: the start asks for the word,
+  one sealed file after the other, with *Not now* as its way out — and a
+  question turned down loses nothing. A notice names the file whose work
+  waits and says where it stands — *still kept in this browser* or *still in
+  the session file* — offers *Enter password*, which asks again, and
+  *Discard*, which asks first and names the file; where the copy in this
+  browser is the only place the work stands, the notice cannot be waved away.
+  Every record names the waiting work behind the changed documents, the tab
+  holds the slot of the keeping while it waits, and the session file is
+  written for waiting work alone, under the name of its file, carrying the
+  sealed file and never the password. The password that opens the file lays
+  the kept work over it, unsaved as it was kept, in front; a password that
+  does not open it holds the question; a file that fails for another reason
+  still names the work lost — and closes the question, which no longer stands
+  over a page that cannot open. The questions of *Clear all* and of turning
+  the keeping off name the waiting work as well (`AT-T51` through `AT-T62`,
+  `AT-E16` through `AT-E27`, `AT-U160`).
+
+- **The crop of a page** (`src/core/crop.ts`, `src/core/types.ts`,
+  `src/core/keptRecord.ts`, `src/state/types.ts`, `src/state/document.ts`,
+  `src/state/commands.ts`, `src/state/selectors.ts`, `src/pdf/pageCrop.ts`,
+  `src/pdf/export.ts`, `src/ui/useSheetDrag.ts`, `src/ui/PageSheet.tsx`,
+  `src/ui/PageOverlay.tsx`, `src/ui/Canvas.tsx`, `src/ui/WorkbenchPages.tsx`,
+  `src/ui/Inspector.tsx`, `src/ui/InspectorPage.tsx`,
+  `src/ui/WorkbenchInspector.tsx`, `src/ui/shortcuts.ts`,
+  `src/ui/workbenchKeys.ts`, `src/ui/PageRail.tsx`,
+  `src/ui/germanWordsPanels.ts`, `src/styles/workbench/canvas.css`,
+  `src/styles/workbench/rail.css`). The workbench could turn a page but not
+  frame it: a scanned sheet with a wide margin went to the reader as it was,
+  and a page written by the workbench kept its whole sheet. `C` arms the crop
+  tool now, and the *Crop* button of the page panel does too; a drag on a
+  sheet keeps the rectangle it draws, narrowed to the sheet the source
+  carries, and a rectangle smaller than 12 pt or one that covers the whole
+  sheet is no crop. Every path that writes a PDF writes the crop box of the
+  slot — the export of the document, of a selection and of a range, the
+  extract, the split, the merge, an export with the form flattened and the
+  print — in the user space of the source for a copied page and in the frame
+  of the picture for a page written as its picture, with the turn of the page
+  kept. A crop is a view of the page, not a cut: the words and the content
+  outside the box stay in the file, and the panel says so beside the box
+  under a sentence that names the redaction as the tool that takes content
+  out. The slot carries its crop through undo, redo, a duplicate and the kept
+  record (`AT-X100` through `AT-X103`, `AT-T50`); the bench veils the part of
+  the sheet the file does not keep and frames the box, the rail marks a
+  cropped page, the panel names the kept size, and *Reset crop* puts the whole
+  sheet back (`AT-U158`, `AT-U159`). The export of a page as a PNG or JPG
+  picture still writes the whole sheet of the source.
+
+- **The keeping of unsaved work is opt-in, and the browser empties at one click**
+  (`src/state/keepSetting.ts`, `src/state/keeper.ts`, `src/state/actions.ts`,
+  `src/ui/Toolbar.tsx`, `src/ui/Workbench.tsx`, `src/ui/EmptyState.tsx`,
+  `src/ui/KeepSwitch.tsx`, `src/ui/germanWords.ts`,
+  `src/styles/workbench/toolbar.css`, `src/styles/workbench/narrow.css`,
+  `src/styles/theme.css`). The studio used to keep the unsaved work of every
+  document in the browser profile unless the switch was thrown off: a user who
+  never found the switch carried confidential documents on their disk without
+  knowing it. Now nothing is stored until *Keep unsaved work in this browser*
+  is turned on — a first visitor of the browser leaves no record, the entry of
+  the switch says `on` only while the keeping stands, and a record that an
+  older version left behind is thrown away at the start instead of being
+  brought back. *Clear all* — in the toolbar, where a document is open or the
+  browser holds a kept copy — closes every document, discards the copy of the
+  record and the file of every document of it, and throws the switch off, at
+  one click behind a question that names what it throws away; the first screen
+  then says that nothing is kept. The word of the switch and the first screen
+  say what is stored and what is not.
+
+- **The session that carries the work to another machine**
+  (`src/core/sessionFile.ts`, `src/state/sessionFile.ts`, `src/state/keepRestore.ts`,
+  `src/state/delivery.ts`, `src/state/actions.ts`, `src/ui/Inspector.tsx`,
+  `src/ui/WorkbenchInspector.tsx`, `src/ui/Toolbar.tsx`, `src/ui/EmptyState.tsx`,
+  `src/ui/germanWords.ts`). The unsaved work lived in one browser profile: another
+  machine, another browser or cleared site data lost it, and since the switch of the
+  keeping a profile that holds none carries nothing to bring back. The inspector
+  carries *Save the session* beside the switch of the keeping now: it writes the
+  record of the unsaved work (§2.13) and the file of every document of the record
+  into one envelope (§2.17), named after the active document —
+  `report-session.opsession`. While no document carries a change the button stands
+  switched off, and nothing is written (`AT-T47`, `AT-T49`). A session file opened
+  on any machine brings the document back with its work, the active document of
+  the record in front, the settings of the export back with it; a document of the
+  session whose file does not come back whole is lost work, named (`AT-T48`). The
+  word a file speaks decides over its kind, not its name (`AT-T45`): a session
+  among the files of a drop brings the work back and the documents around it open
+  as documents, and a file that is too short, that speaks another word or version,
+  whose header lies about its length or is no header, whose record is of another
+  shape, or whose files name a key twice or run past the end of the file is refused
+  before any engine sees a byte of it (`AT-T46`).
+- **The three flags that keep a widget off the screen**
+  (`src/pdf/widgetVisibility.ts`, `src/pdf/formRead.ts`, `src/pdf/formWrite.ts`,
+  `src/pdf/formRadioWrite.ts`, `src/pdf/formFlatten.ts`, `src/core/acroform.ts`).
+  A file can mark a widget Invisible, Hidden or NoView; the workbench knew only
+  Hidden, so a box the document kept off the screen stood in the panel as an
+  ordinary field, the page drew the value the user typed into it, and the
+  export turned the box visible. The three flags are one answer now (`AT-I30`):
+  the page writes no typed value into such a box (`AT-X91`), the flattening
+  draws nothing for it (`AT-X90`), and the export keeps the flag that hid it —
+  a box kept off the screen stays off it, a box kept off the screen alone keeps
+  its place on paper (`AT-X89`).
+- **The mark of a field the document hides**
+  (`src/ui/FormPanel.tsx`, `src/styles/panels/form.css`, `src/ui/germanWords.ts`).
+  A field the document hides stood in the panel like any other: the user typed
+  into a box the page never draws and the export kept it hidden. The word
+  *hidden* stands beside the name of the field now, and the sentence under it
+  names what the document hides — the whole field, or one box of it (`AT-X87`).
+- **The background a field names**
+  (`src/pdf/formRead.ts`, `src/core/acroform.ts`, `src/ui/TypedFieldShape.tsx`).
+  A field whose box names a background of its own (/MK /BG) showed the paper of
+  the workbench under what the user typed. The paper carries the colour the box
+  names now — a grey of one, a colour of three, a printing colour of four,
+  turned the way ink turns into light (`AT-I29`) — and the wash of the
+  workbench stands only where the box names none (`AT-X88`).
+- **The words that stay while the pictures shrink**
+  (`src/core/compression.ts`, `src/pdf/compressImages.ts`,
+  `src/pdf/imageCodec.ts`, `src/pdf/export.ts`, `src/ui/ExportPanel.tsx`). The
+  compression of an export was one trade: every page became a picture and the
+  words of the page were gone. The export takes the other road on demand now:
+  from *Low* up the panel asks *Keep the words*, and on it the export walks the
+  pictures the copied pages carry — the ones a page names in its resources and
+  the ones its form boxes carry — and writes each of them again at the
+  resolution the sheet asks for, while the pages stay pages and the words stay
+  findable and copyable (`AT-X81`). A picture the walk cannot write honestly
+  stays as it is — one with a mask of its own, one whose decoding the file
+  speaks, one behind a predictor, one carried by two filters, a fax, one of a
+  colour space the codec cannot read, a stamp of 128 × 128 pixels or less — and
+  the file never grows by the writing of a picture (`AT-X82`). The panel hands
+  the preset at the mode of images to the caller (`AT-X83`), asks nothing about
+  the words at *Off* (`AT-X84`) and keeps the mode when the strength changes
+  (`AT-X85`).
+- **The value the page wraps**
+  (`src/ui/fieldLines.ts`, `src/ui/TypedFieldShape.tsx`, `src/ui/measure.ts`,
+  `src/styles/theme.css`, `src/styles/workbench/canvas.css`). A value of more
+  lines than one ran past its box: the page cut it off at the edge where a
+  reader wraps it at the width. The page wraps the value now — a line breaks
+  where a word ends, a word wider than the box breaks where a letter no longer
+  fits (`AT-X75`) — and a field that names no size of its own sinks the value
+  to the size the block of its lines needs to fit the box, while a field that
+  names a size keeps it and the box cuts what does not fit (`AT-X76`). The
+  paper under what the user typed, ticked or chose is washed with the accent of
+  the workbench while the box holds it, so a filled field is found at a glance —
+  the wash is the screen's own: the file carries the value, not the wash
+  (`AT-X77`).
+- **A field keeps the face its look names**
+  (`src/pdf/formRead.ts`, `src/pdf/formWrite.ts`, `src/pdf/faces.ts`,
+  `src/pdf/export.ts`, `src/ui/TypedFieldShape.tsx`). A field whose look
+  names a face of its own drew its value in the face of the writer: the
+  default appearance said `/TiRo`, and the export said `/Helv`. The model
+  reads the face the resources of the form answer with — the BaseFont behind
+  the name the look speaks — or the bare word itself when it is the name of a
+  face of the alphabet and no resource answers. The export embeds the times
+  and the courier face beside the helvetica ones, draws the value with the
+  face the field asked for, speaks that face in the look of the written field
+  and carries it in the `/DR` of the form — a reader that draws the field
+  itself finds the face the word names (`AT-I28`). The page of the workbench
+  shows the family of the face while the user types: serif for times,
+  monospace for courier (`AT-X74`). A look no resource answers and no face of
+  the alphabet carries keeps the face of the writer, the way it did before.
+- **The choice of a radio group travels into the export**
+  (`src/pdf/formRadioWrite.ts`, `src/pdf/formWrite.ts`, `src/pdf/export.ts`).
+  The workbench read a radio group, let the user choose in the panel and drew
+  the dot on the page — but the exported file kept the radio the way the source
+  carried it: the choice stood in the panel and on the page of the workbench,
+  and the file a reader opens asked again. The group is written into the form
+  of the export now: every widget at the place of its source, on every page of
+  the export that came from it, with the word its look spoke as the on state
+  and the choice of the field as the chosen one — a reader reads the choice
+  back out of the file (`AT-I25`), a flattened form bakes the dot of the chosen
+  option into its page, the panel offers the words of the group as a choice the
+  way a dropdown does (`AT-I26`), and the report names the choice only when it
+  does not travel: no widget of the group on a page the export keeps, or a
+  choice no kept widget speaks (`AT-I27`).
+- A value the user typed into a field of the source is **shown on the page**
+  (`src/core/typedValue.ts`, `src/ui/TypedFieldShape.tsx`). The look the source
+  drew carries the value of the file, so the workbench wrote the typed value into
+  the export but never showed it: the page kept saying what the file said. The
+  value now stands in the box of its widget, on the page the widget stands on,
+  turned with the page and cut off at the box; a ticked box carries its check
+  (`AT-X71`, `AT-X72`), and a radio group carries its dot inside the widget the
+  user chose (`AT-X73`).
+- A **radio group is read out of its looks** (`src/pdf/formRead.ts`). A file of
+  a foreign writer often leaves the export values of a radio group out: its
+  options and its value are then the on states the looks of the widgets name,
+  and the widgets spoke words the field never said. The on state of every widget
+  is read out of its `/AP` now and spoken in the words the field speaks its
+  options — the export value it maps to when the file carries them, the on
+  state itself when it does not (`AT-I23`, `AT-I24`).
+- An export can be **sealed with a password** (`src/pdf/export.ts`,
+  `src/ui/ExportPanel.tsx`). A password written in the settings of the export
+  seals the file: a reader asks for the password before it shows a page. The same
+  password opens the file for reading and for changing, and no right is taken
+  from the reader. The seal follows every path that writes a PDF — the document,
+  the selection, the range, the split, the extract and the merge; the pictures
+  of the pages and the print stand unsealed (`AT-E08`).
+- A **sealed file asks on the screen** (`src/ui/PasswordDialog.tsx`,
+  `src/state/actions.ts`). A file that asks for its password is not a refusal:
+  the workbench asks with the name of the file in the question (`AT-E11`), a
+  password that does not open the file is said and asked again (`AT-E12`), the
+  files that wait behind the question follow when it is answered (`AT-E13`) and
+  are opened anyway when it is turned down (`AT-E14`). A wrong password is told
+  from the missing one (`AT-E09`), and the two reasons of the engine of the
+  reader become the words of the workbench (`AT-E10`).
+
+### Changed
+
+- The engine that writes the files is the fork `@cantoo/pdf-lib` now, with the
+  fork `@cantoo/fontkit` beside it — both carry the MIT licence of their
+  sources, and the fork of the writer carries the encryption of a document. The
+  reader stays the engine it was. The files the workbench writes are measured
+  the same way as before: the suite, the pictures of the proof and the walk of
+  the buyer veto read them back and find the files the tree wrote before. The
+  scripts of the proof and the veto stay on the upstream `pdf-lib`, so the
+  instruments do not stand on the engine they measure.
+
+### Fixed
+
+- **A checked box is no longer flattened with the ink of the Off state.** A
+  file can carry a checkbox whose appearance stream names the Off state alone
+  — the look of the on state the file forgot. The bake drew that Off look over
+  a box the file ticked, and took the field away: the page of the exported
+  file showed an unticked box where the file said ticked, and the field was
+  gone, so no reader could draw it either. The bake now refuses a widget that
+  holds the value of its field with no look of its own: the field stays in the
+  form, fillable, the file asks the reader to draw it, and the export names
+  the loss (`AT-X86`).
+- The value the page wraps **no longer measures and draws apart**. The page
+  measured the typed value with the sans of the standard fonts — the family
+  the export writes — and drew it with the face of the interface, and the two
+  families share no widths: a line that measured inside its box could stand
+  wider than the box and be cut at the edge, and a field the wrap sank stood at
+  a size the drawing would not keep. The value is drawn with the family the
+  measure asks of now, every face of the field included: times draws serif,
+  courier draws mono, and a field that names no face draws the sans of the
+  standard fonts — the lines the page breaks are the lines the drawing keeps
+  (`AT-X74`). The burned ink, measured with the same sans, is drawn with it
+  too.
+- A word of one letter wider than the box **no longer stands the page in the
+  break forever** (`src/ui/fieldLines.ts`). A field of more lines than one
+  whose box leaves no letter room cut at nothing and stood in the break with
+  the same letter again — the overlay hung. Every letter that cannot fit
+  leaves the line now, a field of a point holds the probe of the mend
+  (`tests/ui/fieldLines.test.ts`), the fit of a sinking value is asked of the
+  size the drawing tells, and the picture of the wrap says itself that the
+  value sank (`scripts/wrap-proof.mjs`).
+- The word the radio writer invents **no longer shares a word a widget holds**
+  (`src/pdf/formRadioWrite.ts`). A source whose look carries `Option 1` as a
+  state of its own, beside a widget whose look names no state, stood both under
+  the same invented word — one word would have switched two widgets. The word
+  is invented anew now until no placed widget holds it, the options of the
+  written group are held apart by a test (`tests/pdf/formRadio.test.ts`), the
+  flattening is held to the dot of the chosen option, and a radio the document
+  hid stays hidden in the written group.
+- A redaction is proven to leave **no word of the text layer under its box on
+  every path that writes a file** — the export of the document, of a selection,
+  of a range, the extract, the split, the merge and an export with the form
+  flattened — and the words beside the box are proven to stay words on the same
+  page (`AT-X70`). The walk reads every written file back with the engine of the
+  reader; before, the cut was proven on the export of one page only.
+- A file whose cross-reference table is gone was opened as an empty shell under
+  the new engine: the engine rebuilds what it can read and answers with a
+  document of no pages. The workbench refuses such a file as damaged instead of
+  opening nothing (§4.1).
+
+### Security
+
+- **The page carries its content-security policy in its own HTML**
+  (`index.html`). The policy allows only what the workbench does — the
+  resources of its own origin, the WebAssembly of the PDF engines, the inline
+  style attributes of the interface, the worker of the reader — and refuses
+  plugins, base URLs and form submissions outright. The rule holds wherever
+  the bundle is served, with no header asked of the host; only
+  `frame-ancestors`, which a meta tag cannot carry, stays the host's (§
+  *The content-security policy* of `SECURITY.md`). The defensive probe
+  (`scripts/privacy-probe.mjs`, `npm run privacy`) drives the built bundle
+  against the browser: every request stays on the origin, no WebSocket
+  opens, no service worker registers, no beacon is sent, a first visitor
+  leaves nothing in the browser, the word of a sealed file stands in no
+  store, and the way out of everything empties the registers over a reload.
+  The policy itself is held by a test of the tree (`tests/config/
+  privacyPolicy.test.ts`): the page names it, scripts come from the origin
+  alone, and no plugin, base URL or form leaves the page.
+
+## [0.12.0]
+
+The form that is baked and the faces that travel packed: a flattened form
+carries a value of the alphabet whose letters join, a hidden field stays
+hidden, and the bundle is a third smaller than it was.
+
+### Added
+
+- The export bakes a form **field by field** (`src/pdf/formFlatten.ts`)
+  instead of handing the form to the engine. The engine stops at the first
+  widget without a look, and a value whose letters join has none; it also
+  takes the look off the page rather than the widget, which leaves the page
+  with annotations that lead nowhere. Now the look of every widget is drawn
+  where the widget stood and the widget itself leaves the page (`AT-X63`).
+- A value in Arabic, in a form that is flattened, stands on the page as ink:
+  shaped, one line, from the right edge of its widget, cut off at the widget —
+  and the file names the face that joins (`AT-X62`, `AT-X65`).
+- A value the export cannot bake — one of more lines than one — stays in the
+  form, fillable; the form asks the reader to draw it, and the report of the
+  export names the loss (`AT-X64`).
+- `npm run live:smoke -- <address>` asks a live target whether it works and
+  changes nothing there: it opens the target the way a buyer does, opens a
+  document, writes it out and reads it, asks what the page asked of the
+  network, and names the build the target carries beside the build of this
+  tree. `--expect-this-build` fails a target on an older tree — the check for
+  after a bundle was put there.
+- The walk of the buyer veto asks two things more: that an Arabic value stands
+  on a flattened page with its face, and that the faces of the export come out
+  of the bundle and not from the network.
+
+### Fixed
+
+- A field the document hid was shown by the exported file. The export rewrites
+  every field, and the hidden flag did not travel with the widget. It is read
+  into the model and written back now, and under flattening a hidden widget
+  leaves neither its look nor its value on the page (`AT-X66`, `AT-X67`).
+
+### Changed
+
+- The faces of the export travel **gzipped inside the bundle**. A face
+  imported with `?gzip` is packed by the build into the bundle as a data URL
+  of its gzipped bytes, and the browser unpacks it when the export first asks
+  for it (`src/pdf/packed.ts`, `AT-X68`, `AT-X69`, `AT-U157`). The entry
+  bundle went from 3.72 MB to 2.31 MB, and from 1.81 MB to 1.53 MB gzipped.
+  It takes a browser with the unpacker of the platform — Chrome 80, Firefox
+  113, Safari 16.4 or newer. An older browser, or a face that arrived damaged,
+  refuses the export with a word about what mends it.
+
+## [0.11.0]
+
+The alphabet whose letters join: the ink of the workbench can be written in
+Arabic, shaped and drawn the way the letters join.
+
+### Added
+
+- The **face of the Arabic alphabet**, OpenPDF Arabic — the cut of IBM Plex
+  Sans Arabic under the name of the workbench, which the licence of the face
+  asks for. The face travels whole and the export cuts it to the glyphs it
+  draws, because the engine of the export cannot cut a cut of it: measured, a
+  file written from such a cut draws no glyph at all.
+- The **shaper of the line** (`src/pdf/shaped.ts`): a line whose letters join
+  is laid out by the face, glyph by glyph, from the right, and every glyph is
+  written where the shaping says — the shape a letter takes from its
+  neighbours, the marks it carries, and the sign that forbids or asks for a
+  join (`AT-X58`).
+- The **order of a line** (`src/core/bidi.ts`): the direction of a line is the
+  direction of its first letter, a number keeps the order of its digits, the
+  signs between two directions follow the line, and a bracket opens towards
+  what it holds (`AT-X59`).
+- The **voice of the line** (`src/pdf/shapedInk.ts`): the typed line, marks
+  included, stands as the actual text of the drawing, and every glyph of the
+  file names the letter it stands for — so the words stand in the file the
+  engine reads, and a reader that honours the actual text copies the line as
+  it was typed (`AT-X60`).
+- A line of **two alphabets** is drawn with the one face that carries every
+  sign of it: the families the signs ask for are tried in the order the signs
+  stand, so the gate, the measure and the drawing make the same choice.
+- The **value of a form** in an alphabet whose letters join keeps its text and
+  the form asks the reader to draw it (`AT-X61`): the look of a widget is one
+  run of glyphs, and a shaped line is not one run.
+
+### Fixed
+
+- A span of marked content that carries no properties is begun with `BMC`:
+  `BDC` takes two operands, and a reader skips a `BDC` that carries one.
+- The **picture of the shaped ink** (`scripts/shaped-proof.mjs`): the mark the
+  workbench writes is opened in the workbench again, the page is compared with
+  the same page written without the mark, and the two pictures are shot at a
+  desk and on a phone.
+
+## [0.10.0]
+
+The faces beyond the Latin cut: the ink of the workbench can be written in
+Chinese, and a typed signature in a foreign alphabet keeps its slant.
+
+### Added
+
+- The **oblique face** of Noto Sans travels beside the regular and the bold
+  one. A typed signature in Cyrillic or Greek is drawn with the face of the
+  slant it asks for now (`AT-X55`); before, such ink drew in the regular face.
+- The **face of the Chinese alphabet**, Noto Sans SC, cut to the 3,755 hanzi
+  of the first level of GB2312 — the characters that carry almost every word
+  of a modern Chinese text — beside the punctuation and the fullwidth forms
+  of the Chinese blocks. A stamp, a watermark, a signature and a value of a
+  form can be written in Chinese now, and the words stand in the file the
+  engine reads (`AT-X53`, `AT-X56`).
+- A line of ink is drawn with **one face** — the face that carries every sign of it.
+  A line of two alphabets keeps one typeface and stays one text in the file
+  (`AT-X54`); the gate refuses a line no carried face can draw, so the question
+  of which face draws a line always has an answer.
+- The wall (§2.6) names the faces, their cuts and the rule of the runs, and
+  the table of the acceptance criteria grew the rows `AT-X53` … `AT-X57`.
+
+### Changed
+
+- A sign of the Chinese alphabet **outside the cut** — a kana, a hangul, a
+  hanzi of the second level — refuses the export with the sign and its place
+  in Unicode named, the way a sign of the Latin cut does (`AT-X57`).
+- `AT-X38` no longer names the Chinese alphabet among the signs that are
+  refused: the Chinese face carries them now. The Arabic alphabet is still
+  refused, and the reason is named in the handover of the wave.
+- The **price of the faces** is named, not hidden. The workbench chunk of the
+  built bundle measures **1,254.77 kB → 3,392.67 kB** raw (gzip 526.35 kB →
+  1,665.63 kB): the two new faces are 301 kB and 1,301 kB, and the bundle
+  carries them as base64 beside the two faces it already had. The engines
+  are untouched — pdf-lib 1,130.82 kB and pdf.js 443.06 kB, as before.
+  A face that travelled compressed inside the bundle would cost about
+  400 kB less of gzip; the price of that route is named in the wave
+  handover, and it was not taken here.
+- The suite grew the rows of the faces: **922 of 922 tests green, in 114
+  files**; the walk of the buyer holds its 47 checks.
+
+## [0.9.0]
+
+The faces of the foreign alphabet: the ink that reaches past the Latin alphabet
+keeps the weight it asks for, and the faces the export embeds are cut to the
+promise the wall names — no wider, no narrower.
+
+### Added
+
+- A **bold face** of Noto Sans travels beside the regular one. A stamp or a
+  watermark in Cyrillic or in Greek is drawn by the face of its weight now
+  (`AT-X51`); before, such ink drew in the regular face whatever weight it had
+  asked for. Both faces are cut to the same signs, and the question whether a
+  face can draw a word is asked of each face itself, never of the other: a
+  bold line that carries a sign only the regular face has is drawn by the
+  regular face, not by a hole.
+- The cut of the faces is **named in the wall (§2.6) and pinned by a gate**
+  (`AT-X52`): the faces carry Latin and its extensions, monotonic Greek,
+  Cyrillic and its combining marks, punctuation, currency and letterlike
+  signs — and they refuse IPA, polytonic Greek, Latin Extended Additional and
+  the historic Cyrillic ranges. A sign outside the cut refuses the export and
+  names itself, as before.
+- `scripts/subset-noto.mjs` regenerates the vendored faces from the hinted
+  TTFs of the Noto Project (OFL-1.1); the ranges of the cut are named in the
+  header of the script, so the next wave rebuilds the faces instead of
+  guessing at them.
+
+### Changed
+
+- The vendored regular face shrank from 614 kB to 291 kB, and the new bold
+  face travels beside it at 297 kB — both together are lighter than the one
+  full face of the waves before. The workbench chunk of the built bundle
+  measures **1,290.78 kB → 1,254.77 kB** raw (gzip 511.07 kB → 526.35 kB):
+  the raw bundle is lighter, the compressed one is heavier, because the cut
+  subsets compress worse than the full faces did. The price is named, not
+  hidden.
+- The suite grew the two rows of the faces: **909 of 909 tests green, in 113
+  files**; the walk of the buyer holds its 46 checks.
+
+## [0.8.0]
+
+The fields the workbench authors: a radio group and a signature field are
+drawn onto the page with the drag of a hand and stay interactive in the
+exported file.
+
+### Added
+
+- The tools of the inspector grew two entries: **Radio group** and
+  **Signature field**. A drag on the page lays the field where the hand
+  drew it (`AT-X44`); a radio group stands as its options from the top
+  down, a signature field carries a dashed border as its look (`AT-X41`).
+  The fields of a turned picture page stand where the user drew them
+  (`AT-X45`), and a duplicated page carries the fields of its own beside
+  the fields of the page it came from, under names of their own (`AT-X46`).
+- The panel of the form lists the created fields beside the fields of the
+  source: a field is named, its options are laid as a comma list, its value
+  is chosen like the value of a field of the source, and it is taken off
+  the page again (`AT-X44`).
+- The export writes the fields as a form the reader can click: a radio
+  group is written with its options and the value the panel chose
+  (`AT-X40`), a signature field is written as a field a reader can sign
+  (`AT-X41`). A field built on the name of a field of the source is written
+  under the next free name of its base (`AT-X42`), and a field under a
+  redaction leaves the page with the words under the box, named in the
+  losses of the export (`AT-X43`). Flattening the form closes the created
+  fields like the fields of the source. The walk of the buyer grew the flow
+  with the fields of the hand (`npm run veto`, 46 checks now).
+
+### Fixed
+
+- The choice of a radio group stays with the field when the field is
+  renamed: the value goes with the field, not with the name it was written
+  under (`AT-X47`). Before, a rename dropped the choice the user had made.
+- A field that is renamed into a name another field carries already keeps
+  the name it had (`AT-X48`). Two fields under one name would have shared
+  one value in the panel and one value in the file.
+- The name of a created field is taken in when the input leaves, the way
+  the options of a radio group are (`AT-X49`). A rename is one change and
+  not one per keystroke, and a half-written name never reaches the page.
+- The delete of a created field and the reset of a field of the source are
+  targets of 44 × 44 px again (`AT-X50`). The gate of the layout measured
+  them at 47 × 20 px.
+- The proof and the walk of the buyer draw the fields where the window
+  shows them: a page stands taller than the window, and a rectangle below
+  the fold was drawn by nothing at all — the gate of the pictures was red
+  over it.
+
+## [0.7.0]
+
+The language of the workbench: the user decides whether the studio speaks
+English or German — beside the cut of the redaction and the ink of a foreign
+alphabet the waves before this one wrote.
+
+### Added
+
+- The workbench speaks **German**: the switch **EN | DE** in the toolbar turns
+  the words of the whole workbench in place — the toolbar, the panels, the
+  dialogs, the commands of the keys and the word the `Ctrl+G` prompt asks
+  (`AT-U146`). English is the identity of the words: every English word
+  answers itself, and a workbench that speaks no other language draws the
+  pixels the tree has always drawn (`AT-U155`).
+- The choice is one entry in the local storage of the origin, beside the
+  switch of the keeping: it outlives a reload and wins over the language of
+  the browser (`AT-U147`). The first start speaks the first language of the
+  browser that names one the workbench speaks (`AT-U148`), English where no
+  language names one (`AT-U149`). The page names its language to the reader
+  of a screen from the first start on (`AT-U150`), and where the choice
+  cannot be written it holds for the tab that made it (`AT-U153`).
+- A gate holds the words of the table against the sources: every word a
+  component asks for is in the table, the table holds no word no component
+  asks for, and every key answers itself (`AT-U152`, `AT-U154`, `AT-U155`).
+  The tables of the kept work, the report of the export and the notice of a
+  brought-back document speak the language of the session (`AT-U151`).
+
+### Changed
+
+- A redaction takes the words under its box **out of the page** instead of
+  flattening the page into a picture. The exported page stays a page: the
+  words under the box are cut out of its content stream and are gone from the
+  file, and the words beside the box stay words (`AT-X27`). A page the cut
+  cannot follow — a picture under the box, a font whose codes name other
+  glyphs — falls back to the picture of the page as before, and the words
+  under the box are gone from that picture too (`AT-X28`). An annotation of
+  the source that lies under the box goes with the words it holds
+  (`AT-X29`), and the value of a field of the form whose widget lies under
+  the box is not written into the file (`AT-X30`). A form that is drawn with a
+  matrix of its own is measured where the page shows it (`AT-X31`), and a
+  page whose resources carry a pattern that draws words is written as a
+  picture (`AT-X32`). The wall (§2.6), the README and the walk of the buyer
+  veto say the same thing now.
+- A redaction now measures the words of a **composite font** the way its
+  file measures itself: the CMap of a Type 0 font cuts the bytes of a string
+  into codes and names their CIDs, and the widths of those CIDs are read
+  from the /W array of the descendant font, with the /DW of the font for
+  the codes it does not name. Identity-H and an embedded CMap are carried
+  (`AT-X33`, `AT-X34`); an encoding that renames glyphs through /Differences
+  is measured by the widths of the file (`AT-X35`). A named CMap the walker
+  does not carry and vertical writing still fall back to the picture of the
+  page (`AT-X36`), which takes every pixel under the box with it.
+- The visual proof draws its pictures without the text stack of the operating
+  system — no subpixel antialiasing, no hinting, no subpixel position — so a
+  picture is a function of the letter shapes of the fonts that travel with the
+  bundle and not of the machine that draws it (`AT-H15`)
+- `npm run proof` writes its pictures into a scratch directory and compares
+  them with the pictures of the tree. The tree stays clean, and a run cannot
+  pass by having rewritten the pictures it compares itself with
+  (`AT-H08`, `AT-H14`)
+- `npm run proof:commit` renews the pictures of the tree, and nothing else
+  does (`AT-H14`)
+- The walk of the buyer veto lives in the tree and is run by `npm run veto`:
+  it drives the built bundle with real drops, real keys and real downloads,
+  and reads every file it wrote back with the engine
+- The walk reads nine flows more: what the written file carries — the rotation
+  of a page, the ink of a markup as a real annotation, the properties of the
+  panel, the value of a form field, the flattening of the form, the stamp of
+  the export and the scope it is limited to — and the ways a user moves
+  through a file: a hit of the find and a page dragged in the rail
+
+- The export draws the **ink of a foreign alphabet**: a burned word, a
+  watermark, a Bates prefix and a form value written in Cyrillic or in Greek
+  are drawn from a subset of **Noto Sans** the export embeds, so the words
+  survive the file as words the reader reads back (`AT-X37`). A sign neither
+  the standard fonts nor the embedded face carries refuses the export before
+  anything is written, and the sign and its place in Unicode are named
+  (`AT-X38`). A form value the carried faces draw completely keeps a look of
+  its own from the embedded face; a value whose sign no carried face has
+  keeps its value and its place in the form and lets the reader draw it, as
+  before (`AT-X39`, `AT-I21`). The walk of the buyer grew the flow with the
+  watermark of Проверено and the Bates prefix of Π- (`npm run veto`, 42
+  checks now). The face is vendored from the Noto Project under OFL-1.1 and
+  travels inside the bundle, because `AT-U06` promises no network request
+  after the initial load.
+- The banner of the workbench shows the **words of a refusal** of the export:
+  the engine writes its refusals in the words of the workbench already, but
+  the banner said `That PDF cannot be processed.` and dropped them — the sign
+  the buyer wrote would never have been named (`AT-E06` keeps its words).
+- The walk of the buyer veto carries the redaction (`npm run veto`, 35
+  checks now): the tool takes the drag of a hand, the words under the box are
+  gone from the written file — the engine reads the exported cover and finds
+  no word of the covered line on it —, the redacted page keeps the words
+  beside the box and stays a page and not a picture, and the rest of the
+  document keeps its words.
+- The effect column of §3 of [`SPEC_WALL.md`](docs/SPEC_WALL.md) is a gate:
+  every one of the 43 commands of the specification is triggered the way the
+  workbench triggers it — its key on the window, its gesture on a thumbnail —
+  and the session shows what the wall says the command does (`AT-U140`). The
+  proofs are the commands of the registry, so a command without a proof fails
+  the gate (`AT-U141`), and the key a proof presses reads back as the key the
+  registry writes (`AT-U142`). A change of the words of the wall is a red gate
+  with the command, the quoted words and the cell of the wall in the message.
+
+### Fixed
+
+- The gate of the proof pictures grew its budgets: the import of the
+  comparison carries two minutes instead of the five seconds every test gets,
+  a proof run carries five minutes, and a run that fails names what it
+  printed instead of a plain `Command failed` — the gate lost both races
+  beside a hundred other workers of the suite.
+- A PDF dropped on the open workbench is opened, the way the first screen and
+  *Open document* open it; while a dialog stands open the drop opens nothing,
+  and the tab does not leave for the file (`AT-U129`, `AT-U132`)
+- A file that is not a PDF is reported when it is dropped on the first screen
+  or chosen through its button, and it is still reported when a PDF is opened
+  in the same go (`AT-U130`, `AT-U133`)
+- The keys of the workbench run after a check box, a radio button or the
+  colour well of the inspector was used (`AT-U131`)
+- `F3` and `Shift+F3` walk the hits while the caret stands in the field of the
+  find (`AT-F07`)
+- A second export of the working document is named `<name>-edited-2.pdf` and a
+  third `-edited-3.pdf`, as §4.11 says (`AT-U134`)
+- The counter of the export is kept in the profile of the browser, so a second
+  export of the same file after a reload of the page carries the counter as
+  well and the browser never names a file by its own rules (`AT-U143`)
+- A hit of the find brings its page into view and lets the user go again: the
+  workbench answers the search and not the document, so a click on another
+  thumbnail is not undone by the hit (`AT-F08`)
+- A page that is dragged downwards in the rail lands where the drop line
+  stands, and not one slot lower (`AT-S11`)
+- A file larger than 200 MB is refused before it is read, and the message names
+  the limit (`AT-E04`)
+- A page the viewer cannot show stands as an empty placeholder labelled
+  *page unavailable*, and the rest of the document stays usable (`AT-E05`)
+- An export that fails says itself in the banner; no file is written silently
+  (`AT-E06`)
+- A merge writes the pages the rail shows: a page the user deleted is in no
+  merged file, a duplicated page is written as often as the rail shows it, and
+  the pages stand in the order of the rail. The range of a document names the
+  slots of the rail, the way extract and split count them, and a range that
+  cannot be read writes no file at all (`AT-X21`, `AT-X22`)
+- No file is written without a page: a part of a split, a range of an extract,
+  a merge, a selection and the field of the inspector whose pages are all
+  deleted write nothing, and the workbench says which pages are gone
+  (`AT-X23`)
+- The parts of a split carry the settings of the export — the Bates stamps, the
+  watermark, the values of the form, the flattening of the form and the strip
+  of the properties — the way the export of the document does (`AT-X24`)
+- The split dialog names a part that holds no page and counts the files it
+  writes; the merge dialog counts the pages that will be written and marks the
+  slots that are deleted (`AT-K17`, `AT-X22`)
+- The `Delete` key takes the markup the inspector holds before it takes the
+  pages of the selection; without a markup held it still deletes the pages
+  (`AT-U144`)
+- `Alt+↑` and `Alt+↓` move a selection that is not contiguous as blocks: each
+  block swaps with the page above or below it, the pages of a block keep their
+  order among themselves, and a block that reaches the edge of the document
+  stands still (`AT-S12`, `AT-S13`)
+- `Ctrl+G` goes to the page its number names, and an answer that is no number
+  changes nothing instead of putting a broken page into the view (`AT-U145`)
+- A PDF that its owner restricted but left readable says what it restricts and
+  no longer asks for a password it does not need; a file the viewer cannot open
+  either stays a password request (`AT-E07`)
+- A note is drawn in the accent teal at every colour the swatch holds — the ink
+  of the swatch is for the strokes, the note is its own thing on the page
+  (`AT-M10`)
+- The note a hand just drew stands open in the inspector: its body field is
+  there, and the user does not hunt for the note in the list (`AT-M11`)
+- The hits of the find belong to the document they were found in: opening,
+  activating another document, or closing the active one takes the hits away,
+  and a document closed in the background leaves the search of the active one
+  standing (`AT-F09`)
+- A drag that lays a markup down is measured in the pixels of the screen: at
+  200 % zoom five pixels are a markup, and three pixels of height are a click
+  (`AT-M09`)
+
+## [0.6.0]
+
+The switch of the keeping: the user decides whether this browser holds a copy
+of the unsaved work.
+
+### Added
+
+- The switch of the keeping, *Keep unsaved work in this browser*: on the first
+  screen, under the drop box, and at the end of the inspector. Its word says
+  what the keeping does and what the switch costs, and its row is a target of
+  at least 44 × 44 px (`AT-T43`)
+- While the switch is off nothing is written, and the copy in the browser
+  profile is discarded without being read — when the switch is thrown, and at
+  every start that finds it off (`AT-T32`, `AT-T34`, `AT-T40`, `AT-T44`). The
+  switch asks before it discards kept work, and not where a tab keeps nothing
+  (`AT-T35`); a copy that cannot be discarded at once goes when the tab comes
+  into view (`AT-T41`), and where the entry cannot be written the switch holds
+  for that tab only (`AT-T42`)
+- The switch outlives the reload, and every tab of the origin follows it
+  (`AT-T36` to `AT-T39`)
+- The status bar names the switch as the reason when the work is not kept
+  (`AT-T33`)
+
+### Changed
+
+- The bundle travels in three chunks: the workbench, the pdf.js engine and
+  pdf-lib, each of its own. The chunk of the workbench fell from 1,216.98 kB
+  to 352.66 kB — 356.72 kB with the switch — and the build no longer warns. The
+  imports stay static, so the promise of `AT-U06` — no network request after
+  the bundle is loaded — still holds
+
+### Fixed
+
+- The colour well of the watermark stands on paper: the default ink of the mark
+  is the colour of the dark panel, so the well showed a square with a border
+  and no colour that anybody could read (`AT-U128`)
+
+## [0.5.0]
+
+The kept work: a document that carries a change is kept in the browser profile
+and brought back by a reload.
+
+### Added
+
+- The kept work: a document that carries a change is kept in the profile of the
+  browser and brought back by a reload — on the page the user was on, with its
+  ink, its properties and the settings of the export, and with a notice that
+  names the document
+- The status bar says whether the work is kept, and says why it is not where
+  the browser cannot keep it
+- A twelfth picture of the proof: the kept work as a reload brings it back
+
+### Changed
+
+- The tab of the browser asks before it carries work away only while that work
+  is not kept: work the browser keeps is not lost, and the workbench no longer
+  asks for it (`AT-T13`)
+- The visual proof is reproducible: two runs write the same twelve pictures, and
+  the layout is measured at 375 px, 412 px, 667 px, 800 px, 820 px, 960 px and
+  1024 px before a shot is taken
+
+### Fixed
+
+- The proof asks the system for a port of its own and checks that the answer
+  carries the title of the application, so a gate cannot measure a page that is
+  not the workbench (`AT-H12`)
+- The ink of the workbench has one spelling: the six annotation colours are
+  written once, in the core, and the accent is asked for by name (`AT-U124`)
+- A tab with unwritten work asks before it closes (`AT-U125`)
+
+## [0.4.0]
+
+The watermark settings (text, size, opacity, angle, colour, page scope), the
+extraction and the splitting by a range expression, the properties of a
+document, and the governance of a public project.
+
+### Added
+
+- The governance of a public project: a contribution guide with a DCO
+  sign-off, issue and pull-request templates, a security policy, a roadmap, and
+  three Git hooks that run the zero-leak gate themselves (`pre-commit`,
+  `commit-msg`, `pre-push`)
+- A changelog and a release checklist: `docs/RELEASE_CHECKLIST.md` names the
+  gates that run before a tag, the steps of the release and the limits that are
+  known and accepted
+- A `.mailmap`, so that the addresses the history was signed with are shown as
+  the one of the GitHub account
+- The first screen of the workbench: a way in before a document is opened, and
+  an inspector that says it has nothing to show
+- The watermark panel draws a preview of the mark, the way the export draws it
+- The report of the last run of the gates (`docs/QA_GATE.md`) and what the
+  pictures showed (`docs/VISUAL_PROOF.md`)
+- The watermark settings: text, size, opacity, angle, colour and the pages that
+  carry the mark — all of them, a range, only the even or only the odd ones
+- Extraction of the pages of a range expression (`1-3, 5, 8-10`) into one file,
+  and the splitting of a document into one file per range
+- The properties of a document: title, author, subject and keywords are read
+  from the file, changed in the inspector and written into the export, with one
+  button that strips them all
+
+### Changed
+
+- The workbench, the inspector, the page overlay, the page sheet and the
+  stylesheets are split into modules with one responsibility each
+- The acceptance criteria and the test suite are kept in step: every criterion
+  in `docs/ACCEPTANCE_TESTS.md` has a test that proves it
+- The repository now names the gate that runs in CI, and the gates that do not
+
+### Fixed
+
+- A number field keeps the digits it was written with
+- A modal closes with the escape key again
+- The pages of the thumbnail strip keep their proportions
+- The export stays in the row of the document name
+- The dev server stays inside the font directory
+- A page range that names no page is reported
+- The workbench stacks instead of leaving the page a sliver where three
+  columns no longer fit
+- The pages the document does not have are named as such, and the stray rules
+  are dropped
+- The visual proof writes the same picture twice, so a clean tree stays clean
+- The findings of the buyer veto are mended
+- The suite reads the standard fonts of pdf.js and logs no warning about them
+
+## [0.3.0]
+
+The interactive forms, the Bates numbering and the outline of a document with a
+jump to the page.
+
+### Added
+
+- Interactive forms: text fields, checkboxes and dropdowns are read, changed and
+  written into the export — flat or still fillable
+- Bates numbering: prefix, start number, digits, place on the sheet and an
+  optional footer line, on all pages or on the selection
+- The outline of a document is shown as a tree, and a bookmark jumps to its page
+
+### Fixed
+
+- A whole name is taken back when a form field is undone
+
+## [0.2.0]
+
+The markup and the burned ink.
+
+### Added
+
+- Annotations and burned ink: highlights, underlines, strikeouts, boxes and
+  sticky notes, with one quad per text line
+- Free text, a framed stamp, a diagonal watermark, a drawn or a typed signature,
+  and redaction boxes that remove the text underneath them for good
+- Search in the document: the hits are counted, marked on the page and jumped
+  through with `F3`
+
+### Fixed
+
+- The workbench is sharpened after the visual review
+
+## [0.1.0]
+
+The workbench itself.
+
+### Added
+
+- Open a PDF from disk or by dropping it on the window
+- Inspect it: a continuous page canvas, a thumbnail rail and a measure strip
+  with the real page geometry
+- Select and reorder pages, rotate, duplicate and delete them, undo and redo
+- Export the document, a page range, the selection or the markup sidecar
+- Merge several documents and split one
+
+## The license
+
+MIT — see [`LICENSE`](LICENSE).

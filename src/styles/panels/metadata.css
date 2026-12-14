@@ -1,0 +1,66 @@
+/*
+ * metadata.css — the panel of the properties of the document.
+ */
+
+.metadatapanel__field {
+  display: block;
+  margin-top: 8px;
+}
+
+.metadatapanel__field .input {
+  margin-top: 4px;
+}
+
+/* The label stands above the value, as it stands above the four fields above
+ * it. A value that shares the row with its label gets half the width of the
+ * panel, and a long value would be cut at the edge of it. */
+.metadatapanel__value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  margin-top: 8px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+/* The caption is a label, not data: it keeps the typeface of the interface. */
+.metadatapanel__value .label {
+  font-family: var(--font-ui);
+}
+
+/* A program names itself in a long string; it wraps over three lines rather
+ * than ending in dots, and the rest of it stands in the title. The value takes
+ * the whole width of the panel, so that a long path or a long address has room
+ * to stand whole.
+ *
+ * The string breaks at the boundary the text offers — a space, a slash, a
+ * hyphen. A break in the middle of a word would cut the name of a program in
+ * two, and two values of the same name would break in two different places. */
+.metadatapanel__text {
+  display: -webkit-box;
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  text-align: left;
+}
+
+/* A value with no boundary at all is broken anywhere, or the panel would cut
+ * it off at its edge. */
+.metadatapanel__text--long {
+  overflow-wrap: break-word;
+}
+
+.metadatapanel__empty {
+  color: var(--text-3);
+}
+
+.metadatapanel__note {
+  margin-top: 8px;
+  color: var(--text-3);
+  font-size: 12px;
+}

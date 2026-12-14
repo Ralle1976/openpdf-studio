@@ -1,0 +1,151 @@
+import type { JSX } from 'react';
+
+import { changedFields } from '../core/acroform';
+import type { BatesConfig } from '../core/bates';
+import type { PdfMetadata } from '../core/metadata';
+import type { OutlineEntry } from '../core/outline';
+import type { PlacedField } from '../core/types';
+import type { WatermarkConfig } from '../core/watermark';
+import { fieldEntries } from '../state/selectors';
+import type { BatesScope, DocumentState, SessionState } from '../state/types';
+import { BatesPanel } from './BatesPanel';
+import { FormPanel } from './FormPanel';
+import { InspectorGroup } from './InspectorGroup';
+import { MetadataPanel } from './MetadataPanel';
+import { OutlinePanel } from './OutlinePanel';
+import { WatermarkPanel } from './WatermarkPanel';
+
+interface DocumentPanelsProps {
+  state: SessionState;
+  doc: DocumentState;
+  onFieldChange: (name: string, value: string) => void;
+  onFieldReset: (name: string) => void;
+  onResetAllFields?: () => void;
+  /** Renames a field the workbench authored. */
+  onRenameField: (id: string, name: string) => void;
+  /** Lays new options into a radio group the workbench authored. */
+  onFieldOptions: (id: string, options: string[]) => void;
+  /** Updates properties on a field the workbench authored. */
+  onUpdateField?: (id: string, patch: Partial<PlacedField>) => void;
+  /** Takes a field the workbench authored off its page. */
+  onRemoveField: (id: string) => void;
+  onFlattenForms: (flatten: boolean) => void;
+  onTabOrderChange?: (order: string[]) => void;
+  onToggleTabOrder?: (show: boolean) => void;
+  onBatesConfig: (config: Partial<BatesConfig>) => void;
+  onBatesEnabled: (enabled: boolean) => void;
+  onBatesScope: (scope: BatesScope) => void;
+  onWatermarkConfig: (config: Partial<WatermarkConfig>) => void;
+  onWatermarkEnabled: (enabled: boolean) => void;
+  onMetadataChange: (patch: Partial<PdfMetadata>) => void;
+  onStripMetadata: () => void;
+  onRestoreMetadata: () => void;
+  onOpenOutline: (entry: OutlineEntry) => void;
+  highlightFields?: boolean;
+  onHighlightFields?: (highlight: boolean) => void;
+  activeFieldName?: string | null;
+  onFocusField?: (name: string | null) => void;
+  onLocateField?: (name: string, pageIndex: number) => void;
+}
+
+/**
+ * The panels that belong to the open document: its form, its bookmarks, the
+ * stamp the export carries, the watermark of the export and the properties of
+ * the file.
+ */
+export function DocumentPanels({
+  state,
+  doc,
+  onFieldChange,
+  onFieldReset,
+  onResetAllFields,
+  onRenameField,
+  onFieldOptions,
+  onUpdateField,
+  onRemoveField,
+  onFlattenForms,
+  onTabOrderChange,
+  onToggleTabOrder,
+  onBatesConfig,
+  onBatesEnabled,
+  onBatesScope,
+  onWatermarkConfig,
+  onWatermarkEnabled,
+  onMetadataChange,
+  onStripMetadata,
+  onRestoreMetadata,
+  onOpenOutline,
+  highlightFields,
+  onHighlightFields,
+  activeFieldName,
+  onFocusField,
+  onLocateField,
+}: DocumentPanelsProps): JSX.Element {
+  return (
+    <>
+      <InspectorGroup label="Form" open={doc.formFields.length > 0 || undefined}>
+        <FormPanel
+          fields={doc.formFields}
+          values={doc.formValues}
+          changed={changedFields(doc.formFields, doc.formValues)}
+          flatten={state.flattenForms}
+          onChange={onFieldChange}
+          onReset={onFieldReset}
+          onResetAll={onResetAllFields}
+          onFlatten={onFlattenForms}
+          placed={fieldEntries(doc).map((entry) => entry.field)}
+          onRenameField={onRenameField}
+          onFieldOptions={onFieldOptions}
+          onUpdateField={onUpdateField}
+          onRemoveField={onRemoveField}
+          highlight={highlightFields}
+          onHighlight={onHighlightFields}
+          activeFieldName={activeFieldName}
+          onFocusField={onFocusField}
+          onLocateField={onLocateField}
+          tabOrder={doc.formTabOrder}
+          showTabOrder={state.showFormTabOrder}
+          onToggleTabOrder={onToggleTabOrder}
+          onTabOrderChange={onTabOrderChange}
+          order={doc.order}
+          pageSizes={doc.pageSizes}
+        />
+      </InspectorGroup>
+
+      <InspectorGroup label="Bookmarks">
+        <OutlinePanel entries={doc.outline} onOpen={onOpenOutline} />
+      </InspectorGroup>
+
+      <InspectorGroup label="Bates numbering">
+        <BatesPanel
+          config={state.bates}
+          enabled={state.batesEnabled}
+          scope={state.batesScope}
+          onConfig={onBatesConfig}
+          onEnabled={onBatesEnabled}
+          onScope={onBatesScope}
+        />
+      </InspectorGroup>
+
+      <InspectorGroup label="Watermark on export">
+        <WatermarkPanel
+          config={state.watermark}
+          enabled={state.watermarkEnabled}
+          pageCount={doc.order.filter((entry) => !entry.deleted).length}
+          onConfig={onWatermarkConfig}
+          onEnabled={onWatermarkEnabled}
+        />
+      </InspectorGroup>
+
+      <InspectorGroup label="Properties">
+        <MetadataPanel
+          metadata={doc.metadata}
+          strip={doc.stripMetadata}
+          onChange={onMetadataChange}
+          onStrip={onStripMetadata}
+          onRestore={onRestoreMetadata}
+        />
+      </InspectorGroup>
+    </>
+  );
+}

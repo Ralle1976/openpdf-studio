@@ -1,0 +1,324 @@
+/*
+ * theme.css — the design system of OpenPDF Studio.
+ *
+ * One dark graphite surface family, one accent, hairline borders, disciplined
+ * radii. See DESIGN.md for the reasoning behind every value.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* Surfaces — matte slate-graphite prepress desk */
+  --canvas: #1e232b;
+  --surface: #14181f;
+  --surface-raised: #1b2029;
+  --surface-active: #232a36;
+  --surface-sunken: #101319;
+  /* The page: the only white surface of the workbench. A mark that is written
+   * on paper is judged against it, not against the panel it is set in. */
+  --paper: #ffffff;
+
+  /* Hairlines */
+  --border: #262c36;
+  --border-strong: #353d4b;
+
+  /* Type */
+  --text-1: #e9ecf1;
+  --text-2: #a3acbb;
+  --text-3: #8893a3;
+  /* The words of a control that is switched off. They are not a dimmer copy of
+   * the words of a control that is on: a blend left the two states 1.53:1 apart,
+   * which reads as one state. */
+  --text-disabled: #6b7483;
+
+  /* The single accent — process teal */
+  --accent: #0f9c8e;
+  --accent-bright: #19c2b0;
+  --accent-ink: #04211e;
+  --accent-wash: rgba(15, 156, 142, 0.14);
+  /* The paper a typed value stands on: the paper of the page washed with the
+   * accent, opaque, so the look the source drew stays out of the way under it.
+   * The wash lives on the screen — the file carries the value, not the wash. */
+  --field-tint: #e2f3f1;
+
+  /* Status — status only, never decoration */
+  --success: #3fa672;
+  --warning: #c98a2b;
+  --danger: #e5605a;
+
+  /* Typefaces — self-hosted, no CDN request */
+  --font-ui: 'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Radii */
+  --radius-control: 4px;
+  --radius-panel: 8px;
+  --radius-sheet: 2px;
+  --radius-swatch: 3px;
+
+  /* The only shadow in the app: paper on a bench */
+  --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 28px rgba(0, 0, 0, 0.3);
+
+  /* Metrics */
+  --rail-width: 224px;
+  --inspector-width: 304px;
+  --status-height: 28px;
+  --page-gap: 20px;
+  /* The least a finger needs: every control of the workbench is at least this
+   * wide and this high. A 28 px button is a target for a mouse only. */
+  --target: 44px;
+  /* The bar of the page operations: eight pixels above, two rows of targets,
+   * six below and its hairline. The rail keeps a page below it. */
+  --rail-ops-height: 105px;
+
+  --motion: 150ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text-1);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* An example of what to type is data: it takes the mono face of the interface,
+ * not the face the browser keeps for code. */
+code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* Every number in the interface lines up. */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Section label — used above every inspector block and dialog group. */
+.label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+/* ---------------------------------------------------------------- controls */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--target);
+  min-width: var(--target);
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color var(--motion) ease,
+    border-color var(--motion) ease,
+    background-color var(--motion) ease;
+}
+
+.btn:hover:not(:disabled) {
+  color: var(--text-1);
+  border-color: var(--border-strong);
+}
+
+/* A control that is switched off is drawn, not faded: its own surface, sunk
+ * below the panel it stands on, and its own words. A blend towards the surface
+ * left the two states 1.53:1 apart — both AA, and neither told from the other. */
+.btn:disabled {
+  background: var(--surface-sunken);
+  border-color: var(--border);
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--accent-bright);
+  border-color: var(--accent-bright);
+  color: var(--accent-ink);
+}
+
+/* A primary button that cannot be used yet must not call for a click. */
+.btn--primary:disabled {
+  background: var(--surface-sunken);
+  border-color: var(--border);
+  color: var(--text-disabled);
+}
+
+/* The way out of everything throws work away, and it is drawn in the ink of
+ * the danger: a border and a word in it, without a surface of its own that
+ * would make it louder than the steps around it. */
+.btn--danger {
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* The word of the danger stays on the hover: only the word itself brightens. */
+.btn--danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--text-1);
+}
+
+.btn--ghost {
+  background: transparent;
+  border-color: transparent;
+}
+
+.btn--icon {
+  width: var(--target);
+  padding: 0;
+}
+
+.btn[aria-pressed='true'],
+.btn--active {
+  background: var(--surface-active);
+  border-color: var(--border-strong);
+  color: var(--text-1);
+}
+
+.input {
+  width: 100%;
+  height: var(--target);
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.input::placeholder {
+  color: var(--text-3);
+}
+
+/* The field that a message complains about is marked in the colour of the
+ * message, so that the two are read as one thing. */
+.input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+/* A native radio or box takes the one accent of the workbench, not the blue of the browser. */
+input[type='radio'],
+input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ panels */
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.rule {
+  height: 1px;
+  background: var(--border);
+  border: 0;
+  margin: 0;
+}
+
+/* Vector icons in desktop chrome */
+.icon {
+  display: block;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon--lg {
+  width: 20px;
+  height: 20px;
+}
+
+.icon--xl {
+  width: 28px;
+  height: 28px;
+}
+
+/* -------------------------------------------------------------- scrollbars */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border: 3px solid transparent;
+  border-radius: 6px;
+  background-clip: content-box;
+}
+
+/* --------------------------------------------------------------- motions */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

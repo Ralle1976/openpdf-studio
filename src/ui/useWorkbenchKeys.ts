@@ -1,0 +1,33 @@
+import { useMemo } from 'react';
+
+import { useShortcuts } from './useShortcuts';
+import { workbenchKeys } from './workbenchKeys';
+import type { WorkbenchKeys } from './workbenchKeys';
+
+/**
+ * Binds the command registry of the workbench to the keyboard.
+ *
+ * While a modal stands open the workbench behind it must not react to the
+ * keys, so the registry is held back until the modal is gone.
+ */
+export function useWorkbenchKeys(deps: WorkbenchKeys, dialogOpen: boolean): void {
+  const { actions, commands, doc, selectedMarkupId, words, setPosition, setZoomMode, step, openDialog } = deps;
+
+  const handlers = useMemo(
+    () =>
+      workbenchKeys({
+        actions,
+        words,
+        commands,
+        doc,
+        selectedMarkupId,
+        setPosition,
+        setZoomMode,
+        step,
+        openDialog,
+      }),
+    [actions, commands, doc, selectedMarkupId, words, setPosition, setZoomMode, step, openDialog],
+  );
+
+  useShortcuts(handlers, dialogOpen);
+}

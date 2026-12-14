@@ -1,0 +1,105 @@
+# Contributing to OpenPDF Studio
+
+Thank you for your interest in contributing. We keep this repository focused, verifiable, and free of unverified bloat.
+
+The workbench runs as a demo at <https://openpdf.ralle1976.cloud/> — the
+behaviour a reader sees there is the behaviour an issue describes, and the
+pages of the workbench are mapped, each in a few words, in
+[`docs/wiki/Home.md`](docs/wiki/Home.md).
+
+## Ground Rules
+
+1. **One Issue = One Focused PR:** Open or claim an issue before submitting non-trivial changes.
+2. **DCO Sign-Off Required:** Sign every commit with `git commit -s` (Developer Certificate of Origin).
+3. **Clean-Room Standard:** Never submit proprietary code, copied binaries, trademarks, or copyrighted third-party assets.
+4. **Tests & Reproduction Required:** Include automated tests and reproducible verification steps for every fix or feature.
+5. **Zero-Leak Hygiene Gate:** Run `node scripts/zero-leak-guard.mjs --worktree --history` locally before opening a PR. All CI checks must pass before review/merge.
+
+## The wall
+
+[`docs/SPEC_WALL.md`](docs/SPEC_WALL.md) is the only permitted input. It describes
+what the product does — never how a reference implementation does it. The
+acceptance criteria in [`docs/ACCEPTANCE_TESTS.md`](docs/ACCEPTANCE_TESTS.md) are
+deterministic and mechanically checkable; a test name carries the ID of the
+criterion it proves.
+
+A change that is not written down in the specification needs a specification first.
+
+## The flow of a change
+
+1. **Issue.** Describe the behaviour, not the code. Reference the criterion it
+   touches or the behaviour it adds.
+2. **Branch.** One branch per issue: `git checkout -b feature/<short-description>`.
+3. **Test.** A new behaviour needs a test that fails without the change. The
+   test name carries the ID of the criterion — `AT-U42` for instance.
+4. **Commit.** `git commit -s -m "fix: <what the user sees>"`. The sign-off is
+   required; a commit without it cannot be merged.
+5. **Pull request.** Fill in the template, name the issue it closes, and paste
+   the output of the gates below.
+
+## The gates
+
+Run all of them before you open a pull request. The zero-leak gate among them
+runs in CI on every push and every pull request. The gates need one of the Node
+versions named under `engines` in `package.json`: the acceptance suite does not
+run on Node 20.
+
+```bash
+npm install
+npm run typecheck   # tsc --noEmit, no error
+npm test            # the acceptance suite
+npm run build       # typecheck + the production bundle
+npm run hygiene     # the zero-leak gate over worktree and history
+npm run proof       # the visual proof: the pictures of the tree are the ones of the run
+npm run veto        # the walk of the buyer veto against the built bundle
+```
+
+`npm run proof` needs a browser and starts a preview server on a port the
+system gives it; it fails if a step of the workflow does not happen, so it is
+a gate and not only a screenshot script. It writes its pictures into a scratch
+directory and leaves the tree clean; `npm run proof:commit` renews the pictures
+of the directory of its platform under `docs/visual-proof/` and is the only
+thing that does.
+
+`npm run veto` drives the built bundle with real drops, real keys and real
+downloads, and reads every file it wrote back with the engine. It is a gate of
+the release and not of the suite: the suite renders the workbench with the
+doubles of jsdom.
+
+`npm run live:smoke -- <address>` is not a gate of a pull request. It asks a
+target that stands somewhere whether it works and which build it carries, and
+it changes nothing there; [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md)
+names when it runs.
+
+`npm run privacy` is the defensive probe of the local promise:
+it drives the built bundle and holds what the page promises against the
+browser itself — every request stays on the origin the page came from, a
+first visitor leaves nothing in the browser, the word of a sealed file stands
+in no store, and the way out of everything empties the registers. It builds,
+serves a preview of its own and changes nothing in the repository; the
+[`security policy`](SECURITY.md) names what it holds.
+
+## The hygiene gate
+
+The gate blocks a commit that carries an absolute local path, a private or LAN
+address, a secret, a key file or an AI attribution trace. It scans the worktree
+and the whole history.
+
+```bash
+node scripts/zero-leak-guard.mjs --worktree --history   # what CI runs
+node scripts/zero-leak-guard.mjs --staged                # what the pre-commit hook runs
+```
+
+The Git hooks in `.githooks/` call the gate themselves. Install them once per
+clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+## House rules of the code
+
+- The core layer knows neither a canvas nor a PDF file, so it stays unit-testable without a DOM.
+- One file, one job. A file that passes 300 lines is a signal to split it.
+- Match the code around you: the same naming, the same comment density, the same idioms.
+- Explain the *why* in a comment; the *what* is in the code.
