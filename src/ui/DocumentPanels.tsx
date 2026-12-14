@@ -41,6 +41,12 @@ interface DocumentPanelsProps {
   onStripMetadata: () => void;
   onRestoreMetadata: () => void;
   onOpenOutline: (entry: OutlineEntry) => void;
+  onAddBookmark?: (title?: string, afterId?: string | null) => void;
+  onRenameBookmark?: (id: string, title: string) => void;
+  onDeleteBookmark?: (id: string) => void;
+  onMoveBookmark?: (id: string, direction: 'up' | 'down') => void;
+  onIndentBookmark?: (id: string) => void;
+  onOutdentBookmark?: (id: string) => void;
   highlightFields?: boolean;
   onHighlightFields?: (highlight: boolean) => void;
   activeFieldName?: string | null;
@@ -75,6 +81,12 @@ export function DocumentPanels({
   onStripMetadata,
   onRestoreMetadata,
   onOpenOutline,
+  onAddBookmark,
+  onRenameBookmark,
+  onDeleteBookmark,
+  onMoveBookmark,
+  onIndentBookmark,
+  onOutdentBookmark,
   highlightFields,
   onHighlightFields,
   activeFieldName,
@@ -113,7 +125,17 @@ export function DocumentPanels({
       </InspectorGroup>
 
       <InspectorGroup label="Bookmarks">
-        <OutlinePanel entries={doc.outline} onOpen={onOpenOutline} />
+        <OutlinePanel
+          entries={doc.outline}
+          onOpen={onOpenOutline}
+          activePageNumber={doc.active + 1}
+          onAddBookmark={onAddBookmark}
+          onRenameBookmark={onRenameBookmark}
+          onDeleteBookmark={onDeleteBookmark}
+          onMoveBookmark={onMoveBookmark}
+          onIndentBookmark={onIndentBookmark}
+          onOutdentBookmark={onOutdentBookmark}
+        />
       </InspectorGroup>
 
       <InspectorGroup label="Bates numbering">

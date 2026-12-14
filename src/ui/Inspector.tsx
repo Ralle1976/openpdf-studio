@@ -74,7 +74,13 @@ interface InspectorProps {
   onBlackInkOnly: (blackInkOnly: boolean) => void;
   onPdfaMode?: (mode: PdfAMode) => void;
   /** Writes every page of the document as a picture of its own. */
-  onExportImages: (format: 'png' | 'jpeg') => void;
+  onExportImages: (
+    format: 'png' | 'jpeg',
+    options?: { dpi?: 150 | 300; scope?: 'all' | 'selected'; zip?: boolean },
+  ) => void;
+  onCancelExport?: () => void;
+  onExportText?: (format: 'txt' | 'md') => void;
+  onOpenHeaderFooter?: () => void;
   /** The panels that belong to the open document. */
   panels: ReactNode;
   /** Throws the switch of the keeping. */
@@ -125,6 +131,9 @@ export function Inspector({
   onBlackInkOnly,
   onPdfaMode,
   onExportImages,
+  onCancelExport,
+  onExportText,
+  onOpenHeaderFooter,
   panels,
   onKeeping,
   onSaveSession,
@@ -309,6 +318,12 @@ export function Inspector({
             onPdfaMode={onPdfaMode}
             pdfaReport={pdfaReport}
             onImages={onExportImages}
+            selectionCount={doc.selection.length}
+            exportRunning={state.exportRunning}
+            exportProgress={state.exportProgress}
+            onCancelExport={onCancelExport}
+            onExportText={onExportText}
+            onOpenHeaderFooter={onOpenHeaderFooter}
           />
         </InspectorGroup>
       )}

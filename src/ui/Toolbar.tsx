@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { MARKUP_INK, NOTE_INK, NOTE_PRESETS } from '../core/palette';
+import { DRAWING_STROKE_WIDTHS } from '../core/drawing';
+import { MEASURE_SCALE_PRESETS } from '../core/measure';
+import type { MeasureUnit } from '../core/measure';
+import type { PageSizePreset } from '../core/pageOps';
 import { STAMP_PRESETS, defaultStampDate, stampPresetLabel } from '../core/stamps';
 import type { BurnKind, MarkupKind, Tool } from '../core/types';
 import { ZOOM_MAX, ZOOM_MIN } from '../core/zoom';
 import type { ZoomMode } from '../state/types';
+import { OrganizeBar } from './OrganizeBar';
 import {
   BatesIcon,
   BoxShapeIcon,
@@ -177,6 +182,19 @@ interface ToolbarProps {
   onRibbonTab?: (tab: RibbonTab) => void;
   ribbonOpen?: boolean;
   onToggleRibbon?: () => void;
+  drawStrokeWidth?: number;
+  onDrawStrokeWidth?: (width: number) => void;
+  measureUnit?: MeasureUnit;
+  measureScaleRatio?: number;
+  onMeasureConfig?: (unit: MeasureUnit, scaleRatio: number) => void;
+  insertPagePreset?: PageSizePreset;
+  onInsertPagePreset?: (preset: PageSizePreset) => void;
+  onInsertBlankPage?: (where: 'before' | 'after') => void;
+  onInsertImages?: (files: File[], where: 'after') => void;
+  onReplacePageFromPdf?: (file: File, pageNumber1Based: number) => void;
+  onReversePages?: () => void;
+  onOpenHeaderFooter?: () => void;
+  onExportText?: (format: 'txt' | 'md') => void;
 }
 
 /**
@@ -248,6 +266,19 @@ export function Toolbar({
   onRibbonTab,
   ribbonOpen = true,
   onToggleRibbon,
+  drawStrokeWidth = 2,
+  onDrawStrokeWidth,
+  measureUnit = 'mm',
+  measureScaleRatio = 1,
+  onMeasureConfig,
+  insertPagePreset = 'match',
+  onInsertPagePreset,
+  onInsertBlankPage,
+  onInsertImages,
+  onReplacePageFromPdf,
+  onReversePages,
+  onOpenHeaderFooter,
+  onExportText,
 }: ToolbarProps) {
   const picker = useRef<HTMLInputElement>(null);
   const findInput = useRef<HTMLInputElement>(null);
@@ -892,6 +923,66 @@ export function Toolbar({
                   </div>
                 )
               )}
+              {onTool && (
+                <div className="toolbar__group" role="group" aria-label={t('Drawing and measure tools')}>
+                  {(
+                    [
+                      ['draw-line', 'Line'],
+                      ['draw-arrow', 'Arrow'],
+                      ['draw-ellipse', 'Ellipse'],
+                      ['draw-ink', 'Freehand ink'],
+                      ['measure-distance', 'Measure'],
+                    ] as const
+                  ).map(([drawTool, label]) => (
+                    <button
+                      key={drawTool}
+                      type="button"
+                      className="btn toolbar__btn"
+                      aria-label={t(label)}
+                      aria-pressed={tool === drawTool}
+                      disabled={!ready}
+                      onClick={() => onTool(tool === drawTool ? null : drawTool)}
+                    >
+                      <span className="toolbar__btnlabel">{t(label)}</span>
+                    </button>
+                  ))}
+                  {onDrawStrokeWidth && (
+                    <select
+                      className="input toolbar__zoomselect num"
+                      aria-label={t('Stroke width')}
+                      title={t('Stroke width')}
+                      disabled={!ready}
+                      value={drawStrokeWidth}
+                      onChange={(event) => onDrawStrokeWidth(Number(event.target.value) || 2)}
+                    >
+                      {DRAWING_STROKE_WIDTHS.map((w) => (
+                        <option key={w} value={w}>
+                          {w} pt
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {onMeasureConfig && (
+                    <select
+                      className="input toolbar__zoomselect"
+                      aria-label={t('Measurement scale')}
+                      title={t('Measurement scale')}
+                      disabled={!ready}
+                      value={`${measureScaleRatio}:${measureUnit}`}
+                      onChange={(event) => {
+                        const [ratioRaw, unitRaw] = event.target.value.split(':');
+                        onMeasureConfig((unitRaw as MeasureUnit) || 'mm', Number(ratioRaw) || 1);
+                      }}
+                    >
+                      {MEASURE_SCALE_PRESETS.map((preset) => (
+                        <option key={preset.id} value={`${preset.ratio}:${preset.unit}`}>
+                          {preset.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
             </>
           )}
 
@@ -1098,6 +1189,23 @@ export function Toolbar({
                   )}
                 </div>
               )}
+              {onInsertBlankPage &&
+                onInsertImages &&
+                onReplacePageFromPdf &&
+                onReversePages &&
+                onOpenHeaderFooter &&
+                onInsertPagePreset && (
+                  <OrganizeBar
+                    ready={ready}
+                    preset={insertPagePreset}
+                    onPresetChange={onInsertPagePreset}
+                    onInsertBlank={onInsertBlankPage}
+                    onInsertImages={onInsertImages}
+                    onReplacePageFromPdf={onReplacePageFromPdf}
+                    onReverseOrder={onReversePages}
+                    onOpenHeaderFooter={onOpenHeaderFooter}
+                  />
+                )}
             </>
           )}
 
@@ -1360,6 +1468,39 @@ export function Toolbar({
                   <ExportSaveIcon />
                   <span className="toolbar__btnlabel">{t('Export as JPG')}</span>
                 </button>
+                {onOpenHeaderFooter && (
+                  <button
+                    type="button"
+                    className="btn toolbar__btn"
+                    aria-label={t('Header and footer')}
+                    disabled={!ready}
+                    onClick={onOpenHeaderFooter}
+                  >
+                    <span className="toolbar__btnlabel">{t('Header & Footer')}</span>
+                  </button>
+                )}
+                {onExportText && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn toolbar__btn"
+                      aria-label={t('Extract text (.txt)')}
+                      disabled={!ready}
+                      onClick={() => onExportText('txt')}
+                    >
+                      <span className="toolbar__btnlabel">{t('Extract TXT')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn toolbar__btn"
+                      aria-label={t('Extract text (.md)')}
+                      disabled={!ready}
+                      onClick={() => onExportText('md')}
+                    >
+                      <span className="toolbar__btnlabel">{t('Extract Markdown')}</span>
+                    </button>
+                  </>
+                )}
               </div>
             </>
           )}

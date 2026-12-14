@@ -27,6 +27,7 @@ interface WorkbenchInspectorProps {
   onFocusField?: (name: string | null) => void;
   onLocateField?: (name: string, pageIndex: number) => void;
   focusSection?: { heading: string; seq: number } | null;
+  onOpenHeaderFooter?: () => void;
 }
 
 /**
@@ -49,6 +50,7 @@ export function WorkbenchInspector({
   onFocusField,
   onLocateField,
   focusSection,
+  onOpenHeaderFooter,
 }: WorkbenchInspectorProps) {
   const actions = useActions();
   const commands = useCommands();
@@ -95,7 +97,10 @@ export function WorkbenchInspector({
       onSanitize={commands.setSanitizeOnExport}
       onBlackInkOnly={commands.setBlackInk}
       onPdfaMode={commands.setPdfaMode}
-      onExportImages={(format) => void actions.exportPageImages(format)}
+      onExportImages={(format, opts) => void actions.exportPageImages(format, opts)}
+      onCancelExport={() => void actions.cancelExport()}
+      onExportText={(format) => void actions.exportTextDocument(format)}
+      onOpenHeaderFooter={onOpenHeaderFooter}
       panels={
         <DocumentPanels
           state={state}
@@ -121,6 +126,12 @@ export function WorkbenchInspector({
           onStripMetadata={commands.stripMetadata}
           onRestoreMetadata={commands.restoreMetadata}
           onOpenOutline={onOpenOutline}
+          onAddBookmark={actions.addBookmark}
+          onRenameBookmark={actions.renameBookmark}
+          onDeleteBookmark={actions.deleteBookmark}
+          onMoveBookmark={actions.moveBookmark}
+          onIndentBookmark={actions.indentBookmark}
+          onOutdentBookmark={actions.outdentBookmark}
           highlightFields={highlightFields}
           onHighlightFields={onHighlightFields}
           activeFieldName={activeFieldName}

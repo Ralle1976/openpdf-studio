@@ -1,5 +1,6 @@
 import { DEFAULT_BATES } from '../core/bates';
 import { compressionPreset } from '../core/compression';
+import { DEFAULT_HEADER_FOOTER } from '../core/headerFooter';
 import { DEFAULT_BURN_INK, DEFAULT_MARKUP_INK, NOTE_INK } from '../core/palette';
 import { DEFAULT_WATERMARK } from '../core/watermark';
 import type { SessionState } from './types';
@@ -41,7 +42,13 @@ export const initialState: SessionState = {
   notice: null,
   exportWarning: null,
   exportBlackInkOnly: false,
+  drawStrokeWidth: 2,
+  measureUnit: 'mm',
+  measureScaleRatio: 1,
+  insertPagePreset: 'match',
+  headerFooter: DEFAULT_HEADER_FOOTER,
   exportRunning: false,
+  exportProgress: null,
   exportMetrics: null,
   error: null,
 };

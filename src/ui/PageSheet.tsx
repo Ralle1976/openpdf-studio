@@ -2,7 +2,9 @@ import { displayedSize } from '../core/frame';
 import type { PageBox } from '../core/frame';
 import { pageFormWidgets } from '../core/formLayout';
 import { resolveTabOrder } from '../core/formTabOrder';
-import type { BurnLayer, FieldKind, MarkupKind, Quad, Rect, TextEdit, Tool } from '../core/types';
+import type { DrawingKind } from '../core/drawing';
+import type { MeasureUnit } from '../core/measure';
+import type { BurnLayer, FieldKind, MarkupKind, Point, Quad, Rect, TextEdit, Tool } from '../core/types';
 import { typedValues } from '../core/typedValue';
 import type { PageLink } from '../pdf/links';
 import { positionOfSource } from '../state/selectors';
@@ -13,7 +15,7 @@ import { PageOverlay } from './PageOverlay';
 import { PageTextEditLayer } from './PageTextEditLayer';
 import { usePagePaint } from './usePagePaint';
 import { usePageText } from './usePageText';
-import { useSheetDrag } from './useSheetDrag';
+import { isVectorTool, useSheetDrag } from './useSheetDrag';
 import { useWords } from './locale';
 import { fillWords } from './words';
 
@@ -60,6 +62,17 @@ interface PageSheetProps {
   onFieldChange?: (name: string, value: string) => void;
   /** Tracks which form field currently holds focus. */
   onFocusField?: (name: string | null) => void;
+  drawStrokeWidth?: number;
+  measureUnit?: MeasureUnit;
+  measureScaleRatio?: number;
+  onAddDrawing?: (
+    pageId: string,
+    kind: DrawingKind,
+    start: Point,
+    end: Point,
+    strokes?: Point[][],
+  ) => void;
+  onAddMeasurement?: (pageId: string, start: Point, end: Point) => void;
 }
 
 /**
@@ -98,6 +111,11 @@ export function PageSheet({
   focusFieldRequest = null,
   onFieldChange,
   onFocusField,
+  drawStrokeWidth = 2,
+  measureUnit = 'mm',
+  measureScaleRatio = 1,
+  onAddDrawing,
+  onAddMeasurement,
 }: PageSheetProps) {
   const t = useWords();
   const { canvas, proxy, viewport, size, painted, failed } = usePagePaint(doc, page, scale);
@@ -120,7 +138,7 @@ export function PageSheet({
     const position = positionOfSource(doc, sourceIndex);
     if (position >= 0) onGoToPage(position);
   };
-  const { drag, pointerDown, pointerMove, pointerUp, pointerCancel } = useSheetDrag({
+  const { drag, toUserPoint, pointerDown, pointerMove, pointerUp, pointerCancel } = useSheetDrag({
     tool,
     placement: { pageId: page.entry.id, box, rotation: page.rotation },
     ink: { text: burnText, subline: burnSubline, fontSize, color },
@@ -132,8 +150,26 @@ export function PageSheet({
     onAddBurn,
     onAddField,
     onCrop,
+    onAddDrawing,
+    onAddMeasurement,
     onActivate,
   });
+
+  const vectorDrag = drag && isVectorTool(tool);
+  const drawPreview = vectorDrag
+    ? {
+        tool,
+        startScreen: drag.start,
+        endScreen: drag.end,
+        strokesScreen: drag.points.length > 0 ? [drag.points] : undefined,
+        startUser: toUserPoint(drag.start),
+        endUser: toUserPoint(drag.end),
+        color,
+        strokeWidth: drawStrokeWidth,
+        measureUnit,
+        measureScaleRatio,
+      }
+    : null;
 
   return (
       <div
@@ -194,6 +230,7 @@ export function PageSheet({
         selectedBurnId={selectedBurnId}
         crop={page.entry.crop}
         typed={typedValues(doc.formFields, doc.formValues, page.sourceIndex)}
+        drawPreview={drawPreview}
       />
 
       {onFieldChange && (
@@ -231,7 +268,7 @@ export function PageSheet({
         />
       )}
 
-      {drag && (
+      {drag && !vectorDrag && (
         <svg
           className="sheet__overlay sheet__overlay--pending"
           width={size.width}

@@ -13,8 +13,10 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 
 import { weightFor } from '../core/faces';
 import type { FaceFamily, FaceWeight } from '../core/faces';
+import { formatMeasuredDistance } from '../core/measure';
 import type { ExportPage } from '../core/types';
 import { PdfError } from './document';
+import { headerFooterTextsForExport } from './drawHeaderFooter';
 import type { ExportOptions } from './export';
 import { familiesOfText } from './faces';
 import { carriesInFamily, embedUnicodeFont, firstMissInFamily, needsUnicodeFont, unencodable } from './unicodeFont';
@@ -39,6 +41,20 @@ function inkTextsOf(
     for (const edit of entry.textEdits ?? []) {
       const weight: FaceWeight = edit.bold ? 'bold' : edit.italic ? 'oblique' : 'regular';
       texts.push({ text: edit.text, weight });
+    }
+    for (const m of entry.measurements ?? []) {
+      const text = formatMeasuredDistance(m.start, m.end, m.unit, m.scaleRatio).text;
+      texts.push({ text, weight: 'regular' });
+    }
+  }
+  if (options.headerFooter) {
+    for (const text of headerFooterTextsForExport(
+      options.headerFooter,
+      pages.length,
+      options.filename ?? 'document.pdf',
+      options.dateText ?? '',
+    )) {
+      texts.push({ text, weight: 'regular' });
     }
   }
   if (options.watermark) {

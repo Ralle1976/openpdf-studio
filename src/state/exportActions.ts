@@ -10,9 +10,14 @@ import { useCallback } from 'react';
 import { parseRange } from '../core/range';
 import type { ExportLoss } from '../core/exportLoss';
 import { splitPlan } from '../core/split';
+import { buildZipArchive } from '../core/zipStore';
 import { buildSidecar } from '../pdf/sidecar';
+import { exportDocumentImagesBatch } from '../pdf/exportImages';
+import { extractDocumentText } from '../pdf/extractText';
+import type { TextExportFormat } from '../pdf/extractText';
 import { printDocument } from '../pdf/print';
 import type { ExportResult } from '../pdf/export';
+import { openViewer } from '../pdf/render';
 import { useSession } from './context';
 import { snapshot } from './document';
 import { lossesOf, measuredOf } from './exportReport';
@@ -21,6 +26,8 @@ import {
   downloadImage,
   downloadJson,
   downloadPdf,
+  downloadText,
+  downloadZip,
   exportImages,
   exportName,
   exportPages,
@@ -28,7 +35,7 @@ import {
   mergePlan,
   nextEditedName,
 } from './delivery';
-import { extractRange, splitIntoParts, splitIntoRanges } from './parts';
+import { extractRange, splitIntoChunks, splitIntoParts, splitIntoRanges } from './parts';
 import { activeDocument, exportPlan, exportSettings } from './selectors';
 import type { DocumentState } from './types';
 
@@ -48,12 +55,23 @@ export function useExportActions() {
     dispatch({ type: 'exportMetrics/set', metrics: measuredOf(written) });
   }, [dispatch]);
 
+  const progressOf = useCallback(
+    (label: string) => (current: number, total: number) => {
+      dispatch({ type: 'exportProgress/set', progress: { current, total, label } });
+    },
+    [dispatch],
+  );
+
   const exportWorking = guard(async (signal) => {
     const doc = activeDocument(state);
     if (!doc) return;
     // The content the file is written from is saved, whatever is changed while it is written.
     const saved = snapshot(doc);
-    const written = await exportPages(doc, undefined, { ...exportSettings(state), signal });
+    const written = await exportPages(doc, undefined, {
+      ...exportSettings(state),
+      signal,
+      onProgress: progressOf('PDF'),
+    });
     downloadPdf(written.bytes, nextEditedName(doc.name));
     report(written.losses, [written]);
     dispatch({ type: 'doc/saved', id: doc.id, saved });
@@ -222,20 +240,108 @@ export function useExportActions() {
    * one download and not a burst.
    */
   const exportPageImages = useCallback(
-    async (format: 'png' | 'jpeg') => {
+    (
+      format: 'png' | 'jpeg',
+      options?: { dpi?: 150 | 300; scope?: 'all' | 'selected'; zip?: boolean },
+    ) =>
+      guard(async (signal) => {
+        const doc = activeDocument(state);
+        if (!doc) return;
+        const dpi = options?.dpi ?? 150;
+        const useSelection = options?.scope === 'selected' && doc.selection.length > 0;
+        if (dpi === 150 && !useSelection && !options?.zip) {
+          const images = await exportImages(doc, format);
+          if (images.length === 0) {
+            dispatch({ type: 'error/set', message: 'There is no page to write.' });
+            return;
+          }
+          for (const [index, image] of images.entries()) {
+            if (signal.aborted) throw new DOMException('The export was cancelled.', 'AbortError');
+            downloadImage(image.bytes, image.type, image.name);
+            if (index < images.length - 1) {
+              await new Promise((resolve) => window.setTimeout(resolve, 120));
+            }
+          }
+          return;
+        }
+        const positions = useSelection ? doc.selection : undefined;
+        const written = await exportPages(doc, positions, {
+          ...exportSettings(state),
+          signal,
+          onProgress: progressOf('PDF'),
+        });
+        if (!written.bytes.length) {
+          dispatch({ type: 'error/set', message: 'There is no page to write.' });
+          return;
+        }
+        const viewer = await openViewer(written.bytes);
+        const images = await exportDocumentImagesBatch(
+          viewer,
+          format,
+          doc.name.replace(/\.pdf$/i, ''),
+          {
+            dpi,
+            signal,
+            onProgress: progressOf(format.toUpperCase()),
+          },
+        );
+        if (options?.zip && images.length > 1) {
+          const zipBytes = buildZipArchive(images.map((img) => ({ name: img.name, bytes: img.bytes })));
+          downloadZip(zipBytes, `${doc.name.replace(/\.pdf$/i, '')}-${format}-${dpi}dpi.zip`);
+          return;
+        }
+        for (const [index, image] of images.entries()) {
+          if (signal.aborted) throw new DOMException('The export was cancelled.', 'AbortError');
+          downloadImage(image.bytes, image.type, image.name);
+          if (index < images.length - 1) {
+            await new Promise((resolve) => window.setTimeout(resolve, 120));
+          }
+        }
+      })(),
+    [state, dispatch, guard, progressOf],
+  );
+
+  const splitEqualChunks = useCallback(
+    (pagesPerChunk: number, asZip = false) =>
+      guard(async (signal) => {
+        const doc = activeDocument(state);
+        if (!doc) return;
+        const parts = await splitIntoChunks(doc, pagesPerChunk, {
+          ...exportSettings(state),
+          signal,
+          onProgress: progressOf('Split'),
+        });
+        if (parts.length === 0) {
+          dispatch({ type: 'error/set', message: 'Every page of the list has been deleted.' });
+          return;
+        }
+        if (asZip && parts.length > 1) {
+          const zipBytes = buildZipArchive(parts.map((part) => ({ name: part.name, bytes: part.bytes })));
+          downloadZip(zipBytes, `${doc.name.replace(/\.pdf$/i, '')}-chunks.zip`);
+        } else {
+          for (const part of parts) downloadPdf(part.bytes, part.name);
+        }
+        report(lossesOf(parts), parts);
+      })(),
+    [state, dispatch, report, guard, progressOf],
+  );
+
+  const exportTextDocument = useCallback(
+    async (format: TextExportFormat) => {
       const doc = activeDocument(state);
       if (!doc) return;
-      const images = await exportImages(doc, format);
-      if (images.length === 0) {
+      const visible = doc.order.filter((entry) => !entry.deleted);
+      if (visible.length === 0) {
         dispatch({ type: 'error/set', message: 'There is no page to write.' });
         return;
       }
-      for (const [index, image] of images.entries()) {
-        downloadImage(image.bytes, image.type, image.name);
-        if (index < images.length - 1) {
-          await new Promise((resolve) => window.setTimeout(resolve, 120));
-        }
-      }
+      const content = await extractDocumentText(doc.viewer, visible, format, doc.name);
+      const base = doc.name.replace(/\.pdf$/i, '');
+      downloadText(
+        content,
+        format === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8',
+        `${base}.${format}`,
+      );
     },
     [state, dispatch],
   );
@@ -265,6 +371,8 @@ export function useExportActions() {
     exportRange,
     exportSidecar,
     exportPageImages,
+    splitEqualChunks,
+    exportTextDocument,
     printWorking,
     splitDocument,
     extractPages,

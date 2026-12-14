@@ -1,4 +1,5 @@
 import { uid } from '../core/ids';
+import { reversePageOrder } from '../core/pageOps';
 import { duplicatePages, movePages, movePagesTo } from '../core/selection';
 import { renameField, withFieldValue, withoutFieldValue } from '../core/acroform';
 import type { BurnLayer, PageEntry, PlacedField } from '../core/types';
@@ -27,6 +28,17 @@ export function copyEntry(entry: PageEntry): PageEntry {
       sourceRect: { ...edit.sourceRect },
       anchor: { ...edit.anchor },
     })),
+    drawings: entry.drawings?.map((drawing) => ({
+      ...drawing,
+      start: { ...drawing.start },
+      end: { ...drawing.end },
+      strokes: drawing.strokes.map((stroke) => stroke.map((pt) => ({ ...pt }))),
+    })),
+    measurements: entry.measurements?.map((measurement) => ({
+      ...measurement,
+      start: { ...measurement.start },
+      end: { ...measurement.end },
+    })),
     crop: entry.crop ? { ...entry.crop } : undefined,
   };
 }
@@ -35,7 +47,7 @@ export function copyEntry(entry: PageEntry): PageEntry {
 export function snapshot(
   doc: Pick<
     DocumentState,
-    'order' | 'selection' | 'formValues' | 'formTabOrder' | 'metadata' | 'stripMetadata'
+    'order' | 'selection' | 'formValues' | 'formTabOrder' | 'metadata' | 'stripMetadata' | 'outline'
   >,
 ): Snapshot {
   return {
@@ -45,6 +57,7 @@ export function snapshot(
     formTabOrder: doc.formTabOrder ? [...doc.formTabOrder] : undefined,
     metadata: { ...doc.metadata },
     stripMetadata: doc.stripMetadata,
+    outline: doc.outline ? doc.outline.map((entry) => ({ ...entry, children: [...entry.children] })) : undefined,
   };
 }
 
@@ -148,9 +161,114 @@ export function applyDocument(doc: DocumentState, action: Action): DocumentState
         markups: entry.markups.map((markup) => ({ ...markup, id: uid('mk') })),
         burns: entry.burns.map((burn) => ({ ...burn, id: uid('burn') })),
         fields: entry.fields?.map((field) => ({ ...field, id: uid('field') })),
+        drawings: entry.drawings?.map((drawing) => ({ ...drawing, id: uid('draw') })),
+        measurements: entry.measurements?.map((m) => ({ ...m, id: uid('meas') })),
       }));
       return { ...doc, order: result.order, selection: result.selection };
     }
+
+    case 'doc/reverse': {
+      const reversed = reversePageOrder(doc.order, doc.active);
+      return {
+        ...doc,
+        order: reversed.order,
+        active: reversed.active,
+        selection: reversed.selection,
+      };
+    }
+
+    case 'doc/pages/insertAppended': {
+      const at = Math.min(Math.max(0, action.atPosition), doc.order.length);
+      const order = [...doc.order];
+      order.splice(at, 0, ...action.inserted);
+      return {
+        ...doc,
+        pdf: action.pdf,
+        viewer: action.viewer,
+        source: action.source,
+        sizeBytes: action.sizeBytes,
+        pageCount: action.pageCount,
+        pageSizes: action.pageSizes,
+        order,
+        active: at,
+        selection: [at],
+      };
+    }
+
+    case 'doc/pages/replaceWithAppended': {
+      const target = doc.order[action.position];
+      if (!target) return doc;
+      const order = doc.order.map((entry, idx) =>
+        idx === action.position
+          ? {
+              ...entry,
+              sourceIndex: action.appendedSourceIndex,
+              rotation: 0,
+              deleted: false,
+              markups: [],
+              burns: [],
+              fields: undefined,
+              textEdits: undefined,
+              drawings: undefined,
+              measurements: undefined,
+              crop: undefined,
+            }
+          : entry,
+      );
+      return {
+        ...doc,
+        pdf: action.pdf,
+        viewer: action.viewer,
+        source: action.source,
+        sizeBytes: action.sizeBytes,
+        pageCount: action.pageCount,
+        pageSizes: action.pageSizes,
+        order,
+        active: action.position,
+        selection: [action.position],
+      };
+    }
+
+    case 'doc/drawing/add':
+      return {
+        ...doc,
+        order: doc.order.map((entry) =>
+          entry.id === action.pageId
+            ? { ...entry, drawings: [...(entry.drawings ?? []), action.drawing] }
+            : entry,
+        ),
+      };
+
+    case 'doc/drawing/remove':
+      return {
+        ...doc,
+        order: doc.order.map((entry) => ({
+          ...entry,
+          drawings: entry.drawings?.filter((drawing) => drawing.id !== action.id),
+        })),
+      };
+
+    case 'doc/measure/add':
+      return {
+        ...doc,
+        order: doc.order.map((entry) =>
+          entry.id === action.pageId
+            ? { ...entry, measurements: [...(entry.measurements ?? []), action.measurement] }
+            : entry,
+        ),
+      };
+
+    case 'doc/measure/remove':
+      return {
+        ...doc,
+        order: doc.order.map((entry) => ({
+          ...entry,
+          measurements: entry.measurements?.filter((m) => m.id !== action.id),
+        })),
+      };
+
+    case 'doc/outline/edit':
+      return { ...doc, outline: action.outline };
 
     case 'doc/markup/add':
       return {

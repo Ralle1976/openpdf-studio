@@ -5,7 +5,17 @@ import { invertSelection, selectAll, selectOne, selectRange, toggleSelection } f
 import { searchDocument } from '../core/search';
 import { resolveMarkupKind } from '../core/markup';
 import { nextFieldName, RADIO_DEFAULT_OPTIONS } from '../core/acroform';
-import type { BurnLayer, FieldKind, Markup, MarkupKind, PlacedField, Quad, Rect, TextEdit } from '../core/types';
+import type { BurnLayer, FieldKind, Markup, MarkupKind, PlacedField, Point, Quad, Rect, TextEdit } from '../core/types';
+import type { DrawingKind, DrawingMark } from '../core/drawing';
+import type { DistanceMeasurement } from '../core/measure';
+import {
+  addOutlineEntry,
+  deleteOutlineEntry,
+  indentOutlineEntry,
+  moveOutlineEntry,
+  outdentOutlineEntry,
+  renameOutlineEntry,
+} from '../core/outlineEdit';
 import { PdfError } from '../pdf/document';
 import { pageText } from '../pdf/textIndex';
 import { clearQuestion, closeQuestion, switchQuestion, throwAwayQuestion } from './confirmQuestions';
@@ -15,6 +25,7 @@ import { useExportActions } from './exportActions';
 import { downloadSessionFile } from './delivery';
 import { keepsWork, keptNotice, unsavedDocuments, waitingKept } from './keepRecord';
 import { useOpeningActions } from './openingActions';
+import { useOrganizeActions } from './organizeActions';
 import { buildSessionFile } from './sessionFile';
 import { activeDocument, isDirty } from './selectors';
 import type { Action } from './types';
@@ -50,7 +61,13 @@ export function reportFailures(
     splitDocument: (separator: string) => files.splitDocument(separator).catch(report),
     extractPages: (expression: string) => files.extractPages(expression).catch(report),
     splitRanges: (expression: string) => files.splitRanges(expression).catch(report),
-    exportPageImages: (format: 'png' | 'jpeg') => files.exportPageImages(format).catch(report),
+    splitEqualChunks: (pagesPerChunk: number, asZip?: boolean) =>
+      files.splitEqualChunks(pagesPerChunk, asZip).catch(report),
+    exportPageImages: (
+      format: 'png' | 'jpeg',
+      options?: { dpi?: 150 | 300; scope?: 'all' | 'selected'; zip?: boolean },
+    ) => files.exportPageImages(format, options).catch(report),
+    exportTextDocument: (format: 'txt' | 'md') => files.exportTextDocument(format).catch(report),
     printWorking: () => files.printWorking().catch(report),
     mergeDocuments: (ranges: Record<string, string>, order?: string[]) =>
       files.mergeDocuments(ranges, order).catch(report),
@@ -66,6 +83,7 @@ export function useActions() {
   const { state, dispatch, keeper } = useSession();
   const files = useExportActions();
   const opening = useOpeningActions();
+  const organize = useOrganizeActions();
   const guarded = useMemo(() => reportFailures(dispatch, files), [dispatch, files]);
 
   // The document switcher and the shortcut both end here, so both ask.
@@ -280,6 +298,115 @@ export function useActions() {
     [dispatch],
   );
 
+  const addDrawing = useCallback(
+    (
+      pageId: string,
+      kind: DrawingKind,
+      start: Point,
+      end: Point,
+      strokes: Point[][] = [],
+    ): DrawingMark => {
+      const drawing: DrawingMark = {
+        id: uid('draw'),
+        kind,
+        start,
+        end,
+        strokes,
+        color: state.color,
+        strokeWidth: state.drawStrokeWidth,
+        opacity: 1,
+      };
+      dispatch({ type: 'doc/drawing/add', pageId, drawing });
+      return drawing;
+    },
+    [dispatch, state.color, state.drawStrokeWidth],
+  );
+
+  const removeDrawing = useCallback(
+    (id: string) => dispatch({ type: 'doc/drawing/remove', id }),
+    [dispatch],
+  );
+
+  const addMeasurement = useCallback(
+    (pageId: string, start: Point, end: Point): DistanceMeasurement => {
+      const measurement: DistanceMeasurement = {
+        id: uid('meas'),
+        start,
+        end,
+        unit: state.measureUnit,
+        scaleRatio: state.measureScaleRatio,
+        color: state.burnColor,
+      };
+      dispatch({ type: 'doc/measure/add', pageId, measurement });
+      return measurement;
+    },
+    [dispatch, state.burnColor, state.measureScaleRatio, state.measureUnit],
+  );
+
+  const removeMeasurement = useCallback(
+    (id: string) => dispatch({ type: 'doc/measure/remove', id }),
+    [dispatch],
+  );
+
+  const addBookmark = useCallback(
+    (title?: string, afterId?: string | null) => {
+      const doc = activeDocument(state);
+      if (!doc) return null;
+      const entry = doc.order[doc.active];
+      const pageIndex = entry ? entry.sourceIndex : 0;
+      const label = title?.trim() || `Page ${doc.active + 1}`;
+      const result = addOutlineEntry(doc.outline, label, pageIndex, afterId);
+      dispatch({ type: 'doc/outline/edit', outline: result.entries });
+      return result.created;
+    },
+    [dispatch, state],
+  );
+
+  const renameBookmark = useCallback(
+    (id: string, title: string) => {
+      const doc = activeDocument(state);
+      if (!doc) return;
+      dispatch({ type: 'doc/outline/edit', outline: renameOutlineEntry(doc.outline, id, title) });
+    },
+    [dispatch, state],
+  );
+
+  const deleteBookmark = useCallback(
+    (id: string) => {
+      const doc = activeDocument(state);
+      if (!doc) return;
+      dispatch({ type: 'doc/outline/edit', outline: deleteOutlineEntry(doc.outline, id) });
+    },
+    [dispatch, state],
+  );
+
+  const moveBookmark = useCallback(
+    (id: string, direction: 'up' | 'down') => {
+      const doc = activeDocument(state);
+      if (!doc) return;
+      dispatch({ type: 'doc/outline/edit', outline: moveOutlineEntry(doc.outline, id, direction) });
+    },
+    [dispatch, state],
+  );
+
+  const indentBookmark = useCallback(
+    (id: string) => {
+      const doc = activeDocument(state);
+      if (!doc) return;
+      dispatch({ type: 'doc/outline/edit', outline: indentOutlineEntry(doc.outline, id) });
+    },
+    [dispatch, state],
+  );
+
+  const outdentBookmark = useCallback(
+    (id: string) => {
+      const doc = activeDocument(state);
+      if (!doc) return;
+      dispatch({ type: 'doc/outline/edit', outline: outdentOutlineEntry(doc.outline, id) });
+    },
+    [dispatch, state],
+  );
+
   const selectOnly = useCallback(
     (position: number) => {
       dispatch({ type: 'doc/select', selection: selectOne([], position), anchor: position });
@@ -361,6 +488,7 @@ export function useActions() {
   return {
     ...guarded,
     ...opening,
+    ...organize,
     closeDocument,
     discardKept,
     setKeepingOff,
@@ -374,6 +502,16 @@ export function useActions() {
     addTextEdit,
     updateTextEdit,
     removeTextEdit,
+    addDrawing,
+    removeDrawing,
+    addMeasurement,
+    removeMeasurement,
+    addBookmark,
+    renameBookmark,
+    deleteBookmark,
+    moveBookmark,
+    indentBookmark,
+    outdentBookmark,
     selectOnly,
     toggleAt,
     selectBetween,

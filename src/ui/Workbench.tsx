@@ -301,6 +301,19 @@ export function Workbench() {
         onToggleFormTabOrder={commands.setShowFormTabOrder}
         ribbonOpen={ribbonOpen}
         onToggleRibbon={() => setRibbonOpen((open) => !open)}
+        drawStrokeWidth={state.drawStrokeWidth}
+        onDrawStrokeWidth={commands.setDrawStrokeWidth}
+        measureUnit={state.measureUnit}
+        measureScaleRatio={state.measureScaleRatio}
+        onMeasureConfig={(unit, ratio) => commands.setMeasureConfig(unit, ratio)}
+        insertPagePreset={state.insertPagePreset}
+        onInsertPagePreset={commands.setInsertPagePreset}
+        onInsertBlankPage={(where) => void actions.insertBlankPage(where)}
+        onInsertImages={(files, where) => void actions.insertImages(files, where)}
+        onReplacePageFromPdf={(file, pageNum) => void actions.replaceActivePageFromPdf(file, pageNum)}
+        onReversePages={commands.reversePages}
+        onOpenHeaderFooter={() => setDialog('header-footer')}
+        onExportText={(format) => void actions.exportTextDocument(format)}
       />
 
       {doc ? (
@@ -338,6 +351,7 @@ export function Workbench() {
               onFocusField={setActiveFieldName}
               onLocateField={locateField}
               focusSection={focusSection}
+              onOpenHeaderFooter={() => setDialog('header-footer')}
             />
           )}
         </>
@@ -373,14 +387,19 @@ export function Workbench() {
         kept={isKept(state)}
         warning={keepWarning(state, keepWords)}
         zoom={doc ? state.zoom : undefined}
+        exportRunning={state.exportRunning}
+        exportProgress={state.exportProgress}
+        onCancelExport={() => void actions.cancelExport()}
         hint={
           state.tool === 'crop'
             ? t('Drag on the page to keep the part the file carries')
             : state.tool === 'edit-text'
               ? t('Click any text on the page to edit inline')
-              : state.tool
-                ? t('Drag on the page to mark')
-                : null
+              : state.tool === 'measure-distance'
+                ? t('Drag two points to measure distance')
+                : state.tool
+                  ? t('Drag on the page to mark')
+                  : null
         }
       />
 
@@ -427,6 +446,10 @@ export function Workbench() {
           setDialog(null);
           void actions.splitDocument(separator);
         }}
+        onSplitEqualChunks={(pagesPerChunk, asZip) => {
+          setDialog(null);
+          void actions.splitEqualChunks(pagesPerChunk, asZip);
+        }}
         onExtract={(expression) => {
           setDialog(null);
           void actions.extractPages(expression);
@@ -439,6 +462,7 @@ export function Workbench() {
           commands.setSignature(draft);
           commands.setTool('signature');
         }}
+        onApplyHeaderFooter={(cfg) => commands.setHeaderFooter(cfg)}
       />
     </div>
   );

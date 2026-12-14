@@ -67,6 +67,8 @@ export function exportPlan(doc: DocumentState, positions?: readonly number[]): E
       burns: entry.burns,
       fields: entry.fields,
       textEdits: entry.textEdits,
+      drawings: entry.drawings,
+      measurements: entry.measurements,
       crop: entry.crop,
     });
   });
@@ -178,6 +180,10 @@ export function exportSettings(state: SessionState): ExportSettings {
     sanitize: state.sanitizeOnExport,
     blackInkOnly: state.exportBlackInkOnly,
     pdfa: isPdfAMode(state.pdfaMode) ? state.pdfaMode : undefined,
+    headerFooter: state.headerFooter.enabled ? state.headerFooter : null,
+    filename: active?.name,
+    dateText: new Date().toISOString().slice(0, 10),
+    outlines: active?.outline,
   };
 }
 
@@ -191,11 +197,13 @@ function sameContent(a: Snapshot, b: Snapshot): boolean {
   if (!sameValue(a.formTabOrder ?? [], b.formTabOrder ?? [])) return false;
   if (metadataChanged(a.metadata, b.metadata)) return false;
   if (a.stripMetadata !== b.stripMetadata) return false;
+  if (!sameValue(a.outline ?? [], b.outline ?? [])) return false;
 
   return a.order.every((entry, index) => {
     const other = b.order[index];
     if (!other) return false;
     if (entry.id !== other.id) return false;
+    if (entry.sourceIndex !== other.sourceIndex) return false;
     if (entry.rotation !== other.rotation) return false;
     if (entry.deleted !== other.deleted) return false;
     return (
@@ -203,7 +211,9 @@ function sameContent(a: Snapshot, b: Snapshot): boolean {
       sameValue(entry.markups, other.markups) &&
       sameValue(entry.burns, other.burns) &&
       sameValue(entry.fields ?? [], other.fields ?? []) &&
-      sameValue(entry.textEdits ?? [], other.textEdits ?? [])
+      sameValue(entry.textEdits ?? [], other.textEdits ?? []) &&
+      sameValue(entry.drawings ?? [], other.drawings ?? []) &&
+      sameValue(entry.measurements ?? [], other.measurements ?? [])
     );
   });
 }
@@ -249,6 +259,7 @@ export function isDirty(doc: DocumentState | null): boolean {
     formTabOrder: doc.formTabOrder,
     metadata: doc.metadata,
     stripMetadata: doc.stripMetadata,
+    outline: doc.outline,
   };
   return !sameContent(current, doc.initial);
 }

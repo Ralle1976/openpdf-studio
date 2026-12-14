@@ -12,6 +12,9 @@
  * screen space through the pdf.js viewport when it draws.
  */
 
+import type { DrawingMark } from './drawing';
+import type { DistanceMeasurement } from './measure';
+
 export const MARKUP_KINDS = ['highlight', 'underline', 'strikeout', 'box', 'note'] as const;
 
 export type MarkupKind = (typeof MARKUP_KINDS)[number];
@@ -47,7 +50,17 @@ export type FieldTool = (typeof FIELD_TOOLS)[number];
 export type FieldKind = 'text' | 'checkbox' | 'dropdown' | 'radio' | 'signature';
 
 /** Every tool the canvas can arm. */
-export type Tool = MarkupKind | BurnKind | FieldTool | 'crop' | 'edit-text';
+export type Tool =
+  | MarkupKind
+  | BurnKind
+  | FieldTool
+  | 'crop'
+  | 'edit-text'
+  | 'draw-line'
+  | 'draw-arrow'
+  | 'draw-ellipse'
+  | 'draw-ink'
+  | 'measure-distance';
 
 /** Font family match for inline PDF text replacement. */
 export type TextEditFamily = 'sans' | 'serif' | 'mono';
@@ -153,6 +166,10 @@ export interface ExportPage {
   fields?: PlacedField[];
   /** Inline edits replacing existing PDF text blocks on the page. */
   textEdits?: TextEdit[];
+  /** Vector drawing markups authored on this page. */
+  drawings?: DrawingMark[];
+  /** Calibrated distance measurements placed on this page. */
+  measurements?: DistanceMeasurement[];
   /** The part of the sheet the written page keeps (§4.24). */
   crop?: Rect;
   /** A rendered replacement of the page content, used for redaction. */
@@ -175,6 +192,10 @@ export interface PageEntry {
   fields?: PlacedField[];
   /** Inline edits replacing existing PDF text blocks on the page. */
   textEdits?: TextEdit[];
+  /** Vector drawing markups authored on this slot. */
+  drawings?: DrawingMark[];
+  /** Calibrated distance measurements authored on this slot. */
+  measurements?: DistanceMeasurement[];
   /**
    * The part of the sheet the written page keeps, in PDF user space. A crop
    * is a view of the page, not a cut: what lies outside it stays in the file

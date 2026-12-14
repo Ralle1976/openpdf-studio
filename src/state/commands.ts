@@ -3,7 +3,10 @@ import { useCallback } from 'react';
 import type { BurnLayer, Markup, Rect, Tool } from '../core/types';
 import type { BatesConfig } from '../core/bates';
 import type { CompressionPreset } from '../core/compression';
+import type { HeaderFooterConfig } from '../core/headerFooter';
+import type { MeasureUnit } from '../core/measure';
 import type { PdfMetadata } from '../core/metadata';
+import type { PageSizePreset } from '../core/pageOps';
 import type { PdfAMode } from '../core/pdfa';
 import type { WatermarkConfig } from '../core/watermark';
 import type { ExportPermissions } from '../pdf/exportTypes';
@@ -180,6 +183,23 @@ export function useCommands() {
     () => dispatch({ type: 'doc/metadata/restore' }),
     [dispatch],
   );
+  const reversePages = useCallback(() => dispatch({ type: 'doc/reverse' }), [dispatch]);
+  const setDrawStrokeWidth = useCallback(
+    (width: number) => dispatch({ type: 'drawStrokeWidth/set', width }),
+    [dispatch],
+  );
+  const setMeasureConfig = useCallback(
+    (unit?: MeasureUnit, scaleRatio?: number) => dispatch({ type: 'measureConfig/set', unit, scaleRatio }),
+    [dispatch],
+  );
+  const setInsertPagePreset = useCallback(
+    (preset: PageSizePreset) => dispatch({ type: 'insertPreset/set', preset }),
+    [dispatch],
+  );
+  const setHeaderFooter = useCallback(
+    (config: Partial<HeaderFooterConfig>) => dispatch({ type: 'headerFooter/set', config }),
+    [dispatch],
+  );
 
   return {
     activateDocument,
@@ -229,5 +249,10 @@ export function useCommands() {
     setMetadata,
     stripMetadata,
     restoreMetadata,
+    reversePages,
+    setDrawStrokeWidth,
+    setMeasureConfig,
+    setInsertPagePreset,
+    setHeaderFooter,
   };
 }

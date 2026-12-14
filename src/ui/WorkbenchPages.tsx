@@ -105,6 +105,11 @@ export function WorkbenchPages({
         focusFieldRequest={focusFieldRequest}
         onFieldChange={commands.setFieldValue}
         onFocusField={onFocusField}
+        drawStrokeWidth={state.drawStrokeWidth}
+        measureUnit={state.measureUnit}
+        measureScaleRatio={state.measureScaleRatio}
+        onAddDrawing={actions.addDrawing}
+        onAddMeasurement={actions.addMeasurement}
       />
     </>
   );
