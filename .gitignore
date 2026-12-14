@@ -36,3 +36,5 @@ Thumbs.db
 public/videos/*.webm
 public/videos/*.mp4
 playwright-report/
+__pycache__/
+*.pyc
