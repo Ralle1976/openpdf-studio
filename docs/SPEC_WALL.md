@@ -1403,3 +1403,24 @@ the page's own origin, and the pixel proof now owes a widened calibration, a
 timeout that names a page inconclusive, and a cancellation that ends its
 worker. The review stands in the blueprint under *Cross-Family EGM &
 Lücken-Veto*.
+
+## 10. Wave P4 — Acrobat Pro Parity Scope (`v0.21.0`)
+
+Every feature in this wave runs 100% client-side with zero external network calls, DE/EN UI localization, full Undo/Redo, and responsive layout across Desktop (`1440×900`), Mobile (`390×844`), and Landscape (`852×393`) with `>= 44×44 px` touch targets and WCAG AA contrast.
+
+1. **Organize Pages Pro (`src/core/pageOps.ts`, `src/pdf/insertPages.ts`, `src/ui/OrganizeBar.tsx`):**
+   - Insert Blank Page (`A4`, `Letter`, or Match Active Page dimensions) before or after the current page.
+   - Insert Local Image(s) (`PNG`/`JPG`) as PDF page(s) locally, scaled cleanly to fit target page bounds while preserving aspect ratio.
+   - Replace Active Page with a selected page from another local PDF file.
+   - Reverse Page Order across the document and Split into equal `N`-page chunks (multi-file download / ZIP).
+2. **6-Slot Header & Footer Editor (`src/core/headerFooter.ts`, `src/pdf/drawHeaderFooter.ts`, `src/ui/HeaderFooterDialog.tsx`):**
+   - Dedicated Acrobat-style 6-slot editor (Top Left/Center/Right, Bottom Left/Center/Right) with live token insertion (`<<Page>>`, `<<Total>>`, `<<Date>>`, `<<Filename>>`), font size, color, page margins, page range, live preview, and embedded Noto Sans vector export.
+3. **Bookmarks / Outline Authoring (`src/core/outlineEdit.ts`, `src/pdf/writeOutlines.ts`, `src/ui/OutlinePanel.tsx`):**
+   - Add bookmark targeting the active page, rename, nest/un-nest (indent/outdent), reorder up/down, delete, and persist the `/Outlines` tree cleanly into exported PDFs (verified by `pdfjs-dist` `getOutline()` round-trip).
+4. **Drawing Markup & Calibrated Measurement (`src/core/drawing.ts`, `src/core/measure.ts`, `src/ui/DrawMeasureOverlay.tsx`):**
+   - Line/Arrow, Ellipse, and Freehand Ink stroke tools with color and stroke width selection, full undo/redo, and clean PDF export.
+   - Calibrated Distance Measurement tool (drag between two points on sheet -> live distance readout in `pt`/`mm`/`cm`/`in` with configurable scale ratio e.g. `1 cm = 1 m`).
+5. **Export Suite Pro & Live Progress/Cancel (`src/pdf/exportImages.ts`, `src/pdf/extractText.ts`, `src/ui/ExportPanel.tsx`):**
+   - Expose visible export progress status and wire a working Cancel button directly to the `AT-V09` abort handle.
+   - Batch export selected or all pages to `PNG`/`JPG` (150/300 DPI) and extract full document text locally (`.txt`/`.md`).
+6. **Module Hygiene:** New `src/` modules stay concise (`<= 350 LOC`) and every new acceptance ID (`AT-*`) lands atomically with deterministic tests in `docs/ACCEPTANCE_TESTS.md`.
