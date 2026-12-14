@@ -18,10 +18,12 @@ import { EmptyState } from './EmptyState';
 import { ErrorBanner } from './ErrorBanner';
 import { ExportWarning } from './ExportWarning';
 import { EmptyRail } from './PageRail';
+import type { HelpCenterTab } from './HelpCenterModal';
 import { StatusBar } from './StatusBar';
 import { Toolbar } from './Toolbar';
 import { useKeepWords, useWords } from './locale';
 import { useFileDrop } from './useFileDrop';
+import { runHelpDemoAction, useHelpDeepLink } from './useHelpDeepLink';
 import { usePageNavigation } from './usePageNavigation';
 import { useUnsavedWarning } from './useUnsavedWarning';
 import { useViewport } from './useViewport';
@@ -55,6 +57,7 @@ export function Workbench() {
   const commands = useCommands();
 
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [helpTab, setHelpTab] = useState<HelpCenterTab>('quickstart');
   const [comparePair, setComparePair] = useState<{ leftId: string; rightId: string } | null>(null);
   const [selectedMarkup, setSelectedMarkup] = useState<string | null>(null);
   const [selectedBurn, setSelectedBurn] = useState<string | null>(null);
@@ -212,6 +215,31 @@ export function Workbench() {
     [actions],
   );
 
+  const openHelpCenter = useCallback((tab: HelpCenterTab = 'quickstart') => {
+    setHelpTab(tab);
+    setDialog('shortcuts');
+  }, []);
+
+  const handleHelpDemoAction = useCallback(
+    (action: Parameters<typeof runHelpDemoAction>[0]) => {
+      void runHelpDemoAction(action, {
+        onOpenSingle: loadGeneratedSingle,
+        onOpenCompareDemo: loadCompareDemoPair,
+        onOpenOcrDemo: (name, bytes) => {
+          void loadGeneratedSingle(name, bytes).then(() => setDialog('ocr'));
+        },
+        onOpenHelp: openHelpCenter,
+        onError: commands.setError,
+      });
+    },
+    [commands.setError, loadCompareDemoPair, loadGeneratedSingle, openHelpCenter],
+  );
+
+  useHelpDeepLink({
+    onOpenHelp: openHelpCenter,
+    onRunAction: handleHelpDemoAction,
+  });
+
   return (
     <div
       {...drop}
@@ -243,7 +271,7 @@ export function Workbench() {
         onMerge={() => setDialog('merge')}
         onExport={() => void actions.exportWorking()}
         onPrint={() => void actions.printWorking()}
-        onShortcuts={() => setDialog('shortcuts')}
+        onShortcuts={() => openHelpCenter('quickstart')}
         onTemplates={() => setDialog('templates')}
         onCompare={() => {
           setComparePair(null);
@@ -373,6 +401,7 @@ export function Workbench() {
             off={state.keep.status === 'off'}
             onKeeping={actions.setKeepingOff}
             cleared={cleared}
+            onOpenHelp={openHelpCenter}
             onSaveSession={state.waiting.length > 0 ? () => void actions.saveSession() : undefined}
             notice={<WorkbenchNotice />}
           />
@@ -427,6 +456,8 @@ export function Workbench() {
         pageCount={doc?.order.length ?? 0}
         deletedPages={deletedPages(doc)}
         comparePair={comparePair}
+        helpInitialTab={helpTab}
+        onRunHelpAction={handleHelpDemoAction}
         onClose={() => {
           setDialog(null);
           setComparePair(null);

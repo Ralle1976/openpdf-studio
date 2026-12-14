@@ -1,7 +1,7 @@
 {
   "name": "openpdf-studio",
   "private": true,
-  "version": "0.20.0",
+  "version": "0.21.0",
   "type": "module",
   "description": "Local-first PDF workbench: inspect, fill, reorder, mark up, watermark and export PDF pages entirely in the browser.",
   "license": "MIT",
@@ -22,7 +22,11 @@
     "proof:commit": "node scripts/visual-proof.mjs --commit",
     "veto": "node scripts/buyer-veto.mjs",
     "privacy": "node scripts/privacy-probe.mjs",
-    "live:smoke": "node scripts/live-smoke.mjs"
+    "live:smoke": "node scripts/live-smoke.mjs",
+    "docs:check-drift": "node scripts/docs-video-drift.mjs",
+    "wiki:sync": "node scripts/sync-wiki.mjs",
+    "videos:produce": "python scripts/produce-videos.py --all",
+    "videos:refresh-stale": "python scripts/produce-videos.py --stale-only"
   },
   "dependencies": {
     "@cantoo/fontkit": "^2.0.12",

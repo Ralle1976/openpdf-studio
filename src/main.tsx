@@ -21,6 +21,7 @@ import './styles/panels/bates.css';
 import './styles/panels/outline.css';
 import './styles/panels/watermark.css';
 import './styles/panels/metadata.css';
+import './styles/panels/helpCenter.css';
 
 import { App } from './App';
 import { ErrorBoundary } from './ui/ErrorBoundary';

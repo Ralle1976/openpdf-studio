@@ -18,6 +18,23 @@ cut on a tree that holds them.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-14
+
+### Added
+
+- **Wave P4 Acrobat Pro Parity** (`Organize Pro`, `Header/Footer Pro`, `Bookmarks Authoring`, `Drawing & Measure`, `Export Suite Pro` & cancellation):
+  - Multi-page Organize Bar (`Insert blank before/after`, `Insert images`, `Reverse page order`, `Split by equal chunks / max size / bookmarks` with `.zip` bundle output).
+  - Enhanced 6-slot Header & Footer modal (`Top Left/Center/Right`, `Bottom Left/Center/Right`, font size, color, horizontal margin, page-range targeting, dynamic `<<Page>>`, `<<Total>>`, `<<Date>>`, `<<Filename>>` placeholders, live preview card).
+  - Full interactive PDF `/Outlines` bookmark authoring (`Add`, `Rename`, `Delete`, `Reorder up/down`, `Indent/Outdent` hierarchy) preserved in exported PDFs.
+  - Vector Drawing (`Line`, `Arrow`, `Ellipse`, `Freehand`), calibrated `Measure` distance/perimeter tool with custom scale, and `Stamp` / `Highlight` / `Sticky Note` presets.
+  - Export Suite with granular PDF permissions, `Space Audit` (`dedupeIdenticalStreams`, `pruneUnusedResources`), PDF/A preflight audit, and live cancel control (`AbortController`).
+- **Living Help Center, `/hilfe.html`, Multi-Page German Wiki & Voice-Guided Orus Video Academy (`v0.21.0`)**:
+  - Tabbed in-app `HelpCenterModal` (`Quickstart`, `Video Academy (6 Clips)`, `Handbook & FAQ`, `Keyboard Shortcuts`) with deep links (`?help=1`, `?tab=videos`) alongside existing `ShortcutsSheet`.
+  - Standalone offline/CSP-safe online help (`/hilfe.html`, `/hilfe.css`, `/hilfe.js`), multi-page German Wiki (`docs/wiki/*.md`, pushed to GitHub Wiki), and 6 Playwright walkthrough videos voiced with studio voice **Gemini Orus** (`de-DE`, `48kHz -16 LUFS`).
+  - Automated source/docs/video drift guard (`npm run wiki:sync`, `npm run docs:check-drift`, `npm run videos:refresh-stale`).
+
+### Kept from Unreleased
+
 - **The pictures of the visual proof are carried per platform**
   (`scripts/visual-proof/pictures.mjs`, `tests/config/proofPictures.test.ts`).
   The proof drew the letters of the interface with the faces that travel in

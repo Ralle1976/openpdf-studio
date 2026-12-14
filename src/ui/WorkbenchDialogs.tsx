@@ -4,12 +4,13 @@ import { activeDocument, deletedPages as deletedSlots } from '../state/selectors
 import { CompareDialog } from './CompareDialog';
 import { ExtractDialog } from './ExtractDialog';
 import { HeaderFooterDialog } from './HeaderFooterDialog';
+import { HelpCenterModal, type HelpCenterTab } from './HelpCenterModal';
 import { MergeDialog } from './MergeDialog';
 import type { MergeDocument } from './MergeDialog';
 import { OcrDialog } from './OcrDialog';
 import { PasswordDialog } from './PasswordDialog';
-import { ShortcutsSheet } from './ShortcutsSheet';
 import { SignatureDialog } from './SignatureDialog';
+import type { VideoTargetAction } from './VideoGuidesTab';
 import { SplitDialog } from './SplitDialog';
 import { TemplatesDialog } from './TemplatesDialog';
 import type { HeaderFooterConfig } from '../core/headerFooter';
@@ -34,6 +35,8 @@ interface WorkbenchDialogsProps {
   /** The numbers of the pages the user deleted. */
   deletedPages: number[];
   comparePair?: { leftId: string; rightId: string } | null;
+  helpInitialTab?: HelpCenterTab;
+  onRunHelpAction?: (action: VideoTargetAction) => void;
   onClose: () => void;
   onMerge: (ranges: Record<string, string>, order: string[]) => void;
   /** Opens the files the user adds inside the merge or compare dialog. */
@@ -69,6 +72,8 @@ export function WorkbenchDialogs({
   pageCount,
   deletedPages,
   comparePair,
+  helpInitialTab = 'quickstart',
+  onRunHelpAction,
   onClose,
   onMerge,
   onAddFiles,
@@ -175,7 +180,13 @@ export function WorkbenchDialogs({
   }
 
   if (dialog === 'shortcuts') {
-    return <ShortcutsSheet onClose={onClose} />;
+    return (
+      <HelpCenterModal
+        initialTab={helpInitialTab}
+        onRunDemoAction={(action) => onRunHelpAction?.(action)}
+        onClose={onClose}
+      />
+    );
   }
 
   if (dialog === 'templates') {

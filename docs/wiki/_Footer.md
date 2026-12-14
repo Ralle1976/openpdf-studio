@@ -1,0 +1,1 @@
+OpenPDF Studio · 100 % lokal im Browser · [Online-Hilfe & Videos](https://openpdf.ralle1976.cloud/hilfe.html) · [Live-App](https://openpdf.ralle1976.cloud) · [GitHub](https://github.com/Ralle1976/openpdf-studio)

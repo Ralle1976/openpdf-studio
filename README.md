@@ -11,7 +11,7 @@ Clean-room implementation, built from the functional specification in
 
 ## Live demo
 
-**Try it: <https://openpdf.ralle1976.cloud/>** — the built bundle of this tree,
+**Try it: <https://openpdf.ralle1976.cloud/>** · **Online Help & Video Guides: <https://openpdf.ralle1976.cloud/hilfe.html>** · **Wiki: <https://github.com/Ralle1976/openpdf-studio/wiki>** — the built bundle of this tree,
 served from its own origin. There is nothing to install and nothing to sign up
 for: a document opened there is read into the tab, edited there and written
 back to the disk of the machine it came from. The host carries the
@@ -19,7 +19,9 @@ content-security policy and the worker headers described in
 [`SECURITY.md`](SECURITY.md), and `npm run live:smoke -- https://openpdf.ralle1976.cloud/`
 asks the target, the way a buyer would, whether it works and whether it
 carries the build of this tree. The pages of the workbench, each in a few
-words of its own, are mapped in [`docs/wiki/Home.md`](docs/wiki/Home.md).
+words of its own, are mapped in [`docs/wiki/Home.md`](docs/wiki/Home.md),
+with 6 studio-voiced walkthrough videos in `Help & Videos` (monitored by
+`npm run docs:check-drift`).
 
 ## What it does
 

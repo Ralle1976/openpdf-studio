@@ -1,0 +1,256 @@
+{
+  "appName": "OpenPDF Studio",
+  "repoName": "Ralle1976/openpdf-studio",
+  "repoUrl": "https://github.com/Ralle1976/openpdf-studio",
+  "wikiUrl": "https://github.com/Ralle1976/openpdf-studio/wiki",
+  "liveUrl": "https://openpdf.ralle1976.cloud",
+  "version": "0.21.0",
+  "accentHex": "#9a3412",
+  "taglineDe": "Lokale PDF-Werkbank direkt im Browser — inspizieren, Seiten organisieren, Text bearbeiten, AcroForms ausfüllen, OCR erkennen, pixelgeprüft schwärzen und exportieren ohne Cloud-Upload.",
+  "quickstart": [
+    {
+      "titleDe": "PDF laden oder Beispiel öffnen",
+      "titleEn": "Open a PDF or load a demo",
+      "bodyDe": "Ziehen Sie eine lokale PDF-Datei ins Fenster oder öffnen Sie auf dem Startbildschirm einen Beispiel-Vertrag, ein ausfüllbares Zertifikat oder eine gescannte Rechnung.",
+      "bodyEn": "Drop any local PDF onto the window or load a contract, fillable AcroForm certificate, or scanned invoice right from the start screen."
+    },
+    {
+      "titleDe": "Seiten organisieren & zuschneiden",
+      "titleEn": "Organize, reorder & crop pages",
+      "bodyDe": "Verschieben Sie einzelne oder mehrere Seiten per Drag-and-Drop in der Miniaturleiste, fügen Sie leere Seiten oder Bilder ein, drehen oder beschneiden Sie Blätter mit Taste C.",
+      "bodyEn": "Drag single or multi-selected pages in the thumbnail rail, insert blank pages or images, rotate sheets, or frame a non-destructive crop box with C."
+    },
+    {
+      "titleDe": "Text editieren, markieren & stempeln",
+      "titleEn": "Edit text, mark up & stamp",
+      "bodyDe": "Nutzen Sie 'Text bearbeiten' für direkte Wort- und Schriftanpassungen, fügen Sie Kommentare, Zeichnungen, Messlinien, Kopf-/Fußzeilen, Wasserzeichen oder datierte Stempel hinzu.",
+      "bodyEn": "Use Edit Text for inline edits, or add comments, drawing shapes, calibrated measurements, 6-slot headers/footers, watermarks, and dated stamps."
+    },
+    {
+      "titleDe": "Formulare, OCR & Schwärzung prüfen",
+      "titleEn": "Fill forms, run local OCR & redact",
+      "bodyDe": "Füllen Sie AcroForm-Felder direkt auf der Seite aus, erzeugen Sie eigene Formularfelder inkl. Tab-Reihenfolge, erkennen Sie Scans lokal per OCR und prüfen Sie Schwärzungen rückstandsfrei.",
+      "bodyEn": "Fill AcroForms directly on the sheet, author custom fields with tab order, run client-side OCR on scans, and prove zero leftover text under redactions."
+    },
+    {
+      "titleDe": "Sicher lokal exportieren",
+      "titleEn": "Export locally with proof gates",
+      "bodyDe": "Speichern Sie als PDF, PDF/A-1b/2b, verschlüsseltes PDF, PNG/JPG-Serie oder extrahierten Text — optional im Modus 'Nur schwarze Tinte' oder bereinigt von versteckten Metadaten.",
+      "bodyEn": "Export as standard PDF, archival PDF/A-1b/2b, password-sealed PDF, PNG/JPG image bundle, or plain text — all 100% locally in your browser."
+    }
+  ],
+  "handbook": [
+    {
+      "titleDe": "Seiten-Organisation Pro & PDF-Zusammenführung",
+      "summaryDe": "Komplette Dokumentstrukturierung per Miniaturleiste und Organize-Leiste mit voller Rückgängig-Funktion.",
+      "stepsDe": [
+        "Wählen Sie eine oder mehrere Miniaturen per Klick, Shift-Klick oder Strg-Klick aus und ziehen Sie den gesamten Block an die gewünschte Position.",
+        "Fügen Sie über die Organize-Leiste leere A4-/Letter-Seiten, lokale PNG/JPG-Bilder als neue Seiten oder einzelne Seiten aus einer zweiten PDF-Datei ein.",
+        "Drehen Sie die Seitenreihenfolge komplett um oder teilen Sie lange Dokumente in gleichmäßige Pakete (z. B. je 2 Seiten)."
+      ]
+    },
+    {
+      "titleDe": "Inline-Textbearbeitung & 6-Feld Kopf-/Fußzeilen",
+      "summaryDe": "Vorhandene PDF-Texte direkt auf dem Blatt korrigieren und einheitliche Kopf- oder Fußzeilen einbrennen.",
+      "stepsDe": [
+        "Aktivieren Sie 'Text bearbeiten' im Tab 'Start', klicken Sie einen Textblock an und ändern Sie Wortlaut, Schriftgröße, Fett oder Kursiv direkt im Blatt.",
+        "Öffnen Sie den Dialog 'Kopf- & Fußzeile' für alle 6 Positionen (Oben/Unten × Links/Mitte/Rechts) mit dynamischen Platzhaltern wie <<Page>>, <<Total>>, <<Date>> und <<Filename>>."
+      ]
+    },
+    {
+      "titleDe": "Lesezeichen-Editor (/Outlines) & Seitennavigation",
+      "summaryDe": "Interaktives Inhaltsverzeichnis ansehen, neu aufbauen, verschachteln und in den PDF-Export übernehmen.",
+      "stepsDe": [
+        "Öffnen Sie die Lesezeichen-Seitenleiste, legen Sie neue Einträge für die aktuelle Seite an und benennen Sie diese um.",
+        "Verschieben oder verschachteln Sie Unterpunkte per Einrücken/Ausrücken; beim Export wird der vollständige /Outlines-Baum normgerecht mitgeschrieben."
+      ]
+    },
+    {
+      "titleDe": "Zeichnen, Messen, Stempel & Wasserzeichen",
+      "summaryDe": "Vektor-Markierungen, Freihand-Unterschriften, kalibrierte Längenmessung und lokalisierte Prüfstempel.",
+      "stepsDe": [
+        "Wählen Sie Linie, Pfeil, Ellipse oder Freihand-Stift mit eigener Farbe und Linienstärke für technische Skizzen oder Korrekturen.",
+        "Nutzen Sie das kalibrierte Messwerkzeug (z. B. 1 cm = 1 m auf Bauplänen), um Abstände direkt auf der PDF-Seite in pt, mm, cm oder Zoll abzulesen.",
+        "Platzieren Sie Stempel wie GEPRÜFT, ENTWURF oder VERTRAULICH optional mit Datums- und Prüferzeile."
+      ]
+    },
+    {
+      "titleDe": "AcroForm-Felder ausfüllen, bauen & Tab-Reihenfolge steuern",
+      "summaryDe": "Formulare direkt auf dem Blatt ausfüllen oder eigene Text-, Kontroll-, Auswahl-, Options- und Signaturfelder zeichnen.",
+      "stepsDe": [
+        "Klicken Sie in ein vorhandenes Formularfeld direkt auf der Seite oder springen Sie per Tab-Taste in Lesereihenfolge weiter.",
+        "Wechseln Sie in 'Ausfüllen & Signieren', ziehen Sie neue Felder auf die Seite und legen Sie im Formular-Inspektor die exakte 1..N Tab-Reihenfolge fest."
+      ]
+    },
+    {
+      "titleDe": "Lokales OCR, PDF-Vergleich, Schwärzung & PDF/A-Archivierung",
+      "summaryDe": "Komplett netzwerkfreie Dokumentprüfung von gescannten Rechnungen bis zur gerichtsfesten Schwärzung.",
+      "stepsDe": [
+        "Starten Sie 'OCR' für gescannte Seiten: Die eingebauten Deutsch/Englisch-Sprachpakete erzeugen eine durchsuchbare PDF ohne Serverkontakt.",
+        "Vergleichen Sie zwei PDF-Versionen im Modus 'PDFs vergleichen' nebeneinander oder mit Pixel-Differenz-Markierung.",
+        "Ziehen Sie Schwärzungsboxen über sensible Daten: OpenPDF Studio schneidet Text aus dem Content-Stream und verifiziert gescannte Bildseiten per Pixel-OCR vor dem Export."
+      ]
+    }
+  ],
+  "videos": [
+    {
+      "id": "01",
+      "slug": "einstieg-seiten-organisieren",
+      "category": "einstieg",
+      "categoryLabelDe": "1. Einstieg & Seiten",
+      "titleDe": "Schnellstart: Dokumente öffnen & Seiten Pro organisieren",
+      "titleEn": "Quickstart: Open PDFs & Organize Pages Pro",
+      "summaryDe": "Startbildschirm mit Beispiel-Dokumenten, Miniaturleiste, Mehrfachauswahl, Leerseiten/Bilder einfügen, Reihenfolge umkehren und Zuschnitt mit C.",
+      "durationLabel": "ca. 50 Sek.",
+      "targetAction": "open-sample",
+      "watchedSourcePaths": [
+        "src/ui/StartActions.tsx",
+        "src/ui/PageRail.tsx",
+        "src/core/pageOps.ts",
+        "src/pdf/insertPages.ts",
+        "src/ui/OrganizeBar.tsx"
+      ],
+      "narrationDe": "Willkommen bei OpenPDF Studio, Ihrer lokalen PDF-Werkbank direkt im Browser. Alle Dokumente bleiben vollständig auf Ihrem Gerät und verlassen niemals den Rechner. Auf dem Startbildschirm laden Sie entweder eigene PDF-Dateien per Drag-and-Drop oder direkt fertige Beispiel-Dokumente wie einen mehrseitigen Vertrag. In der linken Miniaturleiste wählen Sie einzelne oder mehrere Seiten aus, sortieren sie per Drag-and-Drop neu, drehen oder duplizieren Blätter. Über die erweiterten Organisations-Werkzeuge fügen Sie im Handumdrehen leere Seiten oder lokale Bilder ein, kehren die gesamte Reihenfolge um oder schneiden einen sichtbaren Bereich gezielt mit der Taste C zu."
+    },
+    {
+      "id": "02",
+      "slug": "text-editieren-und-stempel",
+      "category": "bearbeitung",
+      "categoryLabelDe": "2. Bearbeiten & Kopfzeilen",
+      "titleDe": "Inline-Textbearbeitung, 6-Feld Kopf-/Fußzeilen & Stempel",
+      "titleEn": "Inline Text Editing, 6-Slot Headers/Footers & Stamps",
+      "summaryDe": "Bestehenden PDF-Text direkt korrigieren, 6-Slot Kopf-/Fußzeile mit Platzhaltern setzen und lokalisierte Workflow-Stempel platzieren.",
+      "durationLabel": "ca. 50 Sek.",
+      "targetAction": "open-help",
+      "watchedSourcePaths": [
+        "src/ui/PageTextEditLayer.tsx",
+        "src/core/headerFooter.ts",
+        "src/pdf/drawHeaderFooter.ts",
+        "src/ui/HeaderFooterDialog.tsx",
+        "src/ui/WatermarkPanel.tsx"
+      ],
+      "narrationDe": "In diesem Schritt bearbeiten Sie PDF-Inhalte direkt wie in einem großen Desktop-Editor. Aktivieren Sie auf dem Tab Start das Werkzeug Text bearbeiten und klicken Sie unmittelbar auf eine Textzeile oder Tabellenzelle. Ändern Sie Wortlaut, Schriftgröße sowie Fett- oder Kursiv-Auszeichnung direkt auf dem Blatt — beim Export ersetzt OpenPDF Studio die Vektorglyphen sauber mit passender Hintergrundfüllung. Über den Dialog Kopf- und Fußzeile belegen Sie sechs Bereiche oben und unten mit dynamischen Platzhaltern für Seitenzahl, Gesamtzahl, Datum und Dateinamen. Ergänzend brennen Sie lokalisierte Prüfstempel wie Geprüft oder Vertraulich inklusive Datumszeile und Wasserzeichen direkt ein."
+    },
+    {
+      "id": "03",
+      "slug": "acroform-und-lesezeichen",
+      "category": "formulare",
+      "categoryLabelDe": "3. Formulare & Lesezeichen",
+      "titleDe": "AcroForm-Builder, Tab-Reihenfolge & Lesezeichen-Editor",
+      "titleEn": "AcroForm Builder, Tab Order & Bookmarks Authoring",
+      "summaryDe": "Formularfelder direkt auf dem Blatt ausfüllen, eigene Felder zeichnen, 1..N Tab-Reihenfolge festlegen und verschachtelte PDF-Lesezeichen schreiben.",
+      "durationLabel": "ca. 50 Sek.",
+      "targetAction": "open-form-demo",
+      "watchedSourcePaths": [
+        "src/ui/PageFormLayer.tsx",
+        "src/ui/FormPanel.tsx",
+        "src/core/outlineEdit.ts",
+        "src/pdf/writeOutlines.ts",
+        "src/ui/OutlinePanel.tsx"
+      ],
+      "narrationDe": "Mit OpenPDF Studio füllen Sie interaktive PDF-Formulare unmittelbar auf der gerenderten Seite aus und springen per Tab-Taste sauber durch jedes Feld. Im Bereich Ausfüllen und Signieren ziehen Sie neue Textfelder, Kontrollkästchen, Auswahllisten, Optionsgruppen oder Signaturfelder direkt auf das Dokument. Im Formular-Inspektor legen Sie Pflichtfelder fest und ordnen die exakte Tab-Reihenfolge mit gut sichtbaren Nummern-Badges auf dem Blatt. Gleichzeitig verwalten Sie im linken Lesezeichen-Bereich eigene Gliederungspunkte, verschieben oder verschachteln Kapitel und sichern beim Export eine vollständige Outlines-Struktur für jeden PDF-Reader."
+    },
+    {
+      "id": "04",
+      "slug": "zeichnen-messen-und-vergleich",
+      "category": "pruefung",
+      "categoryLabelDe": "4. Zeichnen & Vergleich",
+      "titleDe": "Zeichenwerkzeuge, kalibriertes Messen & PDF-Vergleich",
+      "titleEn": "Drawing Markup, Calibrated Measure & PDF Compare",
+      "summaryDe": "Pfeile, Ellipsen und Freihand-Skizzen zeichnen, Baupläne mit eigenem Maßstab vermessen und zwei PDF-Revisionen visuell vergleichen.",
+      "durationLabel": "ca. 45 Sek.",
+      "targetAction": "open-compare-demo",
+      "watchedSourcePaths": [
+        "src/core/drawing.ts",
+        "src/core/measure.ts",
+        "src/ui/DrawMeasureOverlay.tsx",
+        "src/ui/CompareDialog.tsx"
+      ],
+      "narrationDe": "Für technische Pläne und Vertragsprüfungen stehen Ihnen präzise Zeichen-, Mess- und Vergleichswerkzeuge zur Verfügung. Platzieren Sie Linien, Pfeile, Ellipsen oder freie Markierungen mit frei wählbarer Farbe und Linienstärke. Mit dem kalibrierten Messwerkzeug ziehen Sie zwischen zwei Punkten auf der Seite und lesen die reale Entfernung direkt in Millimetern, Zentimetern oder im eingestellten Planmaßstab ab. Möchten Sie zwei Revisionen eines Vertrages prüfen, öffnet PDFs vergleichen beide Fassungen nebeneinander oder als Pixel-Differenz-Ansicht und springt per Klick direkt auf jede geänderte Seite."
+    },
+    {
+      "id": "05",
+      "slug": "ocr-und-echte-schwaerzung",
+      "category": "sicherheit",
+      "categoryLabelDe": "5. OCR & Schwärzung",
+      "titleDe": "Lokales Offline-OCR & geprüfte Null-Treffer-Schwärzung",
+      "titleEn": "Local Offline OCR & Zero-Hit Redaction",
+      "summaryDe": "Gescannte PDFs ohne Internet in durchsuchbare PDFs verwandeln und sensible Stellen mit doppelter Text- und Bild-OCR-Prüfung entfernen.",
+      "durationLabel": "ca. 50 Sek.",
+      "targetAction": "open-ocr-demo",
+      "watchedSourcePaths": [
+        "src/pdf/ocrVerify.ts",
+        "src/pdf/redact.ts",
+        "src/pdf/restTextProof.ts",
+        "src/ui/OcrDialog.tsx"
+      ],
+      "narrationDe": "Vertrauliche Dokumente und gescannte Belege bleiben bei OpenPDF Studio hundertprozentig auf Ihrem eigenen Rechner. Starten Sie auf einer gescannten Rechnung das lokale OCR-Werkzeug: Die mitgelieferten Deutsch- und Englisch-Sprachpakete erkennen den Text direkt im Browser und liefern sofort eine durchsuchbare PDF. Wenn Sie sensible Passagen schwärzen, übermalt OpenPDF Studio nichts bloß schwarz, sondern schneidet den Text endgültig aus dem Dokument heraus. Selbst bei Bildseiten prüft die integrierte OCR-Kontrolle jedes geschwärzte Feld vor der Auslieferung und verweigert den Export sofort, falls auch nur ein Wort lesbar bliebe."
+    },
+    {
+      "id": "06",
+      "slug": "export-pdfa-und-datenschutz",
+      "category": "sicherheit",
+      "categoryLabelDe": "6. PDF/A & Export",
+      "titleDe": "PDF/A-Preflight, Verschlüsselung, Bilder & sicherer Export",
+      "titleEn": "PDF/A Preflight, Encryption, Image Bundle & Safe Export",
+      "summaryDe": "Echtzeit-PDF/A-1b/2b-Prüfung, Dokument-Bereinigung, Passwortschutz, Speicher-Audit, PNG/Text-Export, laufender Abbruch-Schalter und lokale Sitzung.",
+      "durationLabel": "ca. 50 Sek.",
+      "targetAction": "open-help",
+      "watchedSourcePaths": [
+        "src/ui/ExportPanel.tsx",
+        "src/pdf/exportImages.ts",
+        "src/pdf/extractText.ts",
+        "src/pdf/sanitize.ts",
+        "src/pdf/spaceAudit.ts"
+      ],
+      "narrationDe": "Vor dem endgültigen Speichern bietet das Export-Panel professionelle Kontrollen auf einen Blick. Prüfen Sie per Live-Preflight alle Anforderungen für Langzeitarchivierung nach PDF/A-1b oder PDF/A-2b, entfernen Sie versteckte Metadaten mit dem Bereinigungs-Schalter und verschlüsseln Sie PDFs bei Bedarf mit Passwort und feinen Druck- oder Kopierrechten. Ein integriertes Speicher-Audit dedupliert doppelte Streams und komprimiert Bilder ohne Dateiwachstum. Zusätzlich exportieren Sie Seiten direkt als hochauflösende PNG- oder JPG-Bilder, extrahieren den reinen Text und können laufende Exporte jederzeit sauber abbrechen."
+    }
+  ],
+  "shortcuts": [
+    { "keys": "Ctrl+O", "labelDe": "PDF-Datei öffnen", "labelEn": "Open PDF file" },
+    { "keys": "Ctrl+F / F3", "labelDe": "Im Dokument suchen & weiterspringen", "labelEn": "Find in document & next match" },
+    { "keys": "C", "labelDe": "Seiten-Zuschnitt aktivieren", "labelEn": "Arm page crop tool" },
+    { "keys": "Ctrl+Z / Ctrl+Y", "labelDe": "Rückgängig / Wiederholen", "labelEn": "Undo / Redo" },
+    { "keys": "Tab", "labelDe": "Durch AcroForm-Felder in Lesereihenfolge springen", "labelEn": "Navigate AcroForm fields in reading order" },
+    { "keys": "Ctrl+P", "labelDe": "Dokument drucken", "labelEn": "Print document" },
+    { "keys": "?", "labelDe": "Hilfe, Video-Anleitungen & Tastenkürzel öffnen", "labelEn": "Open Help, Video Guides & Shortcuts" }
+  ],
+  "faqs": [
+    {
+      "questionDe": "Werden meine PDF-Dateien auf einen Server hochgeladen?",
+      "answerDe": "Nein. OpenPDF Studio lädt alle PDF-Engines, Schriften und OCR-Sprachpakete (eng/deu) vom eigenen Ursprung und verarbeitet jede Seite ausschließlich im Arbeitsspeicher Ihres Browsers."
+    },
+    {
+      "questionDe": "Ist geschwärzter Text wirklich endgültig aus der PDF entfernt?",
+      "answerDe": "Ja. Text unter Schwärzungsboxen wird aus den PDF-Content-Streams geschnitten; bei Bild- oder Scan-Seiten prüft eine automatische Pixel-OCR-Schleife jede einzelne Box vor dem Download."
+    },
+    {
+      "questionDe": "Kann ich ausfüllbare Formulare auch direkt fest einbrennen (Flatten)?",
+      "answerDe": "Ja. Im Export-Panel wählen Sie frei, ob Formulare bearbeitbar bleiben oder mit ihren eingetragenen Werten fest in die Seite gebacken werden."
+    },
+    {
+      "questionDe": "Wie bleiben Hilfe und Video-Anleitungen bei neuen Funktionen aktuell?",
+      "answerDe": "Jede Video-Anleitung ist über docs/help-manifest.json an die zugehörigen Quellmodule gekoppelt. Der Drift-Check (npm run docs:check-drift) erkennt Änderungen automatisch und löst bei Bedarf die Neuvertonung und Wiki-Aktualisierung aus."
+    }
+  ],
+  "specialWikiPage": {
+    "slug": "PDF-A-OCR-und-Schwaerzung",
+    "navTitle": "PDF/A, OCR & Schwärzung",
+    "titleDe": "PDF/A-Archivierung, Offline-OCR & Pixel-geprüfte Schwärzung",
+    "descriptionDe": "Technische Sicherheitsgarantien für rechtsfeste und datenschutzkonforme PDF-Bearbeitung im Browser.",
+    "sections": [
+      {
+        "headingDe": "Null-Treffer-Schwärzung mit doppeltem Nachweis",
+        "bodyDe": "Auf Vektor-Seiten entfernt OpenPDF Studio die unter einer Schwärzungsbox liegenden Zeichen-Operatoren direkt aus dem Content-Stream und prüft das Ergebnis anschließend mit pdfjs-dist getTextContent() auf 0 Resttreffer. Auf Bildseiten wird die Seite gerastert und per lokalem tesseract.js-Worker Box für Box verifiziert."
+      },
+      {
+        "headingDe": "PDF/A-1b & PDF/A-2b Preflight",
+        "bodyDe": "Vor dem Archiv-Export prüft das Preflight-Modul Verschlüsselung, Titel-/Metadaten, eingebettete Noto-Sans-Schriften, Transparenzen und nicht-geflattete Annotationen. Der Export schreibt unkomprimierte XMP-/Metadata-Streams inkl. pdfaid:part und pdfaid:conformance."
+      },
+      {
+        "headingDe": "Speicher-Audit & Verlustfreie Optimierung",
+        "bodyDe": "Das Audit analysiert Bilder, Schriften und Content-Streams nach Byte-Anteil, dedupliert identische Streams, entfernt unbenutzte Ressourcen und garantiert durch einen strikten Größenvergleich, dass ein komprimierter Export niemals größer wird als die Ausgangsdatei."
+      }
+    ]
+  }
+}

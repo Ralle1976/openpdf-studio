@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 
+import type { HelpCenterTab } from './HelpCenterModal';
 import { DropPdfIcon, ShieldLocalIcon } from './icons';
 import { KeepSwitch } from './KeepSwitch';
 import { useWords } from './locale';
@@ -29,6 +30,8 @@ interface EmptyStateProps {
   cleared?: boolean;
   /** Work kept on a sealed file waits for its password: the session file is the way it leaves this browser. */
   onSaveSession?: () => void;
+  /** Opens the Help & Orus Video Academy dialog directly on the requested tab. */
+  onOpenHelp?: (tab?: HelpCenterTab) => void;
   /** The notice of the kept work. It stands in this row: the first screen has no page it could stand over. */
   notice?: ReactNode;
 }
@@ -47,6 +50,7 @@ export function EmptyState({
   onKeeping,
   cleared = false,
   onSaveSession,
+  onOpenHelp,
   notice,
 }: EmptyStateProps) {
   const [over, setOver] = useState(false);
@@ -125,6 +129,32 @@ export function EmptyState({
 
           <div className="stage__keep">
             <KeepSwitch off={off} onChange={onKeeping} />
+          </div>
+
+          <div className="stage__help" data-testid="start-help-strip">
+            <div className="stage__helpcopy">
+              <span className="stage__helptitle">{t('Help & Orus Video Academy')}</span>
+              <span className="stage__helpsub">
+                {t('Interactive online guide, German wiki and 6 studio-voiced video walkthroughs.')}
+              </span>
+            </div>
+            <div className="stage__helpactions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => onOpenHelp?.('videos')}
+              >
+                {t('Watch video guides')}
+              </button>
+              <a
+                className="btn btn--ghost"
+                href="./hilfe.html"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t('Online help')}
+              </a>
+            </div>
           </div>
         </div>
 

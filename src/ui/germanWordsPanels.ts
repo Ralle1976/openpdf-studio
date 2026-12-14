@@ -529,6 +529,29 @@ export const germanPanels: Record<string, string> = {
 
   // --- help & feature guide ---
   Help: 'Hilfe',
+  'Help & Video Academy': 'Hilfe & Video-Akademie',
+  'Browse interactive quickstart cards, studio-voiced Orus walkthroughs, handbook topics and keyboard shortcuts.':
+    'Interaktive Schnellstart-Karten, studio-vertonte Orus-Videoanleitungen, Handbuch-Themen und Tastenkürzel auf einen Blick.',
+  'Close help center': 'Hilfe-Center schließen',
+  'Help sections': 'Hilfe-Bereiche',
+  Quickstart: 'Schnellstart',
+  'Video academy': 'Video-Akademie',
+  'Handbook & FAQ': 'Handbuch & FAQ',
+  'Open standalone online help': 'Eigenständige Online-Hilfe öffnen',
+  'Open GitHub Wiki': 'GitHub-Wiki öffnen',
+  'Source repository': 'Quellcode-Repository',
+  'Watch Orus video walkthroughs': 'Orus-Videoanleitungen ansehen',
+  'Studio-voiced walkthroughs using the Orus voice explain every major PDF workflow directly inside the app without leaving your browser.':
+    'Mit der Studio-Stimme Orus vertonte Schritt-für-Schritt-Videos erklären jeden wichtigen PDF-Workflow direkt in der App.',
+  'Filter video categories': 'Video-Kategorien filtern',
+  'All videos': 'Alle Videos',
+  'Read narration transcript': 'Sprechertext lesen',
+  'Launch workflow demo': 'Live-Demo starten',
+  'Help & Orus Video Academy': 'Hilfe & Orus-Videoakademie',
+  'Interactive online guide, German wiki and 6 studio-voiced video walkthroughs.':
+    'Interaktiver Online-Ratgeber, deutsches Wiki und 6 studio-vertonte Videoanleitungen.',
+  'Watch video guides': 'Videoanleitungen ansehen',
+  'Online help': 'Online-Hilfe',
   'Help and keyboard shortcuts': 'Hilfe und Tastenkürzel',
   'Help & Keyboard Shortcuts': 'Hilfe & Tastenkürzel',
   'Offline user guide, Acrobat-style workflows and command reference. Full repository documentation: Ralle1976/openpdf-studio (docs/wiki/Home.md).':

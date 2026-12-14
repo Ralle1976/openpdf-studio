@@ -1,0 +1,49 @@
+# Pro-Workflows A–Z — OpenPDF Studio
+
+Vollständiger Funktionsleitfaden (Stand: v0.21.0).
+
+## Seiten-Organisation Pro & PDF-Zusammenführung
+
+Komplette Dokumentstrukturierung per Miniaturleiste und Organize-Leiste mit voller Rückgängig-Funktion.
+
+1. Wählen Sie eine oder mehrere Miniaturen per Klick, Shift-Klick oder Strg-Klick aus und ziehen Sie den gesamten Block an die gewünschte Position.
+2. Fügen Sie über die Organize-Leiste leere A4-/Letter-Seiten, lokale PNG/JPG-Bilder als neue Seiten oder einzelne Seiten aus einer zweiten PDF-Datei ein.
+3. Drehen Sie die Seitenreihenfolge komplett um oder teilen Sie lange Dokumente in gleichmäßige Pakete (z. B. je 2 Seiten).
+
+## Inline-Textbearbeitung & 6-Feld Kopf-/Fußzeilen
+
+Vorhandene PDF-Texte direkt auf dem Blatt korrigieren und einheitliche Kopf- oder Fußzeilen einbrennen.
+
+1. Aktivieren Sie 'Text bearbeiten' im Tab 'Start', klicken Sie einen Textblock an und ändern Sie Wortlaut, Schriftgröße, Fett oder Kursiv direkt im Blatt.
+2. Öffnen Sie den Dialog 'Kopf- & Fußzeile' für alle 6 Positionen (Oben/Unten × Links/Mitte/Rechts) mit dynamischen Platzhaltern wie <<Page>>, <<Total>>, <<Date>> und <<Filename>>.
+
+## Lesezeichen-Editor (/Outlines) & Seitennavigation
+
+Interaktives Inhaltsverzeichnis ansehen, neu aufbauen, verschachteln und in den PDF-Export übernehmen.
+
+1. Öffnen Sie die Lesezeichen-Seitenleiste, legen Sie neue Einträge für die aktuelle Seite an und benennen Sie diese um.
+2. Verschieben oder verschachteln Sie Unterpunkte per Einrücken/Ausrücken; beim Export wird der vollständige /Outlines-Baum normgerecht mitgeschrieben.
+
+## Zeichnen, Messen, Stempel & Wasserzeichen
+
+Vektor-Markierungen, Freihand-Unterschriften, kalibrierte Längenmessung und lokalisierte Prüfstempel.
+
+1. Wählen Sie Linie, Pfeil, Ellipse oder Freihand-Stift mit eigener Farbe und Linienstärke für technische Skizzen oder Korrekturen.
+2. Nutzen Sie das kalibrierte Messwerkzeug (z. B. 1 cm = 1 m auf Bauplänen), um Abstände direkt auf der PDF-Seite in pt, mm, cm oder Zoll abzulesen.
+3. Platzieren Sie Stempel wie GEPRÜFT, ENTWURF oder VERTRAULICH optional mit Datums- und Prüferzeile.
+
+## AcroForm-Felder ausfüllen, bauen & Tab-Reihenfolge steuern
+
+Formulare direkt auf dem Blatt ausfüllen oder eigene Text-, Kontroll-, Auswahl-, Options- und Signaturfelder zeichnen.
+
+1. Klicken Sie in ein vorhandenes Formularfeld direkt auf der Seite oder springen Sie per Tab-Taste in Lesereihenfolge weiter.
+2. Wechseln Sie in 'Ausfüllen & Signieren', ziehen Sie neue Felder auf die Seite und legen Sie im Formular-Inspektor die exakte 1..N Tab-Reihenfolge fest.
+
+## Lokales OCR, PDF-Vergleich, Schwärzung & PDF/A-Archivierung
+
+Komplett netzwerkfreie Dokumentprüfung von gescannten Rechnungen bis zur gerichtsfesten Schwärzung.
+
+1. Starten Sie 'OCR' für gescannte Seiten: Die eingebauten Deutsch/Englisch-Sprachpakete erzeugen eine durchsuchbare PDF ohne Serverkontakt.
+2. Vergleichen Sie zwei PDF-Versionen im Modus 'PDFs vergleichen' nebeneinander oder mit Pixel-Differenz-Markierung.
+3. Ziehen Sie Schwärzungsboxen über sensible Daten: OpenPDF Studio schneidet Text aus dem Content-Stream und verifiziert gescannte Bildseiten per Pixel-OCR vor dem Export.
+

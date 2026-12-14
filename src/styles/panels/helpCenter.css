@@ -1,0 +1,223 @@
+/* Help Center Modal, Video Academy Cards & Start-Screen Help Strip */
+
+.helpcenter__panel {
+  width: min(880px, 100%);
+  max-height: min(86vh, 780px);
+}
+
+.helpcenter__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.helpcenter__subtitle {
+  margin: 4px 0 0;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.helpcenter__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-sunken);
+}
+
+.helpcenter__tab {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.helpcenter__tab--active {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--text-1);
+}
+
+.helpcenter__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.helpcenter__linkbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text-1);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.helpcenter__linkbtn:hover {
+  border-color: var(--accent);
+  color: var(--accent-bright);
+}
+
+.helpcenter__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.helpcenter__card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+}
+
+.helpcenter__cardtitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-bright);
+}
+
+.helpcenter__cardbody,
+.helpcenter__steplist {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.helpcenter__steplist {
+  padding-left: 18px;
+}
+
+.helpcenter__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.helpcenter__videogrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.helpcenter__videocard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+}
+
+.helpcenter__videometa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.helpcenter__videoplayer {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-control);
+  background: #000000;
+  border: 1px solid var(--border-strong);
+}
+
+.helpcenter__transcript {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.helpcenter__transcript summary {
+  cursor: pointer;
+  color: var(--accent-bright);
+  padding: 4px 0;
+}
+
+.helpcenter__faqlist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.helpcenter__faqitem {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+}
+
+.helpcenter__faqitem summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.stage__help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+}
+
+.stage__helpcopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.stage__helptitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.stage__helpsub {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.stage__helpactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .helpcenter__cards,
+  .helpcenter__videogrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

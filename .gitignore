@@ -30,3 +30,9 @@ Thumbs.db
 
 # Local git worktrees
 .worktrees/
+
+# Local artifacts & produced tutorial videos (deployed to live server & release assets)
+.artifacts/
+public/videos/*.webm
+public/videos/*.mp4
+playwright-report/

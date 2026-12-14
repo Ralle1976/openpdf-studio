@@ -1,5 +1,9 @@
 # Roadmap
 
+- **Wave P4 (v0.21.0 — Shipped)**: Organize Pro, 6-slot Header/Footer, Bookmark Outlines Editor, Drawing & Calibrated Measurement, Export Suite + Cancel.
+- **Wave P5 (v0.21.0 — Shipped)**: Living Help Center, Standalone `/hilfe.html`, Multi-Page GitHub Wiki, 6 Orus Studio-Voiced DE Videos & Automated Drift Guard.
+- **Wave P6 (Planned)**: Digital signatures (WebCrypto PKCS#7 / X.509 visual signature verification), multi-page side-by-side book view, JavaScript calculation scripts subset for AcroForms.
+
 OpenPDF Studio is a local-first PDF workbench. This file states what is in the
 tree, what is a candidate for the next version and what is deliberately out of
 scope.
