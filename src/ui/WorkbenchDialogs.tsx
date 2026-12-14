@@ -3,6 +3,7 @@ import type { SessionState, SignatureDraft } from '../state/types';
 import { activeDocument, deletedPages as deletedSlots } from '../state/selectors';
 import { CompareDialog } from './CompareDialog';
 import { ExtractDialog } from './ExtractDialog';
+import { HeaderFooterDialog } from './HeaderFooterDialog';
 import { MergeDialog } from './MergeDialog';
 import type { MergeDocument } from './MergeDialog';
 import { OcrDialog } from './OcrDialog';
@@ -11,6 +12,7 @@ import { ShortcutsSheet } from './ShortcutsSheet';
 import { SignatureDialog } from './SignatureDialog';
 import { SplitDialog } from './SplitDialog';
 import { TemplatesDialog } from './TemplatesDialog';
+import type { HeaderFooterConfig } from '../core/headerFooter';
 
 export type Dialog =
   | 'merge'
@@ -21,6 +23,7 @@ export type Dialog =
   | 'templates'
   | 'compare'
   | 'ocr'
+  | 'header-footer'
   | null;
 
 interface WorkbenchDialogsProps {
@@ -45,9 +48,11 @@ interface WorkbenchDialogsProps {
   onOpenOcr?: () => void;
   onError?: (message: string) => void;
   onSplit: (separator: string) => void;
+  onSplitEqualChunks?: (pagesPerChunk: number, asZip: boolean) => void;
   onExtract: (expression: string) => void;
   onSplitRanges: (expression: string) => void;
   onSignature: (draft: SignatureDraft) => void;
+  onApplyHeaderFooter?: (config: HeaderFooterConfig) => void;
   /** Answers the question of a sealed file: opens it or leaves it closed. */
   onPasswordSubmit: (password: string) => void;
   onPasswordCancel: () => void;
@@ -72,9 +77,11 @@ export function WorkbenchDialogs({
   onOpenOcr,
   onError,
   onSplit,
+  onSplitEqualChunks,
   onExtract,
   onSplitRanges,
   onSignature,
+  onApplyHeaderFooter,
   onPasswordSubmit,
   onPasswordCancel,
 }: WorkbenchDialogsProps) {
@@ -120,6 +127,20 @@ export function WorkbenchDialogs({
         deleted={deletedPages}
         onClose={onClose}
         onSplit={onSplit}
+        onSplitEqualChunks={onSplitEqualChunks}
+      />
+    );
+  }
+
+  if (dialog === 'header-footer' && onApplyHeaderFooter) {
+    const active = activeDocument(state);
+    return (
+      <HeaderFooterDialog
+        config={state.headerFooter}
+        filename={active?.name ?? 'document.pdf'}
+        pageCount={pageCount}
+        onApply={onApplyHeaderFooter}
+        onClose={onClose}
       />
     );
   }

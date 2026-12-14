@@ -1,4 +1,5 @@
 import { applyDocument, snapshot } from './document';
+import { normalizeHeaderFooter } from '../core/headerFooter';
 import { EMPTY_METADATA } from '../core/metadata';
 import { normalizeWatermark } from '../core/watermark';
 import type { PdfMetadata } from '../core/metadata';
@@ -92,7 +93,37 @@ export function reducer(state: SessionState, action: Action): SessionState {
       return { ...state, exportBlackInkOnly: action.blackInkOnly };
 
     case 'exportRunning/set':
-      return { ...state, exportRunning: action.running };
+      return {
+        ...state,
+        exportRunning: action.running,
+        exportProgress: action.running ? state.exportProgress : null,
+      };
+
+    case 'exportProgress/set':
+      return { ...state, exportProgress: action.progress };
+
+    case 'drawStrokeWidth/set':
+      return { ...state, drawStrokeWidth: action.width };
+
+    case 'measureConfig/set':
+      return {
+        ...state,
+        measureUnit: action.unit ?? state.measureUnit,
+        measureScaleRatio: action.scaleRatio ?? state.measureScaleRatio,
+      };
+
+    case 'insertPreset/set':
+      return { ...state, insertPagePreset: action.preset };
+
+    case 'headerFooter/set':
+      return {
+        ...state,
+        headerFooter: normalizeHeaderFooter({
+          ...state.headerFooter,
+          ...action.config,
+          slots: { ...state.headerFooter.slots, ...(action.config.slots ?? {}) },
+        }),
+      };
 
     case 'exportMetrics/set':
       return { ...state, exportMetrics: action.metrics };
@@ -174,8 +205,12 @@ export function reducer(state: SessionState, action: Action): SessionState {
       return { ...state, pendingSignature: action.draft };
 
     case 'doc/outline/set':
-      // The bookmarks are read from the file, so they are no undoable change.
-      return withDoc(state, action.id, (doc) => ({ ...doc, outline: action.outline }));
+      // The bookmarks are read from the opened file, so they belong in the initial baseline.
+      return withDoc(state, action.id, (doc) => ({
+        ...doc,
+        outline: action.outline,
+        initial: { ...doc.initial, outline: action.outline },
+      }));
 
     case 'bates/set':
       return { ...state, bates: { ...state.bates, ...action.config } };

@@ -7,6 +7,8 @@ import type { PageBox } from '../core/frame';
 import type { PageEntry, Rect, TextEdit } from '../core/types';
 import type { TypedValue } from '../core/typedValue';
 import { BurnShape } from './BurnShape';
+import { DrawMeasureOverlay } from './DrawMeasureOverlay';
+import type { ActiveDrawPreview } from './DrawMeasureOverlay';
 import { FieldShape } from './FieldShape';
 import { MarkupShape } from './MarkupShape';
 import { familyStack } from './measure';
@@ -31,6 +33,8 @@ interface PageOverlayProps {
   crop?: Rect;
   /** The values the user typed into the fields of the source on this page. */
   typed: readonly TypedValue[];
+  /** Live in-progress drawing or distance measurement preview. */
+  drawPreview?: ActiveDrawPreview | null;
 }
 
 /**
@@ -52,6 +56,7 @@ export function PageOverlay({
   selectedBurnId,
   crop,
   typed,
+  drawPreview = null,
 }: PageOverlayProps) {
   return (
     <svg
@@ -109,6 +114,14 @@ export function PageOverlay({
           viewport={viewport}
         />
       ))}
+
+      <DrawMeasureOverlay
+        drawings={entry.drawings}
+        measurements={entry.measurements}
+        viewport={viewport}
+        scale={scale}
+        preview={drawPreview}
+      />
     </svg>
   );
 }

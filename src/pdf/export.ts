@@ -13,6 +13,10 @@ import type { ExportPage } from '../core/types';
 import { attachAnnotations, buildAnnotation, uniqueName } from './annotation';
 import { batesBurnLayers } from './bates';
 import { drawBurns } from './burn';
+import { headerFooterBurnLayers } from './drawHeaderFooter';
+import { drawVectorMarkups } from './drawMarkups';
+import { writePdfOutlines } from './writeOutlines';
+import { headerFooterTargetPages } from '../core/headerFooter';
 import { compressPageImages } from './compressImages';
 import { pageCopier } from './copyPage';
 import type { BurnFonts } from './faces';
@@ -105,6 +109,16 @@ export async function exportPdf(
   const outputPages = new Map<string, PDFPage[]>();
   const batesOffsets = batesOffsetsOf(pages.length, options.batesPages ?? []);
   const marked = new Set(options.watermarkPages ?? []);
+  const hfMarked = options.headerFooter?.enabled
+    ? new Set(
+        options.headerFooterPages ??
+          headerFooterTargetPages(options.headerFooter.pageRange, pages.length).pages.map(
+            (n) => n - 1,
+          ),
+      )
+    : new Set<number>();
+  const hfDate = options.dateText ?? new Date().toISOString().slice(0, 10);
+  const hfFilename = options.filename ?? 'document.pdf';
   const written: ExportPage[] = [];
   // The pages whose words were hidden in a picture wait for their proof; the
   // regions the written ink of the bake is read back over collect as the
@@ -142,6 +156,7 @@ export async function exportPdf(
 
   for (const [index, entry] of pages.entries()) {
     throwIfAborted(options.pixelProof?.signal);
+    options.onProgress?.(index + 1, pages.length);
     const source = byDocId.get(entry.sourceDocId);
     if (!source) {
       throw new PdfError(
@@ -193,6 +208,20 @@ export async function exportPdf(
     }
     if (options.watermark && marked.has(index)) {
       rawBurns.push(...watermarkBurnLayers(options.watermark, box, rotation));
+    }
+    if (options.headerFooter?.enabled && hfMarked.has(index)) {
+      rawBurns.push(
+        ...headerFooterBurnLayers(
+          options.headerFooter,
+          index + 1,
+          pages.length,
+          hfFilename,
+          hfDate,
+          box,
+          rotation,
+          fonts,
+        ),
+      );
     }
     const burns =
       options.pdfa === 'pdfa-1b'
@@ -265,6 +294,17 @@ export async function exportPdf(
         drawTextEdits(fresh, activeTextEdits, box, rotation, fonts, extraEditFonts, 'displayed');
       }
       drawBurns(fresh, redactionsLast(ink), box, rotation, fonts, 'displayed');
+      if ((entry.drawings?.length ?? 0) > 0 || (entry.measurements?.length ?? 0) > 0) {
+        drawVectorMarkups(
+          fresh,
+          entry.drawings ?? [],
+          entry.measurements ?? [],
+          box,
+          rotation,
+          fonts,
+          'displayed',
+        );
+      }
       attachAnnotations(output.context, fresh, refs);
       if (placed.length > 0) {
         writePlacedFields(
@@ -319,6 +359,17 @@ export async function exportPdf(
       drawTextEdits(copied, activeTextEdits, box, rotation, fonts, extraEditFonts, 'user');
     }
     drawBurns(copied, redactionsLast(ink), box, rotation, fonts, 'user');
+    if ((entry.drawings?.length ?? 0) > 0 || (entry.measurements?.length ?? 0) > 0) {
+      drawVectorMarkups(
+        copied,
+        entry.drawings ?? [],
+        entry.measurements ?? [],
+        box,
+        rotation,
+        fonts,
+        'user',
+      );
+    }
 
     // The form of the source is written again further down, so the widgets of
     // the copied page are dropped here.
@@ -437,6 +488,15 @@ export async function exportPdf(
   }
 
   applyFormTabOrder(output, options.formTabOrder);
+
+  if (options.outlines && options.outlines.length > 0 && !options.sanitize) {
+    const primaryDocId = sources[0]?.docId;
+    writePdfOutlines(output, options.outlines, (sourceIndex) =>
+      primaryDocId !== undefined
+        ? outputPages.get(`${primaryDocId}:${sourceIndex}`)?.[0]
+        : output.getPages()[sourceIndex],
+    );
+  }
 
   const shouldFlatten = Boolean(options.flattenForms || options.pdfa);
   // A field the export cannot bake stays fillable, and the reader draws it.

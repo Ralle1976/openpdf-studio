@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import type { CompressionId, CompressionPreset } from '../core/compression';
 import { COMPRESSION_PRESETS, compressionPreset, hintOf, withMode } from '../core/compression';
 import { formatBytes } from '../core/format';
@@ -32,7 +34,16 @@ export interface ExportPanelProps {
   /** Live PDF/A preflight audit report when `pdfaMode !== 'off'`. */
   pdfaReport?: PdfAPreflightReport | null;
   /** Writes every page as a picture (PNG/JPG). */
-  onImages: (format: 'png' | 'jpeg') => void;
+  onImages: (
+    format: 'png' | 'jpeg',
+    options?: { dpi?: 150 | 300; scope?: 'all' | 'selected'; zip?: boolean },
+  ) => void;
+  selectionCount?: number;
+  exportRunning?: boolean;
+  exportProgress?: { current: number; total: number; label: string } | null;
+  onCancelExport?: () => void;
+  onExportText?: (format: 'txt' | 'md') => void;
+  onOpenHeaderFooter?: () => void;
 }
 
 const DEFAULT_PERMISSIONS: ExportPermissions = { printing: true, copying: true, modifying: true };
@@ -92,10 +103,43 @@ export function ExportPanel({
   onPdfaMode,
   pdfaReport = null,
   onImages,
+  selectionCount = 0,
+  exportRunning = false,
+  exportProgress = null,
+  onCancelExport,
+  onExportText,
+  onOpenHeaderFooter,
 }: ExportPanelProps) {
   const t = useWords();
+  const [imageDpi, setImageDpi] = useState<150 | 300>(150);
+  const [imageScope, setImageScope] = useState<'all' | 'selected'>('all');
+  const [imageZip, setImageZip] = useState(false);
+
   return (
     <div className="exportpanel">
+      {exportRunning && (
+        <div className="exportpanel__progress" role="status" data-testid="export-progress">
+          <span className="num">
+            {exportProgress
+              ? fillWords(t, 'Exporting {label} ({current} / {total})', {
+                  label: exportProgress.label,
+                  current: exportProgress.current,
+                  total: exportProgress.total,
+                })
+              : t('Exporting document...')}
+          </span>
+          {onCancelExport && (
+            <button
+              type="button"
+              className="btn btn--danger"
+              aria-label={t('Cancel export')}
+              onClick={onCancelExport}
+            >
+              {t('Cancel export')}
+            </button>
+          )}
+        </div>
+      )}
       {audit && (
         <div className="exportpanel__audit" data-testid="space-audit">
           <div className="exportpanel__audithead">
@@ -307,12 +351,43 @@ export function ExportPanel({
         </div>
       )}
 
+      <div className="inspector__row" style={{ flexWrap: 'wrap', gap: 6 }}>
+        <select
+          className="input"
+          aria-label={t('Image resolution')}
+          value={imageDpi}
+          onChange={(event) => setImageDpi(Number(event.target.value) === 300 ? 300 : 150)}
+        >
+          <option value={150}>150 DPI</option>
+          <option value={300}>300 DPI</option>
+        </select>
+        {selectionCount > 0 && (
+          <select
+            className="input"
+            aria-label={t('Image export scope')}
+            value={imageScope}
+            onChange={(event) => setImageScope(event.target.value === 'selected' ? 'selected' : 'all')}
+          >
+            <option value="all">{t('All pages')}</option>
+            <option value="selected">{t('Selected pages only')}</option>
+          </select>
+        )}
+      </div>
+      <label className="exportpanel__toggle">
+        <input
+          type="checkbox"
+          checked={imageZip}
+          onChange={(event) => setImageZip(event.target.checked)}
+        />
+        <span>{t('Bundle images as ZIP')}</span>
+      </label>
+
       <div className="inspector__row">
         <button
           type="button"
           className="btn"
           aria-label={t('Export the pages as PNG')}
-          onClick={() => onImages('png')}
+          onClick={() => onImages('png', { dpi: imageDpi, scope: imageScope, zip: imageZip })}
         >
           {t('Export as PNG')}
         </button>
@@ -320,11 +395,43 @@ export function ExportPanel({
           type="button"
           className="btn"
           aria-label={t('Export the pages as JPG')}
-          onClick={() => onImages('jpeg')}
+          onClick={() => onImages('jpeg', { dpi: imageDpi, scope: imageScope, zip: imageZip })}
         >
           {t('Export as JPG')}
         </button>
       </div>
+
+      {onExportText && (
+        <div className="inspector__row">
+          <button
+            type="button"
+            className="btn"
+            aria-label={t('Extract text (.txt)')}
+            onClick={() => onExportText('txt')}
+          >
+            {t('Extract TXT')}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            aria-label={t('Extract text (.md)')}
+            onClick={() => onExportText('md')}
+          >
+            {t('Extract Markdown')}
+          </button>
+        </div>
+      )}
+
+      {onOpenHeaderFooter && (
+        <button
+          type="button"
+          className="btn"
+          aria-label={t('Configure header and footer')}
+          onClick={onOpenHeaderFooter}
+        >
+          {t('Header & Footer')}
+        </button>
+      )}
     </div>
   );
 }

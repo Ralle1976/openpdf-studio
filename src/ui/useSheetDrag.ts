@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { PDFPageProxy, PageViewport } from 'pdfjs-dist';
 
 import { buildLineQuads, isTrivialRect, normalizeRect, rectToQuad, resolveMarkupKind } from '../core/markup';
 import { clampCrop } from '../core/crop';
+import type { DrawingKind } from '../core/drawing';
 import { FIELD_TOOLS } from '../core/types';
 import type { BurnLayer, FieldKind, FieldTool, MarkupKind, Point, Quad, Rect, Tool } from '../core/types';
 import { readTextSpans } from '../pdf/render';
@@ -10,7 +11,6 @@ import type { SignatureDraft } from '../state/types';
 import { draggedLayer, isBurnTool, signatureLayer, watermarkLayer } from './sheetInk';
 import type { InkSettings, SheetPlacement } from './sheetInk';
 
-/** The kind of field a field tool authors on the page. */
 const FIELD_KINDS: Record<FieldTool, FieldKind> = {
   'text-field': 'text',
   'checkbox-field': 'checkbox',
@@ -19,42 +19,54 @@ const FIELD_KINDS: Record<FieldTool, FieldKind> = {
   'signature-field': 'signature',
 };
 
-/** Reports whether a tool authors a field of the form instead of ink. */
+const DRAW_KINDS: Partial<Record<Tool, DrawingKind>> = {
+  'draw-line': 'line',
+  'draw-arrow': 'arrow',
+  'draw-ellipse': 'ellipse',
+  'draw-ink': 'ink',
+};
+
 function isFieldTool(tool: Tool): tool is FieldTool {
   return (FIELD_TOOLS as readonly string[]).includes(tool);
 }
 
-/** A drag in progress: where the pointer went down and where it is now, in pixels. */
+export function isVectorTool(tool: Tool | null): boolean {
+  return tool !== null && (tool in DRAW_KINDS || tool === 'measure-distance');
+}
+
+/** A drag in progress: start, current end, and captured freehand points in pixels. */
 export interface Drag {
   start: Point;
   end: Point;
+  points: Point[];
 }
 
-/** What the sheet needs to turn its pointer into ink and markup. */
 export interface SheetDragOptions {
   tool: Tool | null;
-  /** The page the sheet shows, which gives new ink its placement. */
   placement: SheetPlacement;
   ink: InkSettings;
-  /** A signature that waits to be placed on the page. */
   signature: SignatureDraft | null;
-  /** The position of the page in the document, which a click activates. */
   position: number;
   proxy: React.RefObject<PDFPageProxy | null>;
   viewport: React.RefObject<PageViewport | null>;
   onAddMarkup: (pageId: string, kind: MarkupKind, rect: Rect, quads: Quad[]) => void;
   onAddBurn: (layer: BurnLayer) => void;
-  /** Authors a field of the form on the page the sheet shows. */
   onAddField: (pageId: string, kind: FieldKind, rect: Rect) => void;
-  /** Keeps the part of the page the written file carries. */
   onCrop: (pageId: string, rect: Rect) => void;
+  onAddDrawing?: (
+    pageId: string,
+    kind: DrawingKind,
+    start: Point,
+    end: Point,
+    strokes?: Point[][],
+  ) => void;
+  onAddMeasurement?: (pageId: string, start: Point, end: Point) => void;
   onActivate: (position: number) => void;
 }
 
-/** The pointer handlers of the canvas of a sheet, and the drag they are making. */
 export interface SheetDrag {
-  /** The drag that is on the way, null while the pointer is up. */
   drag: Drag | null;
+  toUserPoint: (point: Point) => Point;
   pointerDown: React.PointerEventHandler<HTMLCanvasElement>;
   pointerMove: React.PointerEventHandler<HTMLCanvasElement>;
   pointerUp: React.PointerEventHandler<HTMLCanvasElement>;
@@ -62,20 +74,29 @@ export interface SheetDrag {
 }
 
 /**
- * Turns the pointer of the canvas into ink and markup.
- *
- * A pointer that goes down activates the page. The watermark tool places its
- * watermark at once, the signature tool places the signature under the
- * pointer, and every other tool drags a rectangle that is committed when the
- * pointer is released. The rectangle is measured in pixels and handed over in
- * the user space of the page.
+ * Turns canvas pointer gestures into markup, fields, burned layers, drawings, and measurements.
  */
 export function useSheetDrag(options: SheetDragOptions): SheetDrag {
-  const { tool, placement, ink, signature, position, proxy, viewport, onAddMarkup, onAddBurn, onAddField, onCrop, onActivate } =
-    options;
+  const {
+    tool,
+    placement,
+    ink,
+    signature,
+    position,
+    proxy,
+    viewport,
+    onAddMarkup,
+    onAddBurn,
+    onAddField,
+    onCrop,
+    onAddDrawing,
+    onAddMeasurement,
+    onActivate,
+  } = options;
   const [drag, setDrag] = useState<Drag | null>(null);
+  const strokeRef = useRef<Point[]>([]);
 
-  const toUserSpace = (point: Point): Point => {
+  const toUserPoint = (point: Point): Point => {
     const view = viewport.current;
     if (!view) return point;
     const [x = 0, y = 0] = view.convertToPdfPoint(point.x, point.y);
@@ -89,26 +110,56 @@ export function useSheetDrag(options: SheetDragOptions): SheetDrag {
 
   const commit = async () => {
     const current = drag;
+    const captured = strokeRef.current;
+    strokeRef.current = [];
     setDrag(null);
     if (!current || !tool) return;
 
-    // The threshold of §3.2.3 is a gesture the user makes, so it is measured
-    // in the pixels of the sheet — a drag of four pixels at 200 % is two
-    // points on the page and is still a drag.
+    if (tool === 'measure-distance') {
+      if (Math.hypot(current.end.x - current.start.x, current.end.y - current.start.y) < 5) return;
+      onAddMeasurement?.(placement.pageId, toUserPoint(current.start), toUserPoint(current.end));
+      return;
+    }
+
+    const drawKind = DRAW_KINDS[tool];
+    if (drawKind) {
+      if (drawKind === 'ink') {
+        const pts = captured.length >= 2 ? captured : [current.start, current.end];
+        const totalMove = pts.reduce(
+          (acc, pt, idx) =>
+            idx === 0 ? 0 : acc + Math.hypot(pt.x - pts[idx - 1]!.x, pt.y - pts[idx - 1]!.y),
+          0,
+        );
+        if (totalMove < 4) return;
+        const userPts = pts.map(toUserPoint);
+        onAddDrawing?.(
+          placement.pageId,
+          'ink',
+          userPts[0]!,
+          userPts[userPts.length - 1]!,
+          [userPts],
+        );
+        return;
+      }
+      if (drawKind === 'ellipse') {
+        if (isTrivialRect(normalizeRect(current.start, current.end))) return;
+      } else if (Math.hypot(current.end.x - current.start.x, current.end.y - current.start.y) < 5) {
+        return;
+      }
+      onAddDrawing?.(placement.pageId, drawKind, toUserPoint(current.start), toUserPoint(current.end));
+      return;
+    }
+
     if (isTrivialRect(normalizeRect(current.start, current.end))) return;
 
-    const rect = normalizeRect(toUserSpace(current.start), toUserSpace(current.end));
+    const rect = normalizeRect(toUserPoint(current.start), toUserPoint(current.end));
 
-    // A crop is no ink and no field: the rectangle is the part of the sheet
-    // the written page keeps, narrowed by the free edge of the source.
     if (tool === 'crop') {
       const crop = clampCrop(rect, placement.box);
       if (crop) onCrop(placement.pageId, crop);
       return;
     }
 
-    // The tools of the form author a field, not ink: the rectangle is the
-    // place the field takes in the file, and it stays interactive there.
     if (isFieldTool(tool)) {
       onAddField(placement.pageId, FIELD_KINDS[tool], rect);
       return;
@@ -124,13 +175,14 @@ export function useSheetDrag(options: SheetDragOptions): SheetDrag {
     const loaded = proxy.current;
     const spans = loaded ? await readTextSpans(loaded) : [];
     const lineQuads = buildLineQuads(spans, rect);
-    const kind = resolveMarkupKind(tool, lineQuads);
+    const kind = resolveMarkupKind(tool as MarkupKind, lineQuads);
     const quads = lineQuads.length > 0 ? lineQuads : [rectToQuad(rect)];
     onAddMarkup(placement.pageId, kind, rect, quads);
   };
 
   return {
     drag,
+    toUserPoint,
     pointerDown: (event) => {
       onActivate(position);
       if (!tool || tool === 'edit-text') return;
@@ -141,21 +193,31 @@ export function useSheetDrag(options: SheetDragOptions): SheetDrag {
       }
 
       if (tool === 'signature') {
-        if (signature) onAddBurn(signatureLayer(toUserSpace(localPoint(event)), signature, placement));
+        if (signature) onAddBurn(signatureLayer(toUserPoint(localPoint(event)), signature, placement));
         return;
       }
 
       event.currentTarget.setPointerCapture(event.pointerId);
       const point = localPoint(event);
-      setDrag({ start: point, end: point });
+      strokeRef.current = [point];
+      setDrag({ start: point, end: point, points: [point] });
     },
     pointerMove: (event) => {
       if (!drag) return;
-      setDrag({ ...drag, end: localPoint(event) });
+      const pt = localPoint(event);
+      if (tool === 'draw-ink') strokeRef.current.push(pt);
+      setDrag({
+        start: drag.start,
+        end: pt,
+        points: tool === 'draw-ink' ? [...strokeRef.current] : [],
+      });
     },
     pointerUp: () => {
       if (drag) void commit();
     },
-    pointerCancel: () => setDrag(null),
+    pointerCancel: () => {
+      strokeRef.current = [];
+      setDrag(null);
+    },
   };
 }

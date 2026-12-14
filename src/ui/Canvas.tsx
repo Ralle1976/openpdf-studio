@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef } from 'react';
 
 import type { PageBox } from '../core/frame';
 import { pageUnderMiddle, visibleHeight, type PageSpan } from '../core/scroll';
-import type { BurnLayer, FieldKind, MarkupKind, Quad, Rect, TextEdit, Tool } from '../core/types';
+import type { DrawingKind } from '../core/drawing';
+import type { MeasureUnit } from '../core/measure';
+import type { BurnLayer, FieldKind, MarkupKind, Point, Quad, Rect, TextEdit, Tool } from '../core/types';
 import type { SearchMatch } from '../core/search';
 import type { RailPage } from '../state/selectors';
 import type { DocumentState, SignatureDraft } from '../state/types';
@@ -48,6 +50,17 @@ interface CanvasProps {
   focusFieldRequest?: { name: string; seq: number } | null;
   onFieldChange?: (name: string, value: string) => void;
   onFocusField?: (name: string | null) => void;
+  drawStrokeWidth?: number;
+  measureUnit?: MeasureUnit;
+  measureScaleRatio?: number;
+  onAddDrawing?: (
+    pageId: string,
+    kind: DrawingKind,
+    start: Point,
+    end: Point,
+    strokes?: Point[][],
+  ) => void;
+  onAddMeasurement?: (pageId: string, start: Point, end: Point) => void;
 }
 
 /**
@@ -86,6 +99,11 @@ export function Canvas({
   focusFieldRequest,
   onFieldChange,
   onFocusField,
+  drawStrokeWidth,
+  measureUnit,
+  measureScaleRatio,
+  onAddDrawing,
+  onAddMeasurement,
 }: CanvasProps) {
   const t = useWords();
   const scrollport = useRef<HTMLElement>(null);
@@ -240,6 +258,11 @@ export function Canvas({
               focusFieldRequest={focusFieldRequest}
               onFieldChange={onFieldChange}
               onFocusField={onFocusField}
+              drawStrokeWidth={drawStrokeWidth}
+              measureUnit={measureUnit}
+              measureScaleRatio={measureScaleRatio}
+              onAddDrawing={onAddDrawing}
+              onAddMeasurement={onAddMeasurement}
             />
           </div>
         ))}

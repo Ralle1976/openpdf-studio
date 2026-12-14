@@ -64,6 +64,14 @@ export function downloadSessionFile(bytes: Uint8Array, fileName: string): void {
   saveBlob(new Blob([bytes as unknown as BlobPart], { type: 'application/octet-stream' }), fileName);
 }
 
+export function downloadZip(bytes: Uint8Array, fileName: string): void {
+  saveBlob(new Blob([bytes as unknown as BlobPart], { type: 'application/zip' }), fileName);
+}
+
+export function downloadText(text: string, type: string, fileName: string): void {
+  saveBlob(new Blob([text], { type }), fileName);
+}
+
 /**
  * The name of an export, derived from the name of the source document.
  */
@@ -229,6 +237,11 @@ function optionsOf(
         }
       : undefined,
     optimizeResources: true,
+    headerFooter: settings?.headerFooter ?? null,
+    filename: settings?.filename ?? doc.name,
+    dateText: settings?.dateText,
+    outlines: settings?.outlines,
+    onProgress: settings?.onProgress,
   };
 }
 

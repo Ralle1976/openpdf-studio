@@ -23,6 +23,9 @@ interface StatusBarProps {
   hint?: string | null;
   /** Current zoom percentage. */
   zoom?: number;
+  exportRunning?: boolean;
+  exportProgress?: { current: number; total: number; label: string } | null;
+  onCancelExport?: () => void;
 }
 
 /**
@@ -40,6 +43,9 @@ export function StatusBar({
   warning = null,
   hint,
   zoom,
+  exportRunning = false,
+  exportProgress = null,
+  onCancelExport,
 }: StatusBarProps) {
   const t = useWords();
   const sourceIndex = doc ? doc.order[activePosition]?.sourceIndex : undefined;
@@ -80,6 +86,31 @@ export function StatusBar({
       {hint && (
         <span className="status__hint" data-testid="status-hint">
           {hint}
+        </span>
+      )}
+
+      {exportRunning && (
+        <span className="status__export" data-testid="status-export-progress">
+          <span className="num">
+            {exportProgress
+              ? fillWords(t, 'Exporting {label} ({current} / {total})', {
+                  label: exportProgress.label,
+                  current: exportProgress.current,
+                  total: exportProgress.total,
+                })
+              : t('Exporting document...')}
+          </span>
+          {onCancelExport && (
+            <button
+              type="button"
+              className="btn btn--danger"
+              style={{ padding: '2px 8px', fontSize: 11, minHeight: 24 }}
+              aria-label={t('Cancel export')}
+              onClick={onCancelExport}
+            >
+              {t('Cancel')}
+            </button>
+          )}
         </span>
       )}
 

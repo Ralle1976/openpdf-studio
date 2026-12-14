@@ -10,7 +10,9 @@ import type { PageRaster, Rect } from '../core/types';
 import type { BatesConfig } from '../core/bates';
 import type { FormValues } from '../core/acroform';
 import type { ExportLoss } from '../core/exportLoss';
+import type { HeaderFooterConfig } from '../core/headerFooter';
 import type { PdfMetadata } from '../core/metadata';
+import type { OutlineEntry } from '../core/outline';
 import type { PdfAConformanceTarget } from '../core/pdfa';
 import type { WatermarkConfig } from '../core/watermark';
 import type { CompressImages } from './compressImages';
@@ -82,6 +84,18 @@ export interface ExportOptions {
   formTabOrder?: readonly string[];
   /** Optional archival PDF/A conformance target. */
   pdfa?: PdfAConformanceTarget;
+  /** Optional 6-slot Header & Footer specification. */
+  headerFooter?: HeaderFooterConfig | null;
+  /** Optional 0-based page indexes in the export receiving headers/footers. */
+  headerFooterPages?: readonly number[];
+  /** Source document filename for `<<Filename>>` token substitution. */
+  filename?: string;
+  /** Formatted date string for `<<Date>>` token substitution. */
+  dateText?: string;
+  /** Document bookmarks tree written into `/Outlines` on export. */
+  outlines?: readonly OutlineEntry[];
+  /** Live export progress callback. */
+  onProgress?: (current: number, total: number, label?: string) => void;
   /**
    * The pixel proof of the pages whose words were hidden in a picture, and
    * the verifier of the written bake. The export is refused, by name, when

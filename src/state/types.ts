@@ -2,6 +2,10 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { PDFDocument } from '@cantoo/pdf-lib';
 
 import type { BurnLayer, Markup, MergeEntry, PageEntry, PlacedField, Point, Rect, TextEdit, Tool } from '../core/types';
+import type { DrawingMark } from '../core/drawing';
+import type { HeaderFooterConfig } from '../core/headerFooter';
+import type { DistanceMeasurement, MeasureUnit } from '../core/measure';
+import type { PageSizePreset } from '../core/pageOps';
 import type { SearchMatch } from '../core/search';
 import type { FormField, FormValues } from '../core/acroform';
 import type { BatesConfig, BatesScope } from '../core/bates';
@@ -49,8 +53,18 @@ export interface ExportSettings {
   formTabOrder?: readonly string[];
   /** Optional archival PDF/A conformance target. */
   pdfa?: PdfAConformanceTarget;
+  /** 6-slot Header & Footer specification. */
+  headerFooter?: HeaderFooterConfig | null;
+  /** Formatted date string for header/footer `<<Date>>`. */
+  dateText?: string;
+  /** Source document filename for `<<Filename>>`. */
+  filename?: string;
+  /** Document bookmarks serialized to `/Outlines`. */
+  outlines?: readonly OutlineEntry[];
   /** Breaks the export off; the signal of the run that asked for it. */
   signal?: AbortSignal;
+  /** Live export progress callback. */
+  onProgress?: (current: number, total: number, label?: string) => void;
 }
 
 /** What an export measured: the pages it proved and the ink it left behind. */
@@ -86,6 +100,8 @@ export interface Snapshot {
   metadata: PdfMetadata;
   /** Whether the export carries no properties of the document at all. */
   stripMetadata: boolean;
+  /** Authored bookmarks snapshot for Undo/Redo. */
+  outline?: OutlineEntry[];
 }
 
 export interface DocumentState {
@@ -204,8 +220,20 @@ export interface SessionState {
   exportWarning: ExportLoss[] | null;
   /** Whether the next export burns translucent ink to black alone. */
   exportBlackInkOnly: boolean;
+  /** Default stroke width for vector drawing markups. */
+  drawStrokeWidth: number;
+  /** Measurement display unit for calibrated distance tool. */
+  measureUnit: MeasureUnit;
+  /** Architectural scale factor applied over sheet distance. */
+  measureScaleRatio: number;
+  /** Default insert-page preset (a4, letter, match). */
+  insertPagePreset: PageSizePreset;
+  /** 6-slot Header & Footer editor configuration. */
+  headerFooter: HeaderFooterConfig;
   /** Whether a file is being written right now. */
   exportRunning: boolean;
+  /** Live export progress readout while exporting. */
+  exportProgress: { current: number; total: number; label: string } | null;
   /** The measurements of the last export; null when they said nothing. */
   exportMetrics: ExportMetrics | null;
   error: string | null;
@@ -305,6 +333,55 @@ export type Action =
       type: 'exportRunning/set';
       running: boolean;
     }
+  | {
+      type: 'exportProgress/set';
+      progress: { current: number; total: number; label: string } | null;
+    }
+  | {
+      type: 'drawStrokeWidth/set';
+      width: number;
+    }
+  | {
+      type: 'measureConfig/set';
+      unit?: MeasureUnit;
+      scaleRatio?: number;
+    }
+  | {
+      type: 'insertPreset/set';
+      preset: PageSizePreset;
+    }
+  | {
+      type: 'headerFooter/set';
+      config: Partial<HeaderFooterConfig>;
+    }
+  | { type: 'doc/reverse' }
+  | {
+      type: 'doc/pages/replaceWithAppended';
+      position: number;
+      pdf: PDFDocument;
+      viewer: PDFDocumentProxy;
+      source: File;
+      sizeBytes: number;
+      pageCount: number;
+      pageSizes: { width: number; height: number }[];
+      appendedSourceIndex: number;
+    }
+  | {
+      type: 'doc/pages/insertAppended';
+      atPosition: number;
+      pdf: PDFDocument;
+      viewer: PDFDocumentProxy;
+      source: File;
+      sizeBytes: number;
+      pageCount: number;
+      pageSizes: { width: number; height: number }[];
+      inserted: PageEntry[];
+    }
+  | { type: 'doc/drawing/add'; pageId: string; drawing: DrawingMark }
+  | { type: 'doc/drawing/remove'; id: string }
+  | { type: 'doc/measure/add'; pageId: string; measurement: DistanceMeasurement }
+  | { type: 'doc/measure/remove'; id: string }
+  | { type: 'doc/outline/edit'; outline: OutlineEntry[] }
   | {
       /** The measurements of the last export; null takes them away. */
       type: 'exportMetrics/set';

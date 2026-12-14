@@ -5,6 +5,7 @@
  * Both write what they name and leave the rest of the document where it is.
  */
 import { parseRange } from '../core/range';
+import { equalChunkParts } from '../core/pageOps';
 import { splitPlan } from '../core/split';
 import { splitByRanges } from '../core/extract';
 import type { ExportResult } from '../pdf/export';
@@ -90,4 +91,30 @@ export async function splitIntoRanges(
     files.push(named(written, exportName(doc.name, `pages-${part.from}-${part.to}`)));
   }
   return files;
+}
+
+/**
+ * Splits a document into equal N-page chunks, omitting chunks whose pages are all deleted.
+ */
+export async function splitIntoChunks(
+  doc: DocumentState,
+  pagesPerChunk: number,
+  settings?: ExportSettings,
+): Promise<WrittenPart[]> {
+  const plan = equalChunkParts(doc.order.length, pagesPerChunk);
+  if (plan.error || plan.parts.length === 0) return [];
+
+  const parts: WrittenPart[] = [];
+  for (const [index, part] of plan.parts.entries()) {
+    const positions = [];
+    for (let page = part.from; page <= part.to; page += 1) positions.push(page - 1);
+    const written = await exportPages(doc, positions, settings);
+    if (!written.bytes.length) continue;
+    parts.push(named(written, exportName(doc.name, `chunk-${index + 1}-p${part.from}-${part.to}`)));
+  }
+  return filesOfParts(parts);
+}
+
+function filesOfParts(parts: WrittenPart[]): WrittenPart[] {
+  return parts;
 }

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 
 import { intervalLiveCount } from '../core/extract';
+import { equalChunkParts } from '../core/pageOps';
 import { splitPlan } from '../core/split';
 import { useWords } from './locale';
 import { fillWords } from './words';
@@ -13,6 +14,7 @@ interface SplitDialogProps {
   deleted?: readonly number[];
   onClose: () => void;
   onSplit: (separator: string) => void;
+  onSplitEqualChunks?: (pagesPerChunk: number, asZip: boolean) => void;
 }
 
 /**
@@ -22,12 +24,30 @@ interface SplitDialogProps {
  * it, counts the files it will write, and waits when not one of them holds a
  * page.
  */
-export function SplitDialog({ pageCount, deleted = [], onClose, onSplit }: SplitDialogProps) {
+export function SplitDialog({
+  pageCount,
+  deleted = [],
+  onClose,
+  onSplit,
+  onSplitEqualChunks,
+}: SplitDialogProps) {
   const t = useWords();
+  const [mode, setMode] = useState<'separator' | 'chunks'>('separator');
   const [separator, setSeparator] = useState('');
-  const plan = splitPlan(separator, pageCount);
+  const [chunkSize, setChunkSize] = useState(2);
+  const [asZip, setAsZip] = useState(true);
+  const plan =
+    mode === 'chunks'
+      ? equalChunkParts(pageCount, chunkSize)
+      : splitPlan(separator, pageCount);
   const message =
-    plan.error === 'range-reversed' ? t('The separator must ascend') : plan.error ? t('Not a page number') : null;
+    plan.error === 'range-reversed'
+      ? t('The separator must ascend')
+      : plan.error === 'invalid-chunk'
+        ? t('Enter a positive page count')
+        : plan.error
+          ? t('Not a page number')
+          : null;
   const panel = useRef<HTMLDivElement>(null);
   useEscapeToClose(onClose);
   useDialogFocus(panel);
@@ -46,25 +66,71 @@ export function SplitDialog({ pageCount, deleted = [], onClose, onSplit }: Split
     <div className="dialog" role="dialog" aria-modal="true" aria-label={t('Split document')}>
       <div className="dialog__panel" ref={panel}>
         <h2 className="dialog__title">{t('Split document')}</h2>
-        <p className="dialog__lead">{t('Name the first page of every part.')}</p>
+        {onSplitEqualChunks && (
+          <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+            <button
+              type="button"
+              className={`btn${mode === 'separator' ? ' btn--primary' : ''}`}
+              onClick={() => setMode('separator')}
+            >
+              {t('Split points')}
+            </button>
+            <button
+              type="button"
+              className={`btn${mode === 'chunks' ? ' btn--primary' : ''}`}
+              onClick={() => setMode('chunks')}
+            >
+              {t('Equal chunks')}
+            </button>
+          </div>
+        )}
+        {mode === 'chunks' ? (
+          <>
+            <p className="dialog__lead">{t('Split the document into fixed N-page files.')}</p>
+            <label className="dialog__label" htmlFor="split-chunk-size">
+              {t('Pages per file')}
+            </label>
+            <input
+              id="split-chunk-size"
+              type="number"
+              min={1}
+              max={Math.max(1, pageCount)}
+              className="input num"
+              value={chunkSize}
+              onChange={(event) => setChunkSize(Math.max(1, Number(event.target.value) || 1))}
+            />
+            <label className="exportpanel__toggle" style={{ marginTop: 8 }}>
+              <input
+                type="checkbox"
+                checked={asZip}
+                onChange={(event) => setAsZip(event.target.checked)}
+              />
+              <span>{t('Bundle split files as ZIP')}</span>
+            </label>
+          </>
+        ) : (
+          <>
+            <p className="dialog__lead">{t('Name the first page of every part.')}</p>
 
-        <label className="dialog__label" htmlFor="split-separator">
-          {t('Separator')}
-        </label>
-        {/* No example stands in the field: a dimmed `1,4` was read as the value
-         * by three readers, next to a preview that spoke of two files. */}
-        <input
-          id="split-separator"
-          className="input"
-          value={separator}
-          aria-invalid={message !== null}
-          aria-describedby="split-message split-example"
-          onChange={(event) => setSeparator(event.target.value)}
-        />
+            <label className="dialog__label" htmlFor="split-separator">
+              {t('Separator')}
+            </label>
+            {/* No example stands in the field: a dimmed `1,4` was read as the value
+             * by three readers, next to a preview that spoke of two files. */}
+            <input
+              id="split-separator"
+              className="input"
+              value={separator}
+              aria-invalid={message !== null}
+              aria-describedby="split-message split-example"
+              onChange={(event) => setSeparator(event.target.value)}
+            />
 
-        <p id="split-example" className="dialog__hint">
-          {t('Example:')} <code>1,4</code> {t('splits a six page document into pages 1-3 and 4-6.')}
-        </p>
+            <p id="split-example" className="dialog__hint">
+              {t('Example:')} <code>1,4</code> {t('splits a six page document into pages 1-3 and 4-6.')}
+            </p>
+          </>
+        )}
 
         {/* The line is always there, so the field keeps its place when a message comes. */}
         <p id="split-message" className="dialog__message" role="alert">
@@ -110,7 +176,11 @@ export function SplitDialog({ pageCount, deleted = [], onClose, onSplit }: Split
             className="btn btn--primary"
             aria-label={t('Split and export')}
             disabled={plan.error !== null || written === 0}
-            onClick={() => onSplit(separator)}
+            onClick={() =>
+              mode === 'chunks' && onSplitEqualChunks
+                ? onSplitEqualChunks(chunkSize, asZip)
+                : onSplit(separator)
+            }
           >
             {t('Split & export')}
           </button>
