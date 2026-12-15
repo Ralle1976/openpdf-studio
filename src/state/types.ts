@@ -23,6 +23,14 @@ export type { BatesScope } from '../core/bates';
 
 export type ZoomMode = 'fixed' | 'fit-width' | 'fit-page';
 
+/** The way the pages lie on the canvas (§12): one under the other, or two beside each other. */
+export interface PageLayout {
+  /** Whether the pages lie two beside each other, as in an open book. */
+  twoPages: boolean;
+  /** Whether the first page stands alone while two pages are shown. */
+  coverPage: boolean;
+}
+
 /** What an export does with the form fields and the page stamps. */
 export interface ExportSettings {
   /** The Bates configuration; null when no stamp is applied. */
@@ -159,7 +167,7 @@ export interface SignatureDraft {
   text: string;
 }
 
-export interface SessionState {
+export interface SessionState extends PageLayout {
   docs: Record<string, DocumentState>;
   /** Document ids in load order. */
   order: string[];
@@ -432,6 +440,7 @@ export type Action =
   | { type: 'burn/subline'; subline: string }
   | { type: 'burn/color'; color: string }
   | { type: 'zoom/set'; zoom: number; mode: ZoomMode }
+  | { type: 'layout/set'; twoPages: boolean; coverPage: boolean }
   | { type: 'panel/toggle'; panel: 'rail' | 'inspector' }
   | { type: 'merge/set'; entries: MergeEntry[] }
   | { type: 'search/set'; query: string; matches: SearchMatch[] }

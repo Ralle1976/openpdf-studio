@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 
+import { makeDocState } from '../state/fixture';
+import { SHORTCUTS } from '../../src/ui/shortcuts';
 import { workbenchKeys } from '../../src/ui/workbenchKeys';
 import type { WorkbenchKeys } from '../../src/ui/workbenchKeys';
 
@@ -53,6 +55,7 @@ function keys(overrides: Partial<WorkbenchKeys> = {}) {
     setPosition: overrides.setPosition ?? setPosition,
     setZoomMode: vi.fn(),
     step: vi.fn(),
+    toggleTwoPages: vi.fn(),
     openDialog: vi.fn(),
     selectedMarkupId: null,
     ...overrides,
@@ -111,5 +114,30 @@ describe('the keys of the workbench', () => {
     handlerOf(registry, 'doc.goto')();
 
     expect(setPosition).not.toHaveBeenCalled();
+  });
+
+  it('AT-Y08 changes the way the pages lie with Ctrl+2, and nothing else', () => {
+    const toggleTwoPages = vi.fn();
+    const { registry, commands } = keys({ doc: makeDocState(), toggleTwoPages });
+
+    handlerOf(registry, 'view.twoPages')();
+
+    expect(toggleTwoPages).toHaveBeenCalledOnce();
+    // The way of lying is neither a zoom nor a panel.
+    expect(commands.setZoom).not.toHaveBeenCalled();
+    expect(commands.togglePanel).not.toHaveBeenCalled();
+    // The key is bound once, and to this command.
+    expect(SHORTCUTS.filter((shortcut) => shortcut.keys === 'Ctrl+2').map((shortcut) => shortcut.id)).toEqual([
+      'view.twoPages',
+    ]);
+  });
+
+  it('AT-Y08 does nothing without a document', () => {
+    const toggleTwoPages = vi.fn();
+    const { registry } = keys({ toggleTwoPages });
+
+    handlerOf(registry, 'view.twoPages')();
+
+    expect(toggleTwoPages).not.toHaveBeenCalled();
   });
 });

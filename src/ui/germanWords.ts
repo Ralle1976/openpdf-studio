@@ -42,6 +42,8 @@ export const german: Record<string, string> = {
   'Zoom in': 'Vergrößern',
   'Fit width': 'Breite einpassen',
   'Fit page': 'Seite einpassen',
+  'Two pages': 'Zwei Seiten',
+  'Cover page': 'Deckblatt',
   'Split document': 'Dokument teilen',
   Split: 'Teilen',
   'Extract pages': 'Seiten extrahieren',

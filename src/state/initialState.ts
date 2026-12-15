@@ -19,6 +19,8 @@ export const initialState: SessionState = {
   burnColor: DEFAULT_BURN_INK.color,
   zoom: 100,
   zoomMode: 'fit-width',
+  twoPages: false,
+  coverPage: false,
   railOpen: true,
   inspectorOpen: true,
   mergeQueue: [],

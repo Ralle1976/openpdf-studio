@@ -9,14 +9,20 @@ export interface PageSpan {
  * The page under the middle of the port.
  *
  * A middle that falls into the gap between two pages names the page whose edge
- * is nearer.
+ * is nearer. Two pages beside each other share the middle (§12): of them, the
+ * page named by `keep` — the one that is active — stays the nearest.
  */
-export function pageUnderMiddle(spans: readonly PageSpan[], middle: number): number | null {
+export function pageUnderMiddle(
+  spans: readonly PageSpan[],
+  middle: number,
+  keep?: number | null,
+): number | null {
   let nearest: PageSpan | null = null;
   let distance = Infinity;
   for (const span of spans) {
     const gap = span.top > middle ? span.top - middle : Math.max(0, middle - span.bottom);
-    if (gap < distance) {
+    const holds = gap === distance && span.position === keep && nearest?.position !== keep;
+    if (gap < distance || holds) {
       nearest = span;
       distance = gap;
     }

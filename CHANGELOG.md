@@ -18,6 +18,47 @@ cut on a tree that holds them.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-15
+
+### Added
+
+- **Wave P7 The Book View: Two Pages Beside Each Other** (`docs/SPEC_WALL.md` §12,
+  `tests/core/spread.test.ts`, `tests/ui/bookView.test.tsx`,
+  `tests/config/bookViewProof.test.ts`):
+  - *The way the pages lie* (`src/core/spread.ts`, `src/ui/Canvas.tsx`,
+    `src/ui/useActivePage.ts`, `src/styles/workbench/canvas.css`). The pages lie two
+    beside each other as in an open book, or one under the other; a spread is one
+    line of the stack, centred as a whole, and the stack is as wide as its widest
+    spread (`AT-Y02`). With the cover switched on the first page stands alone and the
+    pages after it lie in pairs; a page without a page beside it stands in the
+    middle, and a page marked deleted takes no place (`AT-Y01`). The pages stay one
+    list: a sheet is not built anew when the way changes. Two pages beside each other
+    share the middle of the canvas — the active page keeps it, and a spread reached
+    by scrolling names its left page (`AT-Y11`).
+  - *The zoom of a spread* (`src/ui/useViewport.ts`, `src/ui/useCanvasSize.ts`,
+    `src/ui/usePageBoxes.ts`). A fit takes every spread of the document: the widest
+    gives the width — both widths with the gap of the stack — and the tallest page
+    the height; a page that stands alone is measured as two of itself, and the zoom
+    is never rounded over the canvas, so no spread makes it scroll sideways
+    (`AT-Y04`). The way and the zoom that fits it are set in one step (`AT-Y05`),
+    and the active page is brought back under the middle at once (`AT-Y06`). A
+    sheet takes the size of the new zoom the moment the zoom changes and not the
+    size of a paint that is over (`src/ui/usePagePaint.ts`): with the old size it
+    kept, the proof found the first spread seated 310 px too low.
+  - *The keys and the ribbon* (`src/ui/ToolbarLayoutGroup.tsx`, `src/ui/shortcuts.ts`,
+    `src/styles/workbench/narrow.css`). *Two pages* and *Cover page* in the group of
+    the layout on *Home*, pressed as long as they are on, `44 × 44 px` at the least,
+    in German *Zwei Seiten* and *Deckblatt* (`AT-Y07`); `Ctrl+2` changes the way and
+    nothing else (`AT-Y08`). The two are offered from the first open document on:
+    from 1024 px on they print their name, below it the cover shows its icon only,
+    and below 600 px the way does too. The ribbon needs the lines it needed on the
+    first screen, at 1440 × 900 and at 390 × 844; in six bands of window widths,
+    measured and named in §12, it needs one line more with a document.
+  - *The proof* (`scripts/book-view-proof.mjs`, `docs/visual-proof-book/`,
+    `docs/VISUAL_PROOF.md` §11): four pictures at 1440 × 900 and at 390 × 844, and
+    the measurement of where every page lies in a real browser — at a desk, on a
+    phone, and among pages of two shapes (`AT-Y10`).
+
 ## [0.22.0] - 2026-12-15
 
 ### Added

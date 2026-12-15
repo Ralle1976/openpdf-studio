@@ -46,6 +46,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'view.zoomOut', label: 'Zoom out', keys: 'Ctrl+-', kind: 'key', group: 'view' },
   { id: 'view.fitWidth', label: 'Fit width', keys: 'Ctrl+0', kind: 'key', group: 'view' },
   { id: 'view.fitPage', label: 'Fit page', keys: 'Ctrl+1', kind: 'key', group: 'view' },
+  { id: 'view.twoPages', label: 'Two pages', keys: 'Ctrl+2', kind: 'key', group: 'view' },
   { id: 'view.rail', label: 'Toggle thumbnail rail', keys: 'Ctrl+B', kind: 'key', group: 'view' },
   { id: 'view.inspector', label: 'Toggle inspector', keys: 'Ctrl+J', kind: 'key', group: 'view' },
 

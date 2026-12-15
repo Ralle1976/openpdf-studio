@@ -44,6 +44,8 @@ export interface WorkbenchKeys {
   setPosition: (position: number) => void;
   setZoomMode: (mode: 'fit-width' | 'fit-page') => void;
   step: (direction: 1 | -1) => void;
+  /** Changes the way the pages lie, together with the zoom that fits it (§12). */
+  toggleTwoPages: () => void;
   openDialog: (dialog: Dialog) => void;
 }
 
@@ -54,7 +56,8 @@ export interface WorkbenchKeys {
  * sheet and the keys cannot drift apart.
  */
 export function workbenchKeys(deps: WorkbenchKeys): Record<string, () => void> {
-  const { actions, commands, doc, selectedMarkupId, words, setPosition, setZoomMode, step, openDialog } = deps;
+  const { actions, commands, doc, selectedMarkupId, words, setPosition, setZoomMode, step, toggleTwoPages, openDialog } =
+    deps;
 
   return {
     'doc.open': () => document.querySelector<HTMLInputElement>('input[type="file"]')?.click(),
@@ -76,6 +79,10 @@ export function workbenchKeys(deps: WorkbenchKeys): Record<string, () => void> {
     'view.zoomOut': () => step(-1),
     'view.fitWidth': () => setZoomMode('fit-width'),
     'view.fitPage': () => setZoomMode('fit-page'),
+    'view.twoPages': () => {
+      // Without a document there is nothing to lay out.
+      if (doc) toggleTwoPages();
+    },
     'view.rail': () => commands.togglePanel('rail'),
     'view.inspector': () => commands.togglePanel('inspector'),
     'select.all': () => actions.selectEverything(),

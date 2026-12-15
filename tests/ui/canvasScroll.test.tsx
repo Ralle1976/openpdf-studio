@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { railPages } from '../../src/state/selectors';
 import { Canvas } from '../../src/ui/Canvas';
-import { makeDocState } from '../state/fixture';
+import { makeDocState, makeOrder } from '../state/fixture';
 import { stubSheetEnvironment } from './sheetFixture';
 
 const noop = (): void => undefined;
@@ -19,9 +19,23 @@ type Fixed = Omit<Props, 'activePosition'>;
 const SPREAD: Record<string, [number, number]> = { '0': [-40, 60], '1': [76, 176], '2': [192, 292] };
 /** The last page at the end of the document: mostly in view, never under the middle. */
 const AT_THE_END: Record<string, [number, number]> = { '0': [-160, -60], '1': [44, 144], '2': [160, 260] };
+/** Two pages beside each other (§12): the second and the third share the middle. */
+const BOOK: Record<string, [number, number]> = {
+  '0': [-160, -60],
+  '1': [76, 176],
+  '2': [76, 176],
+  '3': [192, 292],
+};
+
+/** A document of four blank pages. */
+function fourPages() {
+  const doc = makeDocState();
+  const order = makeOrder(4);
+  return { ...doc, pageCount: 4, order, initial: { ...doc.initial, order } };
+}
 
 /** A canvas whose pages lie as the layout says, counted from the top edge of the port. */
-function mount(activePosition = 0, spread = SPREAD) {
+function mount(activePosition = 0, spread = SPREAD, doc = makeDocState()) {
   stubSheetEnvironment();
   const laid = { ...spread };
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
@@ -34,7 +48,6 @@ function mount(activePosition = 0, spread = SPREAD) {
   const intoView = vi.fn();
   Object.defineProperty(Element.prototype, 'scrollIntoView', { value: intoView, configurable: true });
   const onActivate = vi.fn();
-  const doc = makeDocState();
   const props: Fixed = {
     doc,
     pages: railPages(doc),
@@ -133,6 +146,26 @@ describe('the active page of the canvas', () => {
     laid['2'] = [300, 400];
     scroll(port, 150);
     expect(onActivate).toHaveBeenCalledWith(1);
+  });
+
+  it('AT-Y11 keeps the right page of a spread active while the spread lies under the middle', () => {
+    const { port, intoView, onActivate, activate } = mount(0, BOOK, fourPages());
+
+    // The canvas was sent to the right page of the spread: the row is centred
+    // already, so nothing moves.
+    activate(2);
+    expect(intoView).toHaveBeenCalledTimes(1);
+    scroll(port, 150);
+    // The user scrolls on a little; the spread still lies under the middle.
+    scroll(port, 150);
+    expect(onActivate).not.toHaveBeenCalled();
+  });
+
+  it('AT-Y11 names the left page of a spread that came under the middle by scrolling', () => {
+    const { port, onActivate } = mount(0, BOOK, fourPages());
+
+    scroll(port, 150);
+    expect(onActivate).toHaveBeenCalledExactlyOnceWith(1);
   });
 
   it('AT-U84 stays where it is when a page is activated by pointing at it', () => {

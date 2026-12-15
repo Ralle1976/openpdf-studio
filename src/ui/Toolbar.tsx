@@ -23,8 +23,6 @@ import {
   EditTextIcon,
   ExportSaveIcon,
   ExtractIcon,
-  FitPageIcon,
-  FitWidthIcon,
   FolderOpenIcon,
   HighlightIcon,
   InfoTabIcon,
@@ -56,6 +54,7 @@ import {
 } from './icons';
 import { LocaleSwitch, useLocale, useWords } from './locale';
 import { ToolbarCompareGroup } from './ToolbarCompareGroup';
+import { ToolbarLayoutGroup } from './ToolbarLayoutGroup';
 import { DeleteIcon, DuplicateIcon, MoveDownIcon, MoveUpIcon, RotateBackIcon, RotateForwardIcon } from './railIcons';
 import { fillWords } from './words';
 
@@ -128,6 +127,11 @@ interface ToolbarProps {
   onZoomOut: () => void;
   onFitWidth: () => void;
   onFitPage: () => void;
+  /** The pages lie two beside each other, as in an open book (§12). */
+  twoPages?: boolean;
+  coverPage?: boolean;
+  onToggleTwoPages: () => void;
+  onToggleCoverPage: () => void;
   onSplit: () => void;
   onExtract: () => void;
   onMerge: () => void;
@@ -213,6 +217,10 @@ export function Toolbar({
   onZoomOut,
   onFitWidth,
   onFitPage,
+  twoPages = false,
+  coverPage = false,
+  onToggleTwoPages,
+  onToggleCoverPage,
   onSplit,
   onExtract,
   onMerge,
@@ -723,32 +731,16 @@ export function Toolbar({
                 </button>
               </div>
 
-              <div className="toolbar__fit">
-                <button
-                  type="button"
-                  className="btn toolbar__btn"
-                  aria-label={t('Fit width')}
-                  title={t('Fit width')}
-                  aria-pressed={ready && zoomMode === 'fit-width'}
-                  onClick={onFitWidth}
-                  disabled={!ready}
-                >
-                  <FitWidthIcon />
-                  <span className="toolbar__btnlabel">{t('Fit width')}</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn toolbar__btn"
-                  aria-label={t('Fit page')}
-                  title={t('Fit page')}
-                  aria-pressed={ready && zoomMode === 'fit-page'}
-                  onClick={onFitPage}
-                  disabled={!ready}
-                >
-                  <FitPageIcon />
-                  <span className="toolbar__btnlabel">{t('Fit page')}</span>
-                </button>
-              </div>
+              <ToolbarLayoutGroup
+                ready={ready}
+                zoomMode={zoomMode}
+                twoPages={twoPages}
+                coverPage={coverPage}
+                onFitWidth={onFitWidth}
+                onFitPage={onFitPage}
+                onToggleTwoPages={onToggleTwoPages}
+                onToggleCoverPage={onToggleCoverPage}
+              />
 
               {onRotate && (
                 <div className="toolbar__group">

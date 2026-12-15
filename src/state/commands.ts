@@ -11,7 +11,7 @@ import type { PdfAMode } from '../core/pdfa';
 import type { WatermarkConfig } from '../core/watermark';
 import type { ExportPermissions } from '../pdf/exportTypes';
 import { useSession } from './context';
-import type { BatesScope, SignatureDraft, ZoomMode } from './types';
+import type { BatesScope, PageLayout, SignatureDraft, ZoomMode } from './types';
 
 /**
  * The plain commands of the workbench.
@@ -77,6 +77,10 @@ export function useCommands() {
   const redo = useCallback(() => dispatch({ type: 'doc/redo' }), [dispatch]);
   const setZoom = useCallback(
     (zoom: number, mode: ZoomMode) => dispatch({ type: 'zoom/set', zoom, mode }),
+    [dispatch],
+  );
+  const setLayout = useCallback(
+    (layout: PageLayout) => dispatch({ type: 'layout/set', ...layout }),
     [dispatch],
   );
   const togglePanel = useCallback(
@@ -222,6 +226,7 @@ export function useCommands() {
     undo,
     redo,
     setZoom,
+    setLayout,
     togglePanel,
     setError,
     moveSearch,

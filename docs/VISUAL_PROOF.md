@@ -360,3 +360,82 @@ one was measured before it was written down — none is a defect.
 The run was on Node v24.12.0, below the floor of `engines`, and the
 `EBADENGINE` warning says so. The report of the run is in
 [`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md).
+
+## 11. The picture of the book view
+
+The book view (§12) has a proof of its own, `scripts/book-view-proof.mjs`: the
+suite names the place of every page, but it names classes, and the tree it runs
+in lays nothing out. The proof builds the workbench, opens a document in a real
+browser and measures where the pages lie — at a desk, on a phone, and among pages
+of two shapes — and it writes four pictures into `docs/visual-proof-book/`.
+Run it with `node scripts/book-view-proof.mjs`; `--out <dir>` writes the
+pictures somewhere else, and the run leaves the tree as it found it.
+
+| Picture | Window | What it shows |
+| :--- | :--- | :--- |
+| `book-desktop.png` | 1440 × 900 | six pages of A4, two beside each other: the spread is 880 px wide in a room of 880 px, the pages 20 px apart, the zoom of the fit 72 % |
+| `book-desktop-cover.png` | 1440 × 900 | the cover alone in the middle and the pages after it in pairs, at the zoom of the spreads |
+| `book-mixed.png` | 1440 × 900 | six pages of two shapes in three spreads: a page lying on its side beside an upright one, two upright, two lying. The top edges are level, the widest spread fills the room (859 of 880 px) and the canvas scrolls 0 px sideways (51 %) |
+| `book-phone.png` | 390 × 844 | the spread is 358 px wide in a room of 358 px, at 28 %; the ribbon shows its buttons without words, and both are at least 44 × 44 px |
+
+The pictures were taken on Linux, the way the pictures of the wrap, the Arabic
+and the crop were; the tree carries no pictures of the book view from Windows.
+
+The two buttons stand in sixteen of the twenty-three pictures of the tree as
+well, and in nothing else: a run of the proof against the pictures of `v0.22.0`
+differed in the rows of the ribbon only, and the first screen was as it was.
+The pictures of `docs/visual-proof/linux/` were renewed by `npm run proof:commit`
+for them; the ones of `docs/visual-proof/windows/` wait for that run on a
+machine of Windows, as the rule of the platforms says.
+
+What the proof measures and the eye cannot:
+
+- **The seat of the page.** Once the way changed, the first page starts at the
+  top edge of the room, and a page from the middle of the document lies under
+  the middle after the way changed twice — at the desk and on the phone, within
+  2 px. A sheet that kept the size of the paint that is over seats its page
+  where that paint stood: without the rule of §12 the proof says *page 1 starts
+  310 px above the top edge of the room; page 4 lies 676 px off the middle*.
+  The first of the two was seen in a picture first — the lower half of the first
+  spread where the cover should have stood — and measured afterwards.
+- **The width of mixed pages.** The first way of laying two pages beside each
+  other was a grid of two columns. On four pages of two shapes it made the stack
+  wider than any of its lines, and the proof said *the spread of pages 3 and 4
+  does not lie inside the canvas; the canvas scrolls sideways by 148 px*. The
+  pages lie as lines of the stack since.
+- **The widest spread.** The fit was made for the spread of the active page
+  alone. In a document whose spreads are not equally wide — two upright pages
+  and then two lying on their side — a wider spread then stood over the canvas:
+  measured in a browser, *the canvas scrolls 358 px sideways*. The proof opens
+  such a document since, and the fit takes every spread. Checked by turning the
+  fit back to the first spread alone: the proof says *pages 5 and 6 take 1028 px
+  in a room of 880 px; the canvas scrolls sideways*. The same run found the zoom
+  rounded over the room — *the canvas scrolls sideways by 1 px*, for a tenth of
+  a percent is 1.7 px on a spread of 1684 pt. A fit is never rounded over the
+  canvas since, and the spread the fit was made for may leave 2.5 px of the room.
+- **The lines of the ribbon.** The first button *Two pages* printed its name at
+  every width and stood on the first screen too. The proof of the tree found it
+  in its own pictures: `first-run.png` differed by 194,338 px — at 1440 px
+  without a document the ribbon had wrapped onto a second line and took 56 px
+  off the canvas — and `tablet-workbench.png` by 233,948 px — the ribbon with a
+  document went from two lines to three. Since, the two buttons are offered from
+  the first open document on and are one item of their row: from a width of
+  1024 px on they print their name, below it the cover prints its icon only and
+  below 600 px the way does too. A bundle of the main branch and one of the new
+  build were then measured side by side in a browser, in English — 299 windows
+  of 386–1920 px in steps of 1 to 32 px, 440, 844 and 900 px high, without a
+  document, with one, with the way of two pages and with the cover offered —
+  and the rows of the ribbon counted. The first screen needs the lines it needed
+  in all 299 windows. With a document 518 of the 879 states need the lines the
+  main branch needed and 361 need one line more, never two, in six bands of
+  window widths (§12): a flat window of 396 px and a tall one of 408 px, each
+  once one of the two is switched on; 512–589 px, flat 966–1022 px, flat
+  1504–1696 px and 1484–1700 px, each from the way of two pages on and — up to
+  546, 1014, 1568 (a grid of 32 px there) and 1592 px — from the first document
+  on. The proof of the book view counts the lines at the desk and on the phone:
+  with the cover offered, the ribbon needs the two and the four it needed
+  without.
+
+`tests/config/bookViewProof.test.ts` runs the proof twice beside the suite
+(AT-Y10): the four pictures come out at the sizes above, two runs show the same
+pictures, and the pictures of the tree are left as they were.

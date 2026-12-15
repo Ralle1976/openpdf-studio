@@ -8,4 +8,5 @@
 | `Ctrl+Z / Ctrl+Y` | Rückgängig / Wiederholen | Undo / Redo |
 | `Tab` | Durch AcroForm-Felder in Lesereihenfolge springen | Navigate AcroForm fields in reading order |
 | `Ctrl+P` | Dokument drucken | Print document |
+| `Ctrl+2` | Zwei-Seiten-Ansicht umschalten | Toggle two-page view |
 | `?` | Hilfe, Video-Anleitungen & Tastenkürzel öffnen | Open Help, Video Guides & Shortcuts |

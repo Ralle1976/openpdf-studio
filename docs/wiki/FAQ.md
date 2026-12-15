@@ -20,6 +20,10 @@ Nur in einem eigenen Sandbox-Interpreter, nie im Browser selbst. Die Berechnungs
 
 Nein. 'Intakt' sagt nur: Der Hash der signierten Bytes stimmt mit dem Hash in der Signatur überein, und die Signatur darüber ist mit dem öffentlichen Schlüssel des Zertifikats in der Datei verifiziert. Wer das Zertifikat ausgestellt hat, ob es gesperrt wurde und ob der Unterzeichner der ist, den es nennt, prüft die Werkbank nicht: Es wird keine Vertrauens- und keine Sperrliste gefragt, sondern der Stand als 'Selbstsigniert' oder als Kette mit benanntem Aussteller angezeigt.
 
+### Kann ich zwei Seiten nebeneinander lesen, wie in einem aufgeschlagenen Buch?
+
+Ja. Klicken Sie im Menüband auf 'Zwei Seiten' oder drücken Sie Strg+2: Die Seiten liegen dann paarweise nebeneinander, und mit 'Deckblatt' steht die erste Seite allein wie ein Buchumschlag. Zoom und Seitenzahl folgen im Gleichtakt, und Markierung, Schwärzung und Formularfelder arbeiten auf der Seite, auf die Sie klicken. Die Ansicht ändert nur die Anzeige, nie die Datei.
+
 ### Wie bleiben Hilfe und Video-Anleitungen bei neuen Funktionen aktuell?
 
 Jede Video-Anleitung ist über docs/help-manifest.json an die zugehörigen Quellmodule gekoppelt. Der Drift-Check (npm run docs:check-drift) erkennt Änderungen automatisch und löst bei Bedarf die Neuvertonung und Wiki-Aktualisierung aus.

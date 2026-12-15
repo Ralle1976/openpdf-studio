@@ -24,6 +24,7 @@ import { Toolbar } from './Toolbar';
 import { useKeepWords, useWords } from './locale';
 import { useFileDrop } from './useFileDrop';
 import { runHelpDemoAction, useHelpDeepLink } from './useHelpDeepLink';
+import { usePageBoxes } from './usePageBoxes';
 import { usePageNavigation } from './usePageNavigation';
 import { useUnsavedWarning } from './useUnsavedWarning';
 import { useViewport } from './useViewport';
@@ -108,18 +109,9 @@ export function Workbench() {
   // keeps that work, which is what the keeper is for.
   useUnsavedWarning(needsLeaveGuard(state));
 
-  const boxes = useMemo(
-    () =>
-      doc
-        ? doc.pdf.getPages().map((page) => {
-            const box = page.getCropBox();
-            return { x: box.x, y: box.y, width: box.width, height: box.height };
-          })
-        : [],
-    [doc],
-  );
+  const boxes = usePageBoxes(doc);
 
-  const viewport = useViewport(doc, state.zoom, state.zoomMode);
+  const viewport = useViewport(doc, state.zoom, state.zoomMode, state.twoPages, state.coverPage);
   const navigation = usePageNavigation(doc, state.search);
 
   // A markup that the inspector holds is taken away where it is held: the
@@ -158,6 +150,7 @@ export function Workbench() {
       setPosition: navigation.goTo,
       setZoomMode: viewport.fit,
       step: viewport.step,
+      toggleTwoPages: viewport.toggleTwoPages,
       // Every dialog works on the open document; a key pressed in the empty
       // state opens nothing.
       openDialog: (next: Dialog) => {
@@ -257,6 +250,8 @@ export function Workbench() {
         dirty={dirty}
         zoom={state.zoom}
         zoomMode={state.zoomMode}
+        twoPages={state.twoPages}
+        coverPage={state.coverPage}
         canUndo={canUndo(doc)}
         canRedo={canRedo(doc)}
         onOpen={(files) => void actions.openFiles(files)}
@@ -266,6 +261,8 @@ export function Workbench() {
         onZoomOut={() => viewport.step(-1)}
         onFitWidth={() => viewport.fit('fit-width')}
         onFitPage={() => viewport.fit('fit-page')}
+        onToggleTwoPages={viewport.toggleTwoPages}
+        onToggleCoverPage={viewport.toggleCoverPage}
         onSplit={() => setDialog('split')}
         onExtract={() => setDialog('extract')}
         onMerge={() => setDialog('merge')}

@@ -184,6 +184,7 @@ export function PageSheet({
         <canvas
           ref={canvas}
           className="sheet__canvas"
+          style={{ width: size.width, height: size.height }}
           onPointerDown={pointerDown}
           onPointerMove={pointerMove}
           onPointerUp={pointerUp}

@@ -4,7 +4,7 @@
   "repoUrl": "https://github.com/Ralle1976/openpdf-studio",
   "wikiUrl": "https://github.com/Ralle1976/openpdf-studio/wiki",
   "liveUrl": "https://openpdf.ralle1976.cloud",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "accentHex": "#9a3412",
   "taglineDe": "Lokale PDF-Werkbank direkt im Browser — inspizieren, Seiten organisieren, Text bearbeiten, AcroForms ausfüllen, OCR erkennen, pixelgeprüft schwärzen und exportieren ohne Cloud-Upload.",
   "quickstart": [
@@ -108,6 +108,16 @@
         "Öffnen Sie eine signierte PDF: Die Gruppe 'Signaturen' im Inspektor listet jede Signatur mit Integrität (Hash des ByteRange-Bereichs), Signatur (Prüfung der signierten Attribute), Hash-Verfahren, Unterzeichner, Zertifikat und Gültigkeit.",
         "Lesen Sie, wo das Zertifikat steht: 'Selbstsigniert' oder eine Kette mit ihren Ausstellern; fehlt ein Aussteller, wird er benannt. Es wird keine Vertrauens- und keine Sperrliste gefragt — kein Request verlässt den Rechner.",
         "Stimmt der Hash, aber die Signatur darüber hält nicht, bleibt die Integrität 'Nicht geprüft' mit diesem Grund — ebenso die Prägung eines Zeitstempels, dessen Token niemand signiert hat."
+      ]
+    },
+    {
+      "titleDe": "Zwei-Seiten-Ansicht (Buchansicht) & Deckblatt",
+      "summaryDe": "Seiten wie in einem aufgeschlagenen Buch nebeneinander lesen: zwei Seiten mit oder ohne allein stehendem Deckblatt, Zoom und Seitenwahl im Gleichtakt — und jedes Werkzeug arbeitet auf der Seite, auf die Sie klicken.",
+      "stepsDe": [
+        "Öffnen Sie eine PDF und klicken Sie im Menüband auf 'Zwei Seiten' (oder drücken Sie Strg+2): Die Seiten liegen nun paarweise nebeneinander, jede Doppelseite mittig und mit demselben Abstand wie untereinander. In einem schmalen Fenster zeigt 'Deckblatt' nur sein Symbol (unter 1024 px Breite) und 'Zwei Seiten' ebenso (unter 600 px Breite); der Name erscheint, wenn Sie mit dem Zeiger darauf zeigen. Die Ansicht ändert nur die Anzeige, nie die Datei.",
+        "Klicken Sie daneben auf 'Deckblatt', damit die erste Seite allein steht und die Seiten danach Paare bilden — wie bei einem Buch mit Umschlag. Eine am Ende übrig bleibende Seite steht ebenfalls allein in der Mitte.",
+        "Blättern und zoomen Sie wie gewohnt: 'Breite einpassen' und 'Seite einpassen' nehmen die Doppelseite der aktiven Seite, die Bildlaufleiste und die Seitenzahl folgen im Gleichtakt, und aktiv ist die Seite unter der Bildmitte.",
+        "Arbeiten Sie auf beiden Seiten weiter: Markierung, Schwärzung, Formularfelder, Textkorrektur und Unterschrift landen auf der Seite, auf die Sie klicken — die Nachbarseite bleibt unberührt. Ein weiterer Klick auf 'Zwei Seiten' oder Strg+2 stellt die Ansicht mit einer Seite unter der anderen wieder her."
       ]
     }
   ],
@@ -232,6 +242,7 @@
     { "keys": "Ctrl+Z / Ctrl+Y", "labelDe": "Rückgängig / Wiederholen", "labelEn": "Undo / Redo" },
     { "keys": "Tab", "labelDe": "Durch AcroForm-Felder in Lesereihenfolge springen", "labelEn": "Navigate AcroForm fields in reading order" },
     { "keys": "Ctrl+P", "labelDe": "Dokument drucken", "labelEn": "Print document" },
+    { "keys": "Ctrl+2", "labelDe": "Zwei-Seiten-Ansicht umschalten", "labelEn": "Toggle two-page view" },
     { "keys": "?", "labelDe": "Hilfe, Video-Anleitungen & Tastenkürzel öffnen", "labelEn": "Open Help, Video Guides & Shortcuts" }
   ],
   "faqs": [
@@ -254,6 +265,10 @@
     {
       "questionDe": "Bedeutet 'Intakt' bei einer Signatur, dass der Unterzeichner vertrauenswürdig ist?",
       "answerDe": "Nein. 'Intakt' sagt nur: Der Hash der signierten Bytes stimmt mit dem Hash in der Signatur überein, und die Signatur darüber ist mit dem öffentlichen Schlüssel des Zertifikats in der Datei verifiziert. Wer das Zertifikat ausgestellt hat, ob es gesperrt wurde und ob der Unterzeichner der ist, den es nennt, prüft die Werkbank nicht: Es wird keine Vertrauens- und keine Sperrliste gefragt, sondern der Stand als 'Selbstsigniert' oder als Kette mit benanntem Aussteller angezeigt."
+    },
+    {
+      "questionDe": "Kann ich zwei Seiten nebeneinander lesen, wie in einem aufgeschlagenen Buch?",
+      "answerDe": "Ja. Klicken Sie im Menüband auf 'Zwei Seiten' oder drücken Sie Strg+2: Die Seiten liegen dann paarweise nebeneinander, und mit 'Deckblatt' steht die erste Seite allein wie ein Buchumschlag. Zoom und Seitenzahl folgen im Gleichtakt, und Markierung, Schwärzung und Formularfelder arbeiten auf der Seite, auf die Sie klicken. Die Ansicht ändert nur die Anzeige, nie die Datei."
     },
     {
       "questionDe": "Wie bleiben Hilfe und Video-Anleitungen bei neuen Funktionen aktuell?",

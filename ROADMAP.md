@@ -3,6 +3,7 @@
 - **Wave P4 (v0.21.0 — Shipped)**: Organize Pro, 6-slot Header/Footer, Bookmark Outlines Editor, Drawing & Calibrated Measurement, Export Suite + Cancel.
 - **Wave P5 (v0.21.0 — Shipped)**: Living Help Center, Standalone `/hilfe.html`, Multi-Page GitHub Wiki, 6 Orus Studio-Voiced DE Videos & Automated Drift Guard.
 - **Wave P6 (v0.22.0 — Shipped)**: AcroForm calculation & validation scripts in a sandbox of the workbench's own, word-by-word text compare with a local diff report, and the inspection of PKCS#7 / X.509 signatures with WebCrypto.
+- **Wave P7 (v0.23.0 — Shipped)**: The book view — two pages beside each other, the first page alone on request, a fit that takes every spread of the document, `Ctrl+2`.
 
 OpenPDF Studio is a local-first PDF workbench. This file states what is in the
 tree, what is a candidate for the next version and what is deliberately out of
@@ -38,6 +39,7 @@ calendar says so. Nothing on this page is a promise.
 | v0.20 | The work that waits for its password, plus Wave 1 & Wave 2 desktop workbench polish: tabbed Acrobat-style ribbon, inline PDF text editing (*Edit Text*), expanded AcroForm builder (text fields, checkboxes, dropdowns, radio groups, signature fields) with live on-page filling and custom tab order with 1..N badges, visual PDF comparison (*Compare PDFs*), client-side local OCR with searchable PDF export, multi-page demo templates, multi-page thumbnail drag, pre-filled extraction from selection, sticky note colour presets, double-bordered localized stamp presets with date sublines, and PDF/A-1b / PDF/A-2b preflight & XMP archival export |
 | v0.21.0 | Wave P4 & P5: Organize Pro, the six-slot header and footer, the bookmark editor, drawing and calibrated measuring, the export suite with cancellation; the living help centre, `/hilfe.html`, the wiki and the video academy with its drift guard |
 | v0.22.0 | Forms that calculate: the calculation and validation scripts of a document run in a sandbox of the workbench's own — a subset of the language, read by a parser of its own, stopped at a budget of steps, of depth and of size — and the *Form rules* group names a field that must be filled, a value out of its range, a script that stops and a circle of fields. The compare of two PDFs gains a third way, *Word by word*: every page with its similarity, its passages added, removed or changed, one marked on the sheet, and a report of them as Markdown, JSON or PDF. And the signatures of a document are inspected: the byte range, the digest of the signed bytes, the signature over the signed attributes, the certificates and a time stamp, each *intact*, *broken* or *not checked* with its reason — never *trusted* |
+| v0.23.0 | The book view: the pages lie two beside each other as in an open book or one under the other — *Two pages* in the ribbon or `Ctrl+2` — with the first page standing alone on request and a page without a page beside it standing in the middle. A fit takes every spread of the document, whichever page is active: the widest gives the width — both widths with the gap between them — and the tallest page the height, so that no spread makes the canvas scroll sideways. The way of lying and the zoom that fits it are set in one step, and the active page is brought back under the middle. Markup, redaction, form fields and corrections stay on their page, on the left as on the right; a page marked deleted takes no place in a pair |
 
 ## Candidates
 
@@ -51,7 +53,7 @@ what the specification names as out of scope — it is not a schedule.
 | The pixel proof of a picture redaction | shipped (`tesseract.js` worker + same-origin `eng`/`deu` data) | Maintained in `src/pdf/ocrVerify.ts` |
 | The black-ink-only bake | Blueprint §3: shipped (`Black ink only` + read-back verification) | Maintained in `src/pdf/inkVerify.ts` |
 | The hidden-information report or strip | Blueprint §4: shipped (hidden annotation counter + `Sanitize document on export`) | Maintained in `src/pdf/sanitize.ts` & `src/pdf/hiddenFlags.ts` |
-| A multi-page side-by-side book view | It was named for Wave P6; the wave shipped the scripts of a form, the word compare and the inspection of the signatures instead | A layout of two or more sheets beside each other on the bench, and a specification of its own |
+| A multi-page side-by-side book view | shipped (Wave P7: two pages beside each other, the cover alone, `Ctrl+2`) | Maintained in `src/core/spread.ts` & `src/ui/ToolbarLayoutGroup.tsx` |
 
 ## Not planned
 

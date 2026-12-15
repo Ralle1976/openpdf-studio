@@ -176,6 +176,9 @@ export function reducer(state: SessionState, action: Action): SessionState {
     case 'zoom/set':
       return { ...state, zoom: action.zoom, zoomMode: action.mode };
 
+    case 'layout/set':
+      return { ...state, twoPages: action.twoPages, coverPage: action.coverPage };
+
     case 'panel/toggle':
       return action.panel === 'rail'
         ? { ...state, railOpen: !state.railOpen }

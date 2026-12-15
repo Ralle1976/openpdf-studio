@@ -96,6 +96,11 @@ with 6 studio-voiced walkthrough videos in `Help & Videos` (monitored by
   sheet and an optional footer line, on all pages or on the selection
 - **Follow the bookmarks**: the outline of the document is shown as a tree, a bookmark
   jumps to its page
+- **Read two pages beside each other**: *Two pages* on *Home* or `Ctrl+2` lays the
+  pages out as in an open book, with the first page standing alone as the cover on
+  request and a page without a page beside it in the middle; a fit takes the spread,
+  the active page stays under the middle, and markup, redaction, form fields and
+  corrections land on the page they are drawn on — the left as on the right
 - **Merge** pages of several documents and **split** a document into parts
 - **Watermark** the exported pages: free text, size, opacity, angle, colour and the pages
   that carry the mark — all of them, a range of them, only the even or only the odd ones

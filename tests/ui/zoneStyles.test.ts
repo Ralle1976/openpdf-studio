@@ -200,6 +200,24 @@ describe('the stylesheets of the zones', () => {
     expect(narrowRule).toContain('display: flex');
   });
 
+  it('AT-Y07 prints the names of the way the pages lie only where the ribbon has room', () => {
+    // Below the width of a small desk the two printed names cost the ribbon
+    // another line as soon as the cover is offered, and the name of the way
+    // itself does below 600 px (§12); the buttons keep their name for the
+    // pointer and the screen reader.
+    const desk = mediaBlock(narrow, 'max-width: 1023px)');
+    const cover = desk.match(/\.toolbar__btn--cover \.toolbar__btnlabel\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(cover).toContain('display: none');
+    expect(desk).not.toMatch(/\.toolbar__way \.toolbar__btnlabel/);
+
+    const phone = mediaBlock(narrow, 'max-width: 599px)');
+    const way = phone.match(/\.toolbar__way \.toolbar__btnlabel\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(way).toContain('display: none');
+
+    const wide = sheet('workbench/toolbar.css');
+    expect(wide).not.toMatch(/\.toolbar__way|\.toolbar__btn--cover/);
+  });
+
   it('AT-U96 lets no rule dangle at the end of a row of the narrow toolbar', () => {
     const narrowBlock = mediaBlock(narrow, 'max-width: 1023px)');
     // A rule that stands at the edge of a row, with no group on one side of it,

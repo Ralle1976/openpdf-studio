@@ -7,6 +7,7 @@ import type { DocumentState, SessionState } from '../state/types';
 import { Canvas } from './Canvas';
 import { PageRail } from './PageRail';
 import type { SelectMode } from './PageRail';
+import type { CanvasSize } from './useViewport';
 
 interface WorkbenchPagesProps {
   state: SessionState;
@@ -26,7 +27,7 @@ interface WorkbenchPagesProps {
   /** Brings the page of a bookmark into view. */
   onOpenOutline?: (entry: { pageIndex: number | null }) => void;
   /** Reports the space the canvas offers, so the fit modes have a reference. */
-  onSize: (size: { width: number; height: number }) => void;
+  onSize: (size: CanvasSize) => void;
   highlightFields?: boolean;
   activeFieldName?: string | null;
   focusFieldRequest?: { name: string; seq: number } | null;
@@ -89,6 +90,8 @@ export function WorkbenchPages({
         matches={state.search.matches}
         selectedBurnId={selectedBurnId}
         activePosition={doc.active}
+        twoPages={state.twoPages}
+        coverPage={state.coverPage}
         onAddMarkup={onAddMarkup}
         onAddBurn={actions.addBurn}
         onAddField={actions.addField}

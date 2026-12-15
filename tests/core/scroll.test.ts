@@ -24,6 +24,19 @@ describe('the page under the middle of the port', () => {
     expect(pageUnderMiddle([pages[0]!], 120)).toBe(0);
     expect(pageUnderMiddle([], 120)).toBeNull();
   });
+
+  it('AT-Y11 keeps the active page of two that share the middle', () => {
+    // Two pages beside each other lie on the same line: either is as near.
+    const spread: PageSpan[] = [
+      { position: 3, top: 76, bottom: 176 },
+      { position: 4, top: 76, bottom: 176 },
+    ];
+    expect(pageUnderMiddle(spread, 120)).toBe(3);
+    expect(pageUnderMiddle(spread, 120, 4)).toBe(4);
+    expect(pageUnderMiddle(spread, 120, 3)).toBe(3);
+    // A page that left the middle gives way, whichever was active.
+    expect(pageUnderMiddle(pages, 120, 0)).toBe(1);
+  });
 });
 
 describe('the height of a page that lies in the port', () => {

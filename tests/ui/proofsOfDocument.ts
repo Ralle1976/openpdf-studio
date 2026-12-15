@@ -145,6 +145,16 @@ export const PROOFS_OF_DOCUMENT: readonly CommandProof[] = [
     },
   },
   {
+    id: 'view.twoPages',
+    effect: ['the pages lie one under the other or two beside each other'],
+    run: (workbench) => {
+      press('Ctrl+2');
+      expect(workbench.state().twoPages).toBe(true);
+      press('Ctrl+2');
+      expect(workbench.state().twoPages).toBe(false);
+    },
+  },
+  {
     id: 'view.rail',
     effect: ['collapse/expand the rail'],
     run: (workbench) => {

@@ -11,7 +11,8 @@ import type { WorkbenchKeys } from './workbenchKeys';
  * keys, so the registry is held back until the modal is gone.
  */
 export function useWorkbenchKeys(deps: WorkbenchKeys, dialogOpen: boolean): void {
-  const { actions, commands, doc, selectedMarkupId, words, setPosition, setZoomMode, step, openDialog } = deps;
+  const { actions, commands, doc, selectedMarkupId, words, setPosition, setZoomMode, step, toggleTwoPages, openDialog } =
+    deps;
 
   const handlers = useMemo(
     () =>
@@ -24,9 +25,10 @@ export function useWorkbenchKeys(deps: WorkbenchKeys, dialogOpen: boolean): void
         setPosition,
         setZoomMode,
         step,
+        toggleTwoPages,
         openDialog,
       }),
-    [actions, commands, doc, selectedMarkupId, words, setPosition, setZoomMode, step, openDialog],
+    [actions, commands, doc, selectedMarkupId, words, setPosition, setZoomMode, step, toggleTwoPages, openDialog],
   );
 
   useShortcuts(handlers, dialogOpen);

@@ -147,6 +147,26 @@ export function FitPageIcon(): JSX.Element {
   );
 }
 
+export function TwoPagesIcon(): JSX.Element {
+  return (
+    <Svg>
+      <rect x="1.5" y="3" width="5.5" height="10" rx="1" />
+      <rect x="9" y="3" width="5.5" height="10" rx="1" />
+      <path d="M3 6h2.5M3 9h2.5M10.5 6H13M10.5 9H13" />
+    </Svg>
+  );
+}
+
+export function CoverPageIcon(): JSX.Element {
+  return (
+    <Svg>
+      <rect x="3.5" y="2" width="9" height="12" rx="1" />
+      <path d="M6.5 2v12" />
+      <path d="M8.5 5.5H11M8.5 8.5h2" />
+    </Svg>
+  );
+}
+
 export function SearchIcon(): JSX.Element {
   return (
     <Svg>

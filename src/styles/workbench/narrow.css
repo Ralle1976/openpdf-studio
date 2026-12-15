@@ -80,6 +80,14 @@
     gap: 6px;
   }
 
+  /* Below the width of a small desk the cover shows its icon only: with both
+     names the two cost the ribbon another line as soon as the cover is offered.
+     The way the pages lie keeps its name; the cover keeps it for the pointer and
+     the screen reader. */
+  .toolbar__btn--cover .toolbar__btnlabel {
+    display: none;
+  }
+
   .toolbar__group,
   .toolbar__fit {
     border: none;
@@ -108,6 +116,14 @@
 
   .banner--kept > span {
     flex-basis: 100%;
+  }
+}
+
+/* On a screen as wide as a large phone the name of the way the pages lie costs
+   the ribbon a line as well; from 600 px on there is room for it. */
+@media (max-width: 599px) {
+  .toolbar__way .toolbar__btnlabel {
+    display: none;
   }
 }
 

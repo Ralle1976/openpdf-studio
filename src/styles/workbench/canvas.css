@@ -29,6 +29,29 @@
   display: block;
 }
 
+/* Two pages beside each other, as in an open book (§12). The pages stay one
+ * list; a spread is one line of it, centred as a whole, and a break ends the
+ * line and keeps the gap to the next spread. The stack stays as wide as its
+ * widest spread, so a spread wider than the canvas is reached from both sides. */
+.canvas__pages--two {
+  display: block;
+  text-align: center;
+}
+
+.canvas__pages--two .canvas__slot {
+  display: inline-block;
+  vertical-align: top;
+}
+
+.canvas__pages--two .canvas__slot--right {
+  margin-left: var(--page-gap);
+}
+
+.canvas__break {
+  display: block;
+  height: var(--page-gap);
+}
+
 .sheet {
   position: relative;
   display: inline-block;

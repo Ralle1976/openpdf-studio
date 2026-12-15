@@ -628,6 +628,7 @@ of the documents, concatenated, in the order the header names them.
 | Next / previous page | `Ctrl+↓` / `Ctrl+↑` | scroll canvas to page |
 | Zoom in / out | `Ctrl++` / `Ctrl+-` | step 12.5 % between 25 % and 400 % |
 | Fit width / fit page | `Ctrl+0` / `Ctrl+1` | viewport fit modes |
+| Two pages | `Ctrl+2` | the pages lie one under the other or two beside each other (§12) |
 | Toggle thumbnail rail | `Ctrl+B` | collapse/expand the rail |
 | Toggle inspector | `Ctrl+J` | collapse/expand the inspector |
 | Select page | `Click` on thumb | replace selection |
@@ -1300,6 +1301,9 @@ waits for the password, and the question stands where a sealed file asks already
 - Zoom levels: 25 %…400 % in 12.5 % steps, plus `fit-width` and `fit-page`.
 - Continuous scrolling: all pages are laid out vertically with a 16 px gap; the page
   under the viewport centre is the *active page*.
+- Two pages: on request the pages lie two beside each other as in an open book, the
+  first page alone on request; a fit then takes every spread of the document, so
+  that none is wider than the canvas (§12).
 - Thumbnails are rendered lazily — a thumbnail is produced when it scrolls into view and
   is cached; the cache is bounded to 120 rendered thumbnails.
 - A canvas re-render is debounced by 120 ms during zoom drags.
@@ -1609,3 +1613,90 @@ an edit: Undo and Redo are not touched by a calculation.
   reported by its bytes: the workbench does not know the file it was signed from.
 - A signature that names reference digests (`/Reference`), a digest algorithm the
   platform does not offer or a page without WebCrypto is *not checked*.
+
+## 12. Wave P7 — The Book View: Two Pages Beside Each Other (`v0.23.0`)
+
+Every feature in this wave runs 100% client-side with zero external network calls,
+DE/EN UI localization and WCAG AA contrast, with `>= 44×44 px` touch targets.
+The way the pages lie is a state of the session beside the fit mode: it is not an
+edit, and the kept work of a document does not carry it.
+
+1. **The Way the Pages Lie (`src/core/spread.ts`, `src/ui/Canvas.tsx`,
+   `src/ui/useActivePage.ts`, `src/styles/workbench/canvas.css`):**
+   - The pages lie in one of two ways: one under the other, or two beside each other
+     as in an open book (*two pages*).
+   - The spreads are counted over the pages that are shown — a page marked deleted
+     takes no place. With the cover switched on, the first page stands alone and the
+     pages after it lie in pairs; switched off, the pages lie in pairs from the first.
+   - A page without a page beside it stands alone in the middle of the canvas: the
+     cover, and a page left over at the end of a document.
+   - The pages stay one list in the page the browser holds; only the way they are
+     placed changes. A sheet is not built anew when the way changes, so what was put
+     on a page — markup, a redaction, a form field, a correction — stays on it, on
+     the left page as on the right.
+   - A spread is one line of the stack, centred as a whole, its pages sharing a
+     top edge, and the line ends after it; a page that stands alone is a line of
+     its own. The stack is as wide as its widest spread and never wider — a page
+     lying on its side beside an upright one does not make the canvas scroll
+     sideways.
+   - The gap between two pages beside each other is the gap between two pages one
+     under the other. No second number is named for it: the canvas reads it from its
+     own style.
+   - Two pages beside each other share the middle of the canvas. The page that is
+     active stays it while its spread lies under the middle; a spread reached by
+     scrolling names its left page (`src/core/scroll.ts`).
+
+2. **The Zoom of a Spread (`src/ui/useViewport.ts`):**
+   - With two pages, a fit takes every spread of the document, whichever page is
+     active: the widest spread gives the width — the widths of its pages with the
+     gap between them —, and the tallest of its pages the height. A page turned
+     onto its side is taken in its turned shape. So no spread is wider than the
+     canvas, in a document of one shape as in one whose spreads are not equally
+     wide.
+   - A page that stands alone is measured as a spread of two of its own size: it
+     keeps the zoom of the spreads around it, and switching the cover on or off
+     leaves no spread wider than the canvas.
+   - The zoom is named in tenths of a percent, and a fit is never rounded over
+     the canvas: a tenth of a percent too much makes a spread of two pages lying
+     on their side up to `0.8 px` wider than the room, and the canvas scrolls
+     sideways by a pixel.
+   - The way the pages lie and the zoom that fits it are set together: the canvas
+     never shows the new way with the zoom of the old one.
+   - A zoom chosen by hand is left alone when the way changes.
+   - When the way changes, the active page is brought back under the middle of the
+     canvas at once. A page is seated by where it lies: a sheet takes the size
+     the page has at the new zoom from the moment the zoom changes, and not the
+     size of a paint that is over (`src/ui/usePagePaint.ts`).
+
+3. **The Keys and the Ribbon (`src/ui/shortcuts.ts`, `src/ui/workbenchKeys.ts`,
+   `src/ui/ToolbarLayoutGroup.tsx`, `src/styles/workbench/narrow.css`):**
+   - `Ctrl+2` (§3) and the button *Two pages* of the ribbon change the way the pages
+     lie. Both need an open document: without pages there is nothing to lay out. The
+     button is offered from the first open document on, so the ribbon of the first
+     screen keeps the line it had.
+   - The button *Cover page* is offered only while two pages are shown and switches
+     whether the first page stands alone.
+   - Both buttons are one item of their row — the rows of a narrow ribbon never part
+     them —, name themselves for the pointer and the screen reader, show their state
+     as pressed, are `44×44 px` at the least and keep a contrast of `4.5:1`.
+   - The two buttons cost the ribbon no line on the first screen, at `1440 × 900`
+     and at `390 × 844` — the proof counts them there. From a width of `1024 px` on
+     they print their name. Below it the cover prints its icon only, and below
+     `600 px` the way does too, for a printed name costs a line as soon as the cover
+     is offered — on a tablet the way keeps its name, which a finger cannot ask
+     for. What is not printed stands in the tooltip.
+   - A ribbon that wraps cannot take two buttons for free at every width. Measured
+     against the build of `v0.22.0`, in English and in steps of `1` to `32 px`, the
+     ribbon with a document needs one line more in six bands of window widths: on
+     a phone `396 px` wide in a flat window (`<= 500 px` high) and on a phone of
+     `408 px` in a tall one, one window of the grid each; from `512` to `589 px`
+     wide; flat from `966` to `1022 px` and from `1504` to `1696 px`; and at a
+     desk from `1484` to `1700 px`, where the ribbon of a document fitted on one
+     line before — from `1704 px` on it does so again. In every band the ribbon
+     needs the line once one of the two is switched on; from the first document on
+     it needs it in the lower part of the four wider bands only. The bands move
+     with the tongue, for the words of the ribbon have other widths. Elsewhere
+     the ribbon needs the lines it needed.
+   - Next and previous page go on page by page in both ways (§3).
+
+4. **Module Hygiene:** New `src/` modules stay concise (`<= 350 LOC`) and every new acceptance ID (`AT-*`) lands atomically with deterministic tests in `docs/ACCEPTANCE_TESTS.md`.

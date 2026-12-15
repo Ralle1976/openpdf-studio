@@ -9,7 +9,7 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand">OpenPDF Studio <small>v0.22.0 · Online-Hilfe</small></div>
+      <div class="brand">OpenPDF Studio <small>v0.23.0 · Online-Hilfe</small></div>
       <nav class="nav-links" aria-label="Hilfe-Navigation">
         <a class="btn" href="https://github.com/Ralle1976/openpdf-studio/wiki" target="_blank" rel="noopener noreferrer">GitHub Wiki</a>
         <a class="btn" href="https://github.com/Ralle1976/openpdf-studio" target="_blank" rel="noopener noreferrer">GitHub Quellcode</a>
@@ -228,6 +228,11 @@
           <p>Integrität, Signatur, Zertifikatskette und Zeitstempel einer PDF-Signatur lokal per WebCrypto geprüft — ehrlich als 'Intakt', 'Verletzt' oder 'Nicht geprüft', nie als vertrauenswürdig.</p>
           <ol><li>Öffnen Sie eine signierte PDF: Die Gruppe 'Signaturen' im Inspektor listet jede Signatur mit Integrität (Hash des ByteRange-Bereichs), Signatur (Prüfung der signierten Attribute), Hash-Verfahren, Unterzeichner, Zertifikat und Gültigkeit.</li><li>Lesen Sie, wo das Zertifikat steht: 'Selbstsigniert' oder eine Kette mit ihren Ausstellern; fehlt ein Aussteller, wird er benannt. Es wird keine Vertrauens- und keine Sperrliste gefragt — kein Request verlässt den Rechner.</li><li>Stimmt der Hash, aber die Signatur darüber hält nicht, bleibt die Integrität 'Nicht geprüft' mit diesem Grund — ebenso die Prägung eines Zeitstempels, dessen Token niemand signiert hat.</li></ol>
         </article>
+        <article class="card" data-search-item data-search-text="Zwei-Seiten-Ansicht (Buchansicht) &amp; Deckblatt Seiten wie in einem aufgeschlagenen Buch nebeneinander lesen: zwei Seiten mit oder ohne allein stehendem Deckblatt, Zoom und Seitenwahl im Gleichtakt — und jedes Werkzeug arbeitet auf der Seite, auf die Sie klicken. Öffnen Sie eine PDF und klicken Sie im Menüband auf 'Zwei Seiten' (oder drücken Sie Strg+2): Die Seiten liegen nun paarweise nebeneinander, jede Doppelseite mittig und mit demselben Abstand wie untereinander. In einem schmalen Fenster zeigt 'Deckblatt' nur sein Symbol (unter 1024 px Breite) und 'Zwei Seiten' ebenso (unter 600 px Breite); der Name erscheint, wenn Sie mit dem Zeiger darauf zeigen. Die Ansicht ändert nur die Anzeige, nie die Datei. Klicken Sie daneben auf 'Deckblatt', damit die erste Seite allein steht und die Seiten danach Paare bilden — wie bei einem Buch mit Umschlag. Eine am Ende übrig bleibende Seite steht ebenfalls allein in der Mitte. Blättern und zoomen Sie wie gewohnt: 'Breite einpassen' und 'Seite einpassen' nehmen die Doppelseite der aktiven Seite, die Bildlaufleiste und die Seitenzahl folgen im Gleichtakt, und aktiv ist die Seite unter der Bildmitte. Arbeiten Sie auf beiden Seiten weiter: Markierung, Schwärzung, Formularfelder, Textkorrektur und Unterschrift landen auf der Seite, auf die Sie klicken — die Nachbarseite bleibt unberührt. Ein weiterer Klick auf 'Zwei Seiten' oder Strg+2 stellt die Ansicht mit einer Seite unter der anderen wieder her.">
+          <h3>Zwei-Seiten-Ansicht (Buchansicht) &amp; Deckblatt</h3>
+          <p>Seiten wie in einem aufgeschlagenen Buch nebeneinander lesen: zwei Seiten mit oder ohne allein stehendem Deckblatt, Zoom und Seitenwahl im Gleichtakt — und jedes Werkzeug arbeitet auf der Seite, auf die Sie klicken.</p>
+          <ol><li>Öffnen Sie eine PDF und klicken Sie im Menüband auf 'Zwei Seiten' (oder drücken Sie Strg+2): Die Seiten liegen nun paarweise nebeneinander, jede Doppelseite mittig und mit demselben Abstand wie untereinander. In einem schmalen Fenster zeigt 'Deckblatt' nur sein Symbol (unter 1024 px Breite) und 'Zwei Seiten' ebenso (unter 600 px Breite); der Name erscheint, wenn Sie mit dem Zeiger darauf zeigen. Die Ansicht ändert nur die Anzeige, nie die Datei.</li><li>Klicken Sie daneben auf 'Deckblatt', damit die erste Seite allein steht und die Seiten danach Paare bilden — wie bei einem Buch mit Umschlag. Eine am Ende übrig bleibende Seite steht ebenfalls allein in der Mitte.</li><li>Blättern und zoomen Sie wie gewohnt: 'Breite einpassen' und 'Seite einpassen' nehmen die Doppelseite der aktiven Seite, die Bildlaufleiste und die Seitenzahl folgen im Gleichtakt, und aktiv ist die Seite unter der Bildmitte.</li><li>Arbeiten Sie auf beiden Seiten weiter: Markierung, Schwärzung, Formularfelder, Textkorrektur und Unterschrift landen auf der Seite, auf die Sie klicken — die Nachbarseite bleibt unberührt. Ein weiterer Klick auf 'Zwei Seiten' oder Strg+2 stellt die Ansicht mit einer Seite unter der anderen wieder her.</li></ol>
+        </article>
       </div>
     </section>
 
@@ -261,6 +266,10 @@
               <td><kbd>Ctrl+P</kbd></td>
               <td>Dokument drucken</td>
             </tr>
+            <tr data-search-item data-search-text="Ctrl+2 Zwei-Seiten-Ansicht umschalten">
+              <td><kbd>Ctrl+2</kbd></td>
+              <td>Zwei-Seiten-Ansicht umschalten</td>
+            </tr>
             <tr data-search-item data-search-text="? Hilfe, Video-Anleitungen &amp; Tastenkürzel öffnen">
               <td><kbd>?</kbd></td>
               <td>Hilfe, Video-Anleitungen &amp; Tastenkürzel öffnen</td>
@@ -292,6 +301,10 @@
         <article class="card" data-search-item data-search-text="Bedeutet 'Intakt' bei einer Signatur, dass der Unterzeichner vertrauenswürdig ist? Nein. 'Intakt' sagt nur: Der Hash der signierten Bytes stimmt mit dem Hash in der Signatur überein, und die Signatur darüber ist mit dem öffentlichen Schlüssel des Zertifikats in der Datei verifiziert. Wer das Zertifikat ausgestellt hat, ob es gesperrt wurde und ob der Unterzeichner der ist, den es nennt, prüft die Werkbank nicht: Es wird keine Vertrauens- und keine Sperrliste gefragt, sondern der Stand als 'Selbstsigniert' oder als Kette mit benanntem Aussteller angezeigt.">
           <h3>Bedeutet 'Intakt' bei einer Signatur, dass der Unterzeichner vertrauenswürdig ist?</h3>
           <p>Nein. 'Intakt' sagt nur: Der Hash der signierten Bytes stimmt mit dem Hash in der Signatur überein, und die Signatur darüber ist mit dem öffentlichen Schlüssel des Zertifikats in der Datei verifiziert. Wer das Zertifikat ausgestellt hat, ob es gesperrt wurde und ob der Unterzeichner der ist, den es nennt, prüft die Werkbank nicht: Es wird keine Vertrauens- und keine Sperrliste gefragt, sondern der Stand als 'Selbstsigniert' oder als Kette mit benanntem Aussteller angezeigt.</p>
+        </article>
+        <article class="card" data-search-item data-search-text="Kann ich zwei Seiten nebeneinander lesen, wie in einem aufgeschlagenen Buch? Ja. Klicken Sie im Menüband auf 'Zwei Seiten' oder drücken Sie Strg+2: Die Seiten liegen dann paarweise nebeneinander, und mit 'Deckblatt' steht die erste Seite allein wie ein Buchumschlag. Zoom und Seitenzahl folgen im Gleichtakt, und Markierung, Schwärzung und Formularfelder arbeiten auf der Seite, auf die Sie klicken. Die Ansicht ändert nur die Anzeige, nie die Datei.">
+          <h3>Kann ich zwei Seiten nebeneinander lesen, wie in einem aufgeschlagenen Buch?</h3>
+          <p>Ja. Klicken Sie im Menüband auf 'Zwei Seiten' oder drücken Sie Strg+2: Die Seiten liegen dann paarweise nebeneinander, und mit 'Deckblatt' steht die erste Seite allein wie ein Buchumschlag. Zoom und Seitenzahl folgen im Gleichtakt, und Markierung, Schwärzung und Formularfelder arbeiten auf der Seite, auf die Sie klicken. Die Ansicht ändert nur die Anzeige, nie die Datei.</p>
         </article>
         <article class="card" data-search-item data-search-text="Wie bleiben Hilfe und Video-Anleitungen bei neuen Funktionen aktuell? Jede Video-Anleitung ist über docs/help-manifest.json an die zugehörigen Quellmodule gekoppelt. Der Drift-Check (npm run docs:check-drift) erkennt Änderungen automatisch und löst bei Bedarf die Neuvertonung und Wiki-Aktualisierung aus.">
           <h3>Wie bleiben Hilfe und Video-Anleitungen bei neuen Funktionen aktuell?</h3>

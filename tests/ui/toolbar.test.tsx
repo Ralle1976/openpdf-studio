@@ -25,6 +25,8 @@ const props = {
   onZoomOut: vi.fn(),
   onFitWidth: noop,
   onFitPage: noop,
+  onToggleTwoPages: noop,
+  onToggleCoverPage: noop,
   onSplit: noop,
   onExtract: noop,
   onMerge: noop,
