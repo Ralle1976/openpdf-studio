@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 // The suite runs at the root of the repository, so the sources are one step
 // down; the jsdom page names no file of its own to count from.
@@ -25,7 +25,7 @@ export const TABLES = [
   'germanWordsCompare.ts',
   'germanWordsRules.ts',
 ];
-export const isTable = (file: string): boolean => TABLES.some((name) => file.endsWith(`/${name}`));
+export const isTable = (file: string): boolean => TABLES.includes(basename(file));
 
 const dictText = TABLES.map((name) => readFileSync(join(SRC, 'ui', name), 'utf8')).join('\n');
 
