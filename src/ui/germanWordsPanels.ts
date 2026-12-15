@@ -563,8 +563,8 @@ export const germanPanels: Record<string, string> = {
   'Interactive Form Builder': 'Interaktiver Formular-Designer',
   'Switch to Fill & Sign and drag to place Text fields, Checkboxes, Dropdowns, Radio groups or Signature fields. Edit field names, options and required flags in the Form inspector.':
     'Wechseln Sie zu „Ausfüllen & Signieren“, um Textfelder, Kontrollkästchen, Auswahllisten, Optionsgruppen oder Signaturfelder direkt auf die Seite zu ziehen und im Formular-Inspektor zu konfigurieren.',
-  'Open Compare PDFs on Home to inspect two revisions side by side or via pixel overlay, with color-coded additions, removals and clickable change navigation.':
-    'Öffnen Sie „PDFs vergleichen“ im Reiter Start, um zwei Versionen nebeneinander oder als Pixel-Überlagerung mit farbig markierten Änderungen und Sprungliste zu prüfen.',
+  'Open Compare PDFs on Home to inspect two revisions side by side, as a pixel overlay or word by word, and export the text differences as a report.':
+    'Öffnen Sie „PDFs vergleichen“ im Reiter Start, um zwei Versionen nebeneinander, als Pixel-Überlagerung oder Wort für Wort zu prüfen und die Textunterschiede als Bericht zu exportieren.',
   'Local Offline OCR': 'Lokale Offline-Texterkennung (OCR)',
   'Use OCR on Home for scanned PDFs. All recognition runs client-side from bundled language packs and exports a searchable PDF without network uploads.':
     'Nutzen Sie „OCR“ im Reiter Start für eingescannte PDFs. Die Texterkennung läuft lokal über eingebettete Sprachpakete und erzeugt durchsuchbare PDFs ohne jeden Server-Upload.',

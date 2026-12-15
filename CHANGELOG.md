@@ -18,6 +18,77 @@ cut on a tree that holds them.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-15
+
+### Added
+
+- **Wave P6 Forms That Calculate, Word Compare & Signature Inspection**
+  (`docs/SPEC_WALL.md` §11, `tests/core/formScript.test.ts`,
+  `tests/core/wordDiff.test.ts`, `tests/pdf/signatureVerify.test.ts`):
+  - *AcroForm calculation and validation scripts* (`src/core/formScript*.ts`,
+    `src/core/formCalc.ts`, `src/core/formOrder.ts`, `src/ui/FormCheckPanel.tsx`).
+    The `/AA/C` and `/AA/V` scripts of a document run as a field is filled and
+    once more for the export: `AFSimple_Calculate` (`SUM`, `AVG`, `MIN`, `MAX`,
+    `PRD`), `AFNumber_Format`, `AFPercent_Format`, arithmetic over other fields
+    and a required field or a range a validation names. They run in a parser
+    and an interpreter of the workbench's own — no `eval`, no `Function`
+    (`AT-J02`) — and a run without an end stops at a budget of steps, a depth
+    of calls and a size of text and arrays, the length of a text or an array
+    it asks for counted before it is built (`AT-J03`). The order of the fields
+    is built without a stack of its own, a circle is named and the fields that
+    read it are not run (`AT-J05`). The *Form rules* group names a field that
+    must be filled, a value out of its range, a script that stopped and a field
+    that does not come to rest, in English and German (`AT-J06`–`AT-J08`).
+  - *Word-by-word text compare and its report* (`src/core/wordDiff.ts`,
+    `src/pdf/compareWords.ts`, `src/pdf/diffReport.ts`, `src/ui/TextDiffView.tsx`).
+    *Compare PDFs* gains a third way beside *Side by side* and *Pixel overlay*:
+    *Word by word* aligns the words of every page by their longest common
+    subsequence inside equal lines (`AT-Z01`), marks the passages as added,
+    removed or changed with the similarity of the page, stays under its budget
+    of cells on pages that share nothing (`AT-Z02`), and exports the passages
+    as a report of Markdown, JSON or PDF written in the language of the page
+    (`AT-Z03`). A chosen passage is marked on the sheet (`AT-Z04`).
+  - *Inspection of signatures* (`src/core/signature.ts`, `src/pdf/der.ts`,
+    `src/pdf/cmsRead.ts`, `src/pdf/signatureVerify.ts`, `src/pdf/timeStamp.ts`,
+    `src/ui/SignaturesPanel.tsx`). The `/ByteRange` and `/Contents` of every
+    signature are read by a DER reader of the workbench's own; the digest of
+    the signed bytes is computed and the signature over the signed attributes
+    verified with the key of the certificate in the file, through WebCrypto
+    and without a request (`AT-A01`, `AT-A02`). The outcome of every check is
+    *intact*, *broken* or *not checked* with its reason — a digest among signed
+    attributes proves the bytes only where the signature over them holds, and
+    the imprint of a time stamp only where its token holds (`AT-A05`); no
+    signer is ever called *trusted* and no trust list and no revocation list is
+    asked (`AT-A03`, `AT-A04`, `AT-A06`).
+
+### Fixed
+
+- A document whose entries around the scripts of its form are of the wrong
+  sort did not open: a script written without the action around it, a field
+  whose actions are a name, a reference that leads nowhere or a stream that
+  cannot be decoded made the reader throw where the document was opened
+  (`src/pdf/formScripts.ts`, `AT-J01`). Every such entry names no script now,
+  the other scripts of the field stay, and the document opens.
+- Why a script did not run stood in the *Form rules* group in English under a
+  German session. The sandbox throws every sentence with its gaps as a word
+  of the workbench now, the group fills the gaps in the language of the
+  session — a value a sentence names spoken as a word of its own — and the
+  gate of the words reads the sentences where the sandbox throws them
+  (`src/core/formScript*.ts`, `src/core/formCalc.ts`, `AT-J08`, `AT-U152`).
+- The walk of the buyer veto dropped a file at the centre of the first sheet.
+  On a platform where the sheet stands taller than the window that centre lies
+  below the fold, where the browser delivers no drop, and three checks of the
+  walk failed on a tree that had not changed. A drop goes to the part of the
+  sheet a hand reaches (`scripts/buyer-veto/harness.mjs`, `AT-U129`,
+  `AT-U132`).
+
+### Changed
+
+- The hint of *Compare PDFs* in the shortcuts sheet and the handbook name the
+  word-by-word compare and its report; `SECURITY.md` states what the sandbox of
+  the form scripts offers and what the inspection of a signature says; the
+  version of `package-lock.json` follows `package.json` again.
+
 ## [0.21.0] - 2026-12-14
 
 ### Added

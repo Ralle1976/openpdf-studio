@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -17,6 +17,7 @@ import {
   storedLocale,
   wordsFor,
 } from '../../src/ui/words';
+import { SRC, isTable, sources, tableKeys } from './wordTables';
 
 afterEach(() => {
   cleanup();
@@ -26,49 +27,13 @@ afterEach(() => {
  * The gate of the words: the German table beside the components.      *
  * ------------------------------------------------------------------ */
 
-// The suite runs at the root of the repository, so the sources are one step
-// down; the jsdom page names no file of its own to count from.
-const SRC = join(process.cwd(), 'src');
-
-function sources(dir: string): string[] {
-  const found: string[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) found.push(...sources(path));
-    else if (/\.(ts|tsx)$/.test(entry.name)) found.push(path);
-  }
-  return found;
-}
-
-// The table of the frame of the workbench and the table of its panels: the
-// gate reads both, so a word that moves between them keeps its gate.
-const dictText = [
-  join(SRC, 'ui', 'germanWords.ts'),
-  join(SRC, 'ui', 'germanWordsPanels.ts'),
-]
-  .map((file) => readFileSync(file, 'utf8'))
-  .join('\n');
-
-// The keys of the table, quoted or bare: `Language: 'Sprache'` and
-// `'Page {n} / {m}': 'Seite {n} von {m}'` are keys of the same kind.
-const keys = new Set<string>();
-for (const match of dictText.matchAll(/^\s*(?:'([^'\n]+)'|([A-Za-z_$][\w$]*))\s*:/gm)) {
-  const word = match[1] ?? match[2];
-  if (word) keys.add(word);
-}
-
 // The components ask with `t('…')`; the registries (shortcuts, tools, inks)
 // hold their labels beside them. Both speak single words of the workbench, so
 // the scan reads the source without its comments.
 const spokenFiles = sources(SRC).filter((file) => {
   if (file.endsWith('.tsx')) return true;
-  // The table itself is no asker, and words.ts holds examples in its docstring.
-  return (
-    file.startsWith(join(SRC, 'ui')) &&
-    !file.endsWith('germanWords.ts') &&
-    !file.endsWith('germanWordsPanels.ts') &&
-    !file.endsWith('words.ts')
-  );
+  // The tables are no askers, and words.ts holds examples in its docstring.
+  return file.startsWith(join(SRC, 'ui')) && !isTable(file) && !file.endsWith('words.ts');
 });
 const spoken = new Set<string>();
 for (const file of spokenFiles) {
@@ -103,22 +68,22 @@ const ALLOWED = new Set([
 
 describe('the gate of the words', () => {
   it('AT-U152 holds every word a component asks for', () => {
-    const missing = [...spoken].filter((word) => !keys.has(word) && !ALLOWED.has(word)).sort();
+    const missing = [...spoken].filter((word) => !tableKeys.has(word) && !ALLOWED.has(word)).sort();
     expect(missing).toEqual([]);
   });
 
   it('AT-U154 leaves no word in the table that no component asks for', () => {
     const rest = sources(SRC)
-      .filter((file) => !file.endsWith('germanWords.ts') && !file.endsWith('germanWordsPanels.ts'))
+      .filter((file) => !isTable(file))
       .map((file) => readFileSync(file, 'utf8'))
       .join('\n');
-    const orphans = [...keys].filter((word) => !rest.includes(word)).sort();
+    const orphans = [...tableKeys].filter((word) => !rest.includes(word)).sort();
     expect(orphans).toEqual([]);
   });
 
   it('AT-U155 speaks English as the identity: every key answers itself', () => {
     const t = wordsFor('en');
-    for (const word of keys) expect(t(word)).toBe(word);
+    for (const word of tableKeys) expect(t(word)).toBe(word);
   });
 });
 

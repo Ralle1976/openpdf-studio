@@ -15,12 +15,15 @@ import './styles/workbench/dialog.css';
 import './styles/workbench/narrow.css';
 import './styles/workbench/signature-pad.css';
 import './styles/workbench/stage.css';
+import './styles/workbench/textdiff.css';
 import './styles/workbench/print.css';
 import './styles/panels/form.css';
+import './styles/panels/formcheck.css';
 import './styles/panels/bates.css';
 import './styles/panels/outline.css';
 import './styles/panels/watermark.css';
 import './styles/panels/metadata.css';
+import './styles/panels/signatures.css';
 import './styles/panels/helpCenter.css';
 
 import { App } from './App';

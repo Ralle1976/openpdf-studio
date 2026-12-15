@@ -22,7 +22,7 @@ visible place, a keyboard shortcut, and an undoable state change.
 | Open a PDF from disk or drag-and-drop | Editing text content inside the content stream |
 | Render pages to a canvas (multi-page, continuous) | OCR of a scanned page (a page without a text layer stays a picture; the engine of §2.6 reads a picture only to refuse an export and gives no page a text layer) |
 | **Select, highlight and copy the text of a page; open the links of a page** | |
-| Page thumbnail rail with page navigation | Digital signature validation / PKI |
+| Page thumbnail rail with page navigation | Trusting a signer, or asking a revocation list or an OCSP responder (§11.3) |
 | Select pages (single, range, add/remove, invert) | Creating forms from scratch |
 | Reorder pages by drag and by button | Reflowing text |
 | Duplicate pages as independent page slots | Editing PDF/A, XFA or encryption parameters |
@@ -56,6 +56,9 @@ visible place, a keyboard shortcut, and an undoable state change.
 | **Prove a page that was written as its picture: a word still readable inside a redaction box refuses the export** | |
 | **Bake every ink in black only, measured on the written file** | |
 | **Say how many hidden annotations an export carries** | |
+| **Calculate and validate the fields of a form by the scripts it carries, inside a sandbox (§11)** | |
+| **Compare the words of two documents page by page and export the diff report (§11)** | |
+| **Inspect the signatures of a document: byte range, digest, certificate, time stamp (§11)** | |
 
 ### 1.2 Engines (OSS reuse, never hand-rolled parsers)
 
@@ -65,9 +68,12 @@ visible place, a keyboard shortcut, and an undoable state change.
 | Structural edit: merge / split / rotate / page order / annotations | `pdf-lib` | MIT |
 | Local font delivery | `@fontsource/*` | OFL-1.1 |
 | Reading a picture for the proof of a redaction (§2.6) | `tesseract.js` — its worker, its core and its language data as files of the origin | Apache-2.0 |
+| The digest and the verification of a CMS signature (§11) | `WebCrypto` of the browser; the DER bytes of the certificate and of the signature are read by the workbench's own reader (`src/pdf/der.ts`, `src/pdf/cmsRead.ts`) — no library is added for it | part of the platform |
 
 No PDF byte-level parser is written by this project. The project writes *document models*
-and *orchestration*, not format internals.
+and *orchestration*, not format internals. The script a form carries is not handed to an
+engine either: a stated subset of JavaScript runs in the sandbox of §11.1 and nothing
+else runs.
 
 ## 2. Domain model
 
@@ -360,7 +366,13 @@ FormField
   multiline     boolean
   maxLength     number | null
   fontSize      number | null   the size of the default appearance
+  script        FormScripts?    the scripts the field carries (§11); left out when it carries none
   widgets       FormWidget[]
+FormScripts
+  calculate     string          /AA/C
+  validate      string          /AA/V
+  format        string          /AA/F
+  keystroke     string          /AA/K, read and never run
 FormWidget
   pageIndex     number          the source page, -1 when it cannot be resolved
   rect          Rect            in PDF user space of the page
@@ -532,6 +544,10 @@ openpdf-studio-locale = "de"
   itself (`AT-U152`, `AT-U154`, `AT-U155`). The tables of the kept work, the report
   of the export and the notice of a brought-back document speak the language of the
   session (`AT-U151`).
+- The sentences that say why a script of a form did not run are words of the
+  workbench the same way: the sandbox throws them with their gaps, and the panel
+  fills the gaps and speaks the sentence in the language of the session, a
+  sentence that stands in a gap included (§11.3, `AT-J08`).
 - The switch stands in the toolbar, a group of two, the word of the choice pressed.
   On a phone under 480 px it takes a row of its own under the operations, so the
   name of the document is not cut (`AT-U146` … `AT-U153`, `AT-H08`).
@@ -1424,3 +1440,172 @@ Every feature in this wave runs 100% client-side with zero external network call
    - Expose visible export progress status and wire a working Cancel button directly to the `AT-V09` abort handle.
    - Batch export selected or all pages to `PNG`/`JPG` (150/300 DPI) and extract full document text locally (`.txt`/`.md`).
 6. **Module Hygiene:** New `src/` modules stay concise (`<= 350 LOC`) and every new acceptance ID (`AT-*`) lands atomically with deterministic tests in `docs/ACCEPTANCE_TESTS.md`.
+
+## 11. Wave P6 — Forms That Calculate, Word Compare & Signature Inspection (`v0.22.0`)
+
+Every feature in this wave runs 100% client-side with zero external network calls,
+DE/EN UI localization and WCAG AA contrast. A calculated value is derived state, not
+an edit: Undo and Redo are not touched by a calculation.
+
+1. **AcroForm Calculation & Validation Scripts (`src/core/formScript*.ts`,
+   `src/core/formCalc.ts`, `src/pdf/formRead.ts`, `src/pdf/formScripts.ts`,
+   `src/ui/FormCheckPanel.tsx`):**
+   - The `/AA/C`, `/AA/V`, `/AA/F` and `/AA/K` actions of a field, as a string or as a
+     decoded stream, are read into `FormField.script` (§2.7); the place of the field in
+     the `/CO` array of the form is read as its order. An entry the file wrote
+     wrong — a script without its action around it, actions that are no
+     dictionary, a reference that leads nowhere, a stream that cannot be decoded,
+     an order that is no array — names no script and never keeps a document from
+     opening.
+   - A script runs only inside the sandbox of §11.1. Nothing is handed to `eval` or to
+     `Function`; the tree of `src/` carries neither.
+   - `AFSimple_Calculate` (`SUM`, `PRD`, `AVG`, `MIN`, `MAX`), `AFNumber_Format`,
+     `AFPercent_Format`, `AFRange_Validate`, `util.printf`, `this.getField`,
+     `event.value`, `event.rc` and `app.alert` are supported (§11.2).
+   - A script that uses anything outside the subset is refused before a statement
+     runs: the field keeps its value and the panel names the field as *not run*.
+   - Order and circles: a field is calculated after the fields its script reads, the
+     order of `/CO` first (§11.3). The members of a circle are named and none of them
+     is calculated.
+   - A format script runs on a field the workbench calculates. A value the user typed
+     stays as it was typed, and a keystroke script never runs.
+   - A calculated field shows its computed value in the panel, on the page and in
+     every export (*Export-Sync*). In the panel it is text, the way a read-only
+     field is; typing into it changes nothing.
+   - The export keeps stripping `/AA` (AT-X14): a written file carries the computed
+     values and no script.
+2. **Word Compare & Diff Report (`src/core/wordDiff.ts`, `src/pdf/compareWords.ts`,
+   `src/pdf/diffReport.ts`, `src/ui/CompareDialog.tsx`, `src/ui/TextDiffView.tsx`):**
+   - *Compare PDFs* (`v0.20`) has a third way beside the two layouts of the pages as
+     pictures: *Word by word*. It compares the words of two documents page by page, in
+     the dialog the two documents are named in, and the dialog is then titled *Compare
+     text*. The words are cut out of the
+     text spans of a page with their boxes; lines that are equal on both sides anchor
+     the two pages, and between two anchors the words are aligned by their longest
+     common subsequence (§11.4).
+   - A passage between anchors is `added`, `removed` or `changed`. The similarity of
+     a pair of pages is twice the number of matched words over the number of words
+     of both pages.
+   - The sheet of each side marks the words of a passage in the colour of the pixel
+     compare; the dialog lists the passages by kind; the report leaves the machine as
+     Markdown, JSON or PDF.
+   - The compare reads the text layer as the engine extracts it: a hyphen at the end
+     of a line and a ligature are reported as what the engine gives, and two
+     documents that differ in nothing but their pictures compare as equal.
+3. **Signature Inspection (`src/pdf/signatureRead.ts`, `src/pdf/der.ts`,
+   `src/pdf/cmsRead.ts`, `src/pdf/signatureVerify.ts`, `src/pdf/timeStamp.ts`,
+   `src/pdf/signatureInspect.ts`, `src/core/signature.ts`, `src/ui/SignaturesPanel.tsx`):**
+   - The signature dictionaries of the form (`/ByteRange`, `/Contents`, `/SubFilter`,
+     `/M`, `/Name`, `/Reason`, `/Location`, `/Reference`) are read from the bytes the
+     file was opened from.
+   - The digest of the bytes of the byte range is computed by WebCrypto with the
+     digest the signature names and compared with the message digest of the signed
+     attributes; the signature of the signer is verified over the signed attributes
+     (§11.5).
+   - The certificate of the signer is read by the workbench's own reader of DER
+     (`src/pdf/der.ts`, `src/pdf/cmsRead.ts`): subject, issuer, serial number,
+     validity, the public key and the certificates the signature carries. No
+     library is added for it.
+   - A certificate that is its own issuer is *self-signed*; a chain names its
+     members from the signer up, and a chain whose last issuer is not among the
+     certificates names that issuer.
+   - SHA-1 and MD5 are *weak digests*; a digest or an algorithm the workbench does
+     not check is *not checked*; bytes after the signed range are named, with the
+     later signature that seals them where one holds.
+   - A document time-stamp token (`/ETSI.RFC3161`, or a time-stamp attribute of a
+     signature) is read the same way: time, authority, and whether its imprint is
+     the digest of what was stamped.
+
+### 11.1 The sandbox of the form scripts
+
+- The script is lexed and parsed to a tree first. A script that does not parse is
+  refused; no statement of it runs.
+- The subset: literals (number, string, boolean), arrays and `new Array(n)`, the
+  arithmetic, comparison and logical operators, assignment and compound assignment,
+  `var`, `if/else`, `for`, `while`, ternary, function declarations and `return`.
+- The roots a script may name: `event`, `this` (only `this.getField`),
+  `AFSimple_Calculate`, `AFNumber_Format`, `AFPercent_Format`, `AFRange_Validate`,
+  `util` (`printf`), `app` (`alert`), `Math`, `Number`, `Array`, `String`,
+  `parseInt`, `parseFloat`, `isNaN`. A root outside the list refuses the script.
+- A value is a number, a string, a boolean, `null`, `undefined`, a sandbox array or a
+  field reference. The script reaches a host object through the members the sandbox
+  names and through nothing else: there is no prototype, no `constructor`, no
+  `globalThis`, no `document`, no `window` and no `eval` inside.
+- Every run has a budget of steps, a limit of call depth and a limit of nesting depth
+  of the tree. A run over a limit stops and is reported as not run.
+- What a script makes the platform build or walk is charged to the budget of steps as
+  well: the signs of a text that is built, compared or read as a number, the places of
+  an array that is built or copied, the names of a list a built-in reads. Sixty-four
+  signs or places are a step, and eight names. A text or an array past its size stops
+  the run before it is built, and `util.printf` writes at most a hundred decimals.
+- Why the sandbox refuses a script, or why a run stops, is a sentence with its
+  gaps. It stands as a literal where the sandbox refuses, and it goes through one
+  door: the gate of the words reads it there, and the panel speaks it in the
+  language of the session (§2.15, `AT-U152`).
+
+### 11.2 The built-ins the sandbox offers
+
+- `AFSimple_Calculate(op, names)` reads the named fields, counts a value that is not
+  a number as nothing, and writes the result to `event.value`.
+- `AFNumber_Format(nDec, sepStyle, negStyle, currStyle, strCurrency, bCurrencyPrepend)`
+  and `AFPercent_Format(nDec, sepStyle, fFactor)` write the formatted value to
+  `event.value`.
+- `AFRange_Validate(bGreaterThan, nGreaterThan, bLessThan, nLessThan)` sets
+  `event.rc` to false and alerts when the value lies outside the range.
+- `app.alert(text)` keeps the text as the hint of the field; nothing is shown as a
+  dialog. `util.printf(mask, …)` formats by the mask of the platform.
+- `this.getField(name)` answers `value`, `valueAsString` and `name`, and `null` for a
+  field the form does not carry.
+
+### 11.3 Order, circles and failure
+
+- A calculation reads the fields named in its `this.getField("…")` and
+  `AFSimple_Calculate(…, ["…"])` calls. A field is ready when every field it reads
+  is calculated or not a calculated field.
+- The ready fields are taken in the order of `/CO` first and in the order of the form
+  after it (Kahn's algorithm). Fields that are never ready form a circle: the circle
+  is named with its members and none of its members is calculated.
+- Every run is made twice: the second run starts from the values of the first. Where
+  the two give different values for a field, the field is *unsettled* and keeps the
+  value it had.
+- A script that throws, stops at a limit or names a member the sandbox does not
+  offer leaves the value of its field as it was and is named as not run, with the
+  sentence that says why — a value the sentence names is spoken as a word of the
+  workbench in its turn.
+- Validation runs on the typed value of a field with a `/V` script that is not
+  calculated and not read-only. A required field without a value is listed as empty.
+
+### 11.4 The alignment of the words
+
+- A line is anchored where its text, with the air of the spaces collapsed, is equal on
+  both sides. Between two anchors the words are compared by a key with the air at
+  both ends and the signs of punctuation taken off; the key keeps its case.
+- The table of the alignment holds `m × n` cells and is bounded: where the words of a
+  block would need more cells than the bound, the lines of the block are paired in
+  their order instead.
+- A ligature of the Latin alphabet (`ﬁ`, `ﬂ`, …) is two letters to the key, a
+  no-break space is a space, and a soft hyphen is nothing.
+
+### 11.5 What the inspection of a signature says — and does not say
+
+- Every check ends in one of three words. *Intact*: the digest of the signed bytes
+  equals the digest the signature carries, or the signature over the signed
+  attributes is verified with the public key of the signer's certificate. *Broken*:
+  it does not. *Not checked*: the check was not made, and its reason stands beside
+  the word. The two checks are reported apart: a changed byte breaks the integrity
+  and leaves the signature over the attributes intact. The other way round, a
+  digest that matches proves the bytes only where the signature over the
+  attributes holds: where that signature is broken or was not checked, the
+  integrity is *not checked* and says that the digest matches but the signature
+  does not hold. The imprint of a time stamp follows the same rule beside its
+  token.
+- The inspection says what the bytes and the certificates say. It does not say that
+  the signer is who the certificate names, and it never calls a signer *trusted*.
+- No revocation list and no OCSP responder is asked: the workbench makes no request
+  (§8). A revoked certificate is reported as nothing of the kind.
+- The time of a signature is the time the signer wrote into it; it is shown as such.
+  A time stamp is shown with whether its imprint matches what was stamped.
+- A file opened from a working copy whose bytes changed since it was signed is
+  reported by its bytes: the workbench does not know the file it was signed from.
+- A signature that names reference digests (`/Reference`), a digest algorithm the
+  platform does not offer or a page without WebCrypto is *not checked*.

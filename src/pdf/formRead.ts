@@ -23,6 +23,7 @@ import type { PDFAcroForm, PDFField, PDFPage, PDFRef, PDFWidgetAnnotation } from
 import { inkOfAppearance, inkOfComponents } from '../core/fieldInk';
 import type { ExportPage } from '../core/types';
 import type { FormField, FormFieldKind, FormWidget } from '../core/acroform';
+import { calculationOrderOf, scriptsOf } from './formScripts';
 import { redactionRects, rectsIntersect } from './redactBoxes';
 import { hideFlagsOf } from './widgetVisibility';
 
@@ -44,6 +45,7 @@ export function readForm(doc: PDFDocument): FormSource | null {
 
   const form = doc.getForm();
   const pages = doc.getPages();
+  const order = calculationOrderOf(acroForm);
   const fields: FormField[] = [];
 
   for (const field of form.getFields()) {
@@ -86,6 +88,7 @@ export function readForm(doc: PDFDocument): FormSource | null {
       font: readFace(field, acroForm),
       textColor: inkOfAppearance(field.acroField.getDefaultAppearance()),
       signed: kind === 'signature' && field.acroField.dict.has(PDFName.of('V')),
+      script: scriptsOf(field, order),
       widgets,
     });
   }

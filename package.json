@@ -1,7 +1,7 @@
 {
   "name": "openpdf-studio",
   "private": true,
-  "version": "0.21.0",
+  "version": "0.22.0",
   "type": "module",
   "description": "Local-first PDF workbench: inspect, fill, reorder, mark up, watermark and export PDF pages entirely in the browser.",
   "license": "MIT",

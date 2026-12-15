@@ -1,6 +1,7 @@
 import type { BurnLayer, ExportPage, Markup, PageEntry, PlacedField } from '../core/types';
 import type { FormValues } from '../core/acroform';
 import { compresses } from '../core/compression';
+import { resolveForm } from '../core/formCalc';
 import { metadataChanged } from '../core/metadata';
 import { isPdfAMode } from '../core/pdfa';
 import type { DocumentState, ExportSettings, SessionState, Snapshot } from './types';
@@ -162,7 +163,8 @@ export function canRedo(doc: DocumentState | null): boolean {
 export function exportSettings(state: SessionState): ExportSettings {
   const formValues: Record<string, FormValues> = {};
   for (const [id, doc] of Object.entries(state.docs)) {
-    formValues[id] = doc.formValues;
+    // The export carries the computed values in place of the values of the file.
+    formValues[id] = resolveForm(doc.formFields, doc.formValues).values;
   }
   const active = state.activeDocId ? state.docs[state.activeDocId] : undefined;
   return {

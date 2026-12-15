@@ -12,6 +12,14 @@ Ja. Text unter Schwärzungsboxen wird aus den PDF-Content-Streams geschnitten; b
 
 Ja. Im Export-Panel wählen Sie frei, ob Formulare bearbeitbar bleiben oder mit ihren eingetragenen Werten fest in die Seite gebacken werden.
 
+### Führt OpenPDF Studio das JavaScript aus PDF-Formularen aus?
+
+Nur in einem eigenen Sandbox-Interpreter, nie im Browser selbst. Die Berechnungs- und Prüfskripte eines AcroForm (z. B. AFSimple_Calculate oder AFNumber_Format) laufen in einer Teilmenge der Sprache: eval, Function und Zugriffe auf Seite, Netzwerk oder Dateisystem gibt es dort nicht. Unbekannte Befehle werden abgelehnt, bevor ein Statement läuft, jeder Lauf stoppt an einem Budget von Schritten, Tiefe und Textgröße — das Feld behält in dem Fall seinen Wert.
+
+### Bedeutet 'Intakt' bei einer Signatur, dass der Unterzeichner vertrauenswürdig ist?
+
+Nein. 'Intakt' sagt nur: Der Hash der signierten Bytes stimmt mit dem Hash in der Signatur überein, und die Signatur darüber ist mit dem öffentlichen Schlüssel des Zertifikats in der Datei verifiziert. Wer das Zertifikat ausgestellt hat, ob es gesperrt wurde und ob der Unterzeichner der ist, den es nennt, prüft die Werkbank nicht: Es wird keine Vertrauens- und keine Sperrliste gefragt, sondern der Stand als 'Selbstsigniert' oder als Kette mit benanntem Aussteller angezeigt.
+
 ### Wie bleiben Hilfe und Video-Anleitungen bei neuen Funktionen aktuell?
 
 Jede Video-Anleitung ist über docs/help-manifest.json an die zugehörigen Quellmodule gekoppelt. Der Drift-Check (npm run docs:check-drift) erkennt Änderungen automatisch und löst bei Bedarf die Neuvertonung und Wiki-Aktualisierung aus.

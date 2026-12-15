@@ -44,12 +44,29 @@ browser profile that others can read, leave the keeping off and export to save.
 kept copy — closes every document, discards the copy and the entry of the switch
 at one click, and says so on the first screen.
 
+Since v0.22 a form may carry **calculation and validation scripts**. They are
+not handed to the engine of the browser: the workbench reads them with a
+parser and an interpreter of its own, which know a subset of the language and
+refuse the rest before a statement runs — no `eval`, no `Function`, no member
+above the roots the sandbox offers, and no way to the page, the network or the
+file system. A run stops at a budget of steps, a depth of calls and a size of
+text and arrays, and a field whose script stopped keeps its value (§11.1 of
+`docs/SPEC_WALL.md`; a test proves that no file of `src` calls `eval` or
+`Function`).
+
+Since the same version the workbench **inspects the signatures** a document
+carries. It hashes the bytes the byte range names and verifies the signature
+with the public key of a certificate in the file, both through WebCrypto. It
+asks no trust list and no revocation list — no request leaves the machine — and
+it never calls a signer *trusted*: a check ends in *intact*, *broken* or *not
+checked*, with its reason beside the word.
+
 ## Supported versions
 
 | Version | Supported |
 | :--- | :--- |
-| 0.20.x | yes |
-| < 0.20 | no |
+| 0.22.x | yes |
+| < 0.22 | no |
 
 Only the current minor release receives fixes. A report against an older
 version is still welcome, but it will not be patched.

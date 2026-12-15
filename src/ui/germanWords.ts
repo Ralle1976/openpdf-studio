@@ -9,9 +9,12 @@
  *
  * This file carries the words of the frame of the workbench — the toolbar,
  * the status bar, the first screen, the banners and the password of a sealed
- * file. The words of the panels stand in germanWordsPanels.ts.
+ * file. The words of the panels, of the text compare and of the rules the
+ * workbench checks stand in their own tables beside it.
  */
+import { germanCompare } from './germanWordsCompare';
 import { germanPanels } from './germanWordsPanels';
+import { germanRules } from './germanWordsRules';
 
 /** The German words of the workbench, by their English word. */
 export const german: Record<string, string> = {
@@ -211,4 +214,6 @@ export const german: Record<string, string> = {
   '{n} burned layers': '{n} eingebrannte Ebenen',
   and: 'und',
   ...germanPanels,
+  ...germanCompare,
+  ...germanRules,
 };

@@ -2,7 +2,7 @@
 
 - **Wave P4 (v0.21.0 — Shipped)**: Organize Pro, 6-slot Header/Footer, Bookmark Outlines Editor, Drawing & Calibrated Measurement, Export Suite + Cancel.
 - **Wave P5 (v0.21.0 — Shipped)**: Living Help Center, Standalone `/hilfe.html`, Multi-Page GitHub Wiki, 6 Orus Studio-Voiced DE Videos & Automated Drift Guard.
-- **Wave P6 (Planned)**: Digital signatures (WebCrypto PKCS#7 / X.509 visual signature verification), multi-page side-by-side book view, JavaScript calculation scripts subset for AcroForms.
+- **Wave P6 (v0.22.0 — Shipped)**: AcroForm calculation & validation scripts in a sandbox of the workbench's own, word-by-word text compare with a local diff report, and the inspection of PKCS#7 / X.509 signatures with WebCrypto.
 
 OpenPDF Studio is a local-first PDF workbench. This file states what is in the
 tree, what is a candidate for the next version and what is deliberately out of
@@ -36,6 +36,8 @@ calendar says so. Nothing on this page is a promise.
 | v0.18 | The session that carries the work to another machine: the inspector carries *Save the session* beside the switch of the keeping, and it writes the record of the unsaved work and the file of every document of the record into one envelope named `report-session.opsession`. While no document carries a change, nothing is written. A session file opened on any machine brings the documents back with their work, the active document in front, the settings of the export back with them; a document whose file does not come back whole is lost work, named. The word a file speaks decides over its kind, not its name: a session among the files of a drop brings the work back and the documents around it open as documents, and a file that is too short, another word or version, a lying header, a record of another shape, keys named twice or bytes past the end is refused before any engine sees a byte of it |
 | v0.19 | The crop of a page: `C` arms the crop tool, and a drag on a sheet keeps the rectangle it draws — narrowed to the sheet, ignored below 12 pt or over the whole sheet. Every path that writes a PDF carries the box as the crop box, in the user space of the source or in the frame of a page written as its picture; a turned page keeps its turn. A crop is a view, not a cut: the words and the content outside the box stay in the file, the panel says so, and the redaction is the tool that takes content out. The slot carries its crop through undo, redo, a duplicate and the kept record; the bench veils the part the file does not keep, the rail marks the page, and *Reset crop* puts the whole sheet back |
 | v0.20 | The work that waits for its password, plus Wave 1 & Wave 2 desktop workbench polish: tabbed Acrobat-style ribbon, inline PDF text editing (*Edit Text*), expanded AcroForm builder (text fields, checkboxes, dropdowns, radio groups, signature fields) with live on-page filling and custom tab order with 1..N badges, visual PDF comparison (*Compare PDFs*), client-side local OCR with searchable PDF export, multi-page demo templates, multi-page thumbnail drag, pre-filled extraction from selection, sticky note colour presets, double-bordered localized stamp presets with date sublines, and PDF/A-1b / PDF/A-2b preflight & XMP archival export |
+| v0.21.0 | Wave P4 & P5: Organize Pro, the six-slot header and footer, the bookmark editor, drawing and calibrated measuring, the export suite with cancellation; the living help centre, `/hilfe.html`, the wiki and the video academy with its drift guard |
+| v0.22.0 | Forms that calculate: the calculation and validation scripts of a document run in a sandbox of the workbench's own — a subset of the language, read by a parser of its own, stopped at a budget of steps, of depth and of size — and the *Form rules* group names a field that must be filled, a value out of its range, a script that stops and a circle of fields. The compare of two PDFs gains a third way, *Word by word*: every page with its similarity, its passages added, removed or changed, one marked on the sheet, and a report of them as Markdown, JSON or PDF. And the signatures of a document are inspected: the byte range, the digest of the signed bytes, the signature over the signed attributes, the certificates and a time stamp, each *intact*, *broken* or *not checked* with its reason — never *trusted* |
 
 ## Candidates
 
@@ -49,6 +51,7 @@ what the specification names as out of scope — it is not a schedule.
 | The pixel proof of a picture redaction | shipped (`tesseract.js` worker + same-origin `eng`/`deu` data) | Maintained in `src/pdf/ocrVerify.ts` |
 | The black-ink-only bake | Blueprint §3: shipped (`Black ink only` + read-back verification) | Maintained in `src/pdf/inkVerify.ts` |
 | The hidden-information report or strip | Blueprint §4: shipped (hidden annotation counter + `Sanitize document on export`) | Maintained in `src/pdf/sanitize.ts` & `src/pdf/hiddenFlags.ts` |
+| A multi-page side-by-side book view | It was named for Wave P6; the wave shipped the scripts of a form, the word compare and the inspection of the signatures instead | A layout of two or more sheets beside each other on the bench, and a specification of its own |
 
 ## Not planned
 
@@ -58,7 +61,7 @@ whether it is wanted.
 
 | Not planned | Reason |
 | :--- | :--- |
-| Digital signature validation or PKI | The workbench writes drawn/typed signatures and signature form fields, not cryptographic PKI certificates |
+| A verdict of trust over a signature, or signing with a certificate | The inspection of a signature (v0.22.0) compares bytes and verifies with the keys the file carries; it asks no trust list and no revocation list and never calls a signer trusted. The workbench writes drawn/typed signatures and signature form fields, not cryptographic PKI certificates |
 | Reflowing text | Inline text edits modify targeted runs in place without full-document paragraph reflow |
 | Editing XFA forms | Dynamic XFA XML forms remain out of scope; standard AcroForms and PDF/A-1b / PDF/A-2b export are supported |
 | Editing the page tree of a tagged PDF | The page order is edited, the tree is not |

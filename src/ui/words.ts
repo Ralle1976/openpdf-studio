@@ -71,6 +71,8 @@ import { ENGLISH_LOSS_WORDS } from '../core/exportLoss';
 import type { LossWords } from '../core/exportLoss';
 import { ENGLISH_KEEP_WORDS, ENGLISH_NOTICE_WORDS } from '../core/keep';
 import type { KeepWords, NoticeWords } from '../core/keep';
+import { ENGLISH_DIFF_WORDS } from '../core/diffReportWords';
+import type { DiffWords } from '../core/diffReportWords';
 
 /** The German words of the keeping. */
 const GERMAN_KEEP_WORDS: KeepWords = {
@@ -138,4 +140,20 @@ const GERMAN_NOTICE_WORDS: NoticeWords = {
 /** The words of a notice of the kept work, in the language of the session. */
 export function noticeWordsFor(locale: Locale): NoticeWords {
   return locale === 'de' ? GERMAN_NOTICE_WORDS : ENGLISH_NOTICE_WORDS;
+}
+
+/** The German words of a word-compare report. */
+const GERMAN_DIFF_WORDS: DiffWords = {
+  title: 'Wortvergleich',
+  documents: (left, right) => `${left} im Vergleich mit ${right}`,
+  page: (pageIndex) => `Seite ${pageIndex}`,
+  similarity: (percent) => `Ähnlichkeit ${percent} %`,
+  added: 'hinzugefügt',
+  removed: 'entfernt',
+  changed: 'geändert',
+};
+
+/** The words of a word-compare report, in the language of the session. */
+export function diffWordsFor(locale: Locale): DiffWords {
+  return locale === 'de' ? GERMAN_DIFF_WORDS : ENGLISH_DIFF_WORDS;
 }

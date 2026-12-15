@@ -1,6 +1,7 @@
 import { displayedSize } from '../core/frame';
 import type { PageBox } from '../core/frame';
 import { pageFormWidgets } from '../core/formLayout';
+import { resolveForm, typedChange } from '../core/formCalc';
 import { resolveTabOrder } from '../core/formTabOrder';
 import type { DrawingKind } from '../core/drawing';
 import type { MeasureUnit } from '../core/measure';
@@ -124,6 +125,8 @@ export function PageSheet({
   const reservedHeight = Math.max(1, Math.round(reserved.height * scale));
   const { container: words, links } = usePageText(doc, page, scale);
   const resolvedTabOrder = resolveTabOrder(doc.formTabOrder, doc.formFields, doc.order, doc.pageSizes);
+  // The values with every calculation run.
+  const form = resolveForm(doc.formFields, doc.formValues);
   const formWidgets = pageFormWidgets(
     doc.formFields,
     page.sourceIndex,
@@ -229,7 +232,7 @@ export function PageSheet({
         hits={hits}
         selectedBurnId={selectedBurnId}
         crop={page.entry.crop}
-        typed={typedValues(doc.formFields, doc.formValues, page.sourceIndex)}
+        typed={typedValues(doc.formFields, form.values, page.sourceIndex)}
         drawPreview={drawPreview}
       />
 
@@ -238,7 +241,7 @@ export function PageSheet({
           pageId={page.entry.id}
           pageNumber={page.number}
           widgets={formWidgets}
-          values={doc.formValues}
+          values={form.values}
           viewport={viewport.current}
           scale={scale}
           highlight={highlightFields}
@@ -247,7 +250,7 @@ export function PageSheet({
           activeFieldName={activeFieldName}
           focusRequest={focusFieldRequest}
           disabled={tool !== null}
-          onChange={onFieldChange}
+          onChange={typedChange(form, onFieldChange)}
           onFocusField={onFocusField ?? (() => undefined)}
         />
       )}

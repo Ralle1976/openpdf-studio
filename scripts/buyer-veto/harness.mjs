@@ -203,3 +203,22 @@ export async function placeOf(locator) {
   if (!box) throw new Error('the element stands nowhere.');
   return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
 }
+
+/**
+ * Where a hand reaches an element: the centre of the part of it that stands in
+ * the window.
+ *
+ * A sheet stands taller than the window on some platforms and at some widths,
+ * and its centre lies below the fold, where the browser delivers no drop.
+ */
+export async function reachOf(locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('the element stands nowhere.');
+  const viewport = locator.page().viewportSize();
+  const left = Math.max(box.x, 0);
+  const top = Math.max(box.y, 0);
+  const right = Math.min(box.x + box.width, viewport?.width ?? Number.POSITIVE_INFINITY);
+  const bottom = Math.min(box.y + box.height, viewport?.height ?? Number.POSITIVE_INFINITY);
+  if (right <= left || bottom <= top) throw new Error('the element stands outside the window.');
+  return { x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2) };
+}

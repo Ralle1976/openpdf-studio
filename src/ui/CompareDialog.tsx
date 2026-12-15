@@ -1,21 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { ChangeEvent, ReactElement } from 'react';
 
-import type { PdfDiffReport, PdfTextDiffItem } from '../core/pdfDiff';
 import { offerRevisionDiffPair } from '../pdf/templates';
-import { comparePdfDocuments, renderPageVisualDiff } from '../pdf/pdfDiff';
-import type { RenderedPageDiff } from '../pdf/pdfDiff';
 import type { DocumentState } from '../state/types';
+import { ComparePixelView } from './ComparePixelView';
+import type { PixelViewMode } from './ComparePixelView';
 import { useWords } from './locale';
+import { TextDiffView } from './TextDiffView';
 import { useDialogFocus } from './useDialogFocus';
 import { useEscapeToClose } from './useEscapeToClose';
-import { fillWords } from './words';
 
 export interface CompareDialogProps {
   docs: readonly DocumentState[];
   initialLeftId?: string | null;
   initialRightId?: string | null;
-  onAddFiles: (files: File[]) => Promise<void>;
+  /** Opens the files the user adds inside the dialog. */
+  onAddFiles: (files: File[]) => Promise<unknown>;
+  /** Opens the demo pair, two revisions of one offer. */
   onLoadDemoPair: (
     v1Name: string,
     v1Bytes: Uint8Array,
@@ -25,8 +26,18 @@ export interface CompareDialogProps {
   onClose: () => void;
 }
 
-type DiffViewMode = 'side-by-side' | 'overlay';
+/**
+ * How the dialog compares: the pages as pictures, laid out one of two ways,
+ * or as words.
+ */
+type DiffViewMode = PixelViewMode | 'words';
 
+/**
+ * The compare of two open documents.
+ *
+ * The dialog names the two documents once; the group of the view mode says
+ * whether their pages are compared as pictures or as words (§11.4).
+ */
 export function CompareDialog({
   docs,
   initialLeftId,
@@ -34,7 +45,7 @@ export function CompareDialog({
   onAddFiles,
   onLoadDemoPair,
   onClose,
-}: CompareDialogProps) {
+}: CompareDialogProps): ReactElement {
   const t = useWords();
   const panel = useRef<HTMLDivElement>(null);
   const uploadInput = useRef<HTMLInputElement>(null);
@@ -42,15 +53,10 @@ export function CompareDialog({
   useDialogFocus(panel);
 
   const [leftId, setLeftId] = useState<string>(() => initialLeftId ?? docs[0]?.id ?? '');
-  const [rightId, setRightId] = useState<string>(
-    () => initialRightId ?? docs[1]?.id ?? docs[0]?.id ?? '',
-  );
+  const [rightId, setRightId] = useState<string>(() => initialRightId ?? docs[1]?.id ?? '');
   const [mode, setMode] = useState<DiffViewMode>('side-by-side');
-  const [pageIndex, setPageIndex] = useState(0);
-  const [selectedHitId, setSelectedHitId] = useState<string | null>(null);
-  const [report, setReport] = useState<PdfDiffReport | null>(null);
-  const [visual, setVisual] = useState<RenderedPageDiff | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [demoFailed, setDemoFailed] = useState(false);
 
   useEffect(() => {
     if (initialLeftId && docs.some((d) => d.id === initialLeftId)) setLeftId(initialLeftId);
@@ -62,51 +68,9 @@ export function CompareDialog({
     if (!rightId && docs.length > 1) setRightId(docs[1]!.id);
   }, [docs, leftId, rightId]);
 
-  const leftDoc = useMemo(() => docs.find((d) => d.id === leftId) ?? null, [docs, leftId]);
-  const rightDoc = useMemo(() => docs.find((d) => d.id === rightId) ?? null, [docs, rightId]);
-
-  useEffect(() => {
-    if (!leftDoc || !rightDoc) {
-      setReport(null);
-      setVisual(null);
-      return;
-    }
-    let cancelled = false;
-    setBusy(true);
-    void comparePdfDocuments(
-      leftDoc.viewer,
-      leftDoc.pageCount,
-      rightDoc.viewer,
-      rightDoc.pageCount,
-    ).then((nextReport) => {
-      if (cancelled) return;
-      setReport(nextReport);
-      setPageIndex(nextReport.summary.changedPages[0] ?? 0);
-      setBusy(false);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [leftDoc, rightDoc]);
-
-  useEffect(() => {
-    if (!leftDoc || !rightDoc || !report) return;
-    let cancelled = false;
-    void renderPageVisualDiff(
-      leftDoc.viewer,
-      leftDoc.pageCount,
-      rightDoc.viewer,
-      rightDoc.pageCount,
-      pageIndex,
-      report.items,
-      1.05,
-    ).then((nextVisual) => {
-      if (!cancelled) setVisual(nextVisual);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [leftDoc, rightDoc, report, pageIndex]);
+  const leftDoc = docs.find((d) => d.id === leftId) ?? null;
+  const rightDoc = docs.find((d) => d.id === rightId) ?? null;
+  const words = mode === 'words';
 
   const onPickFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = [...(event.target.files ?? [])];
@@ -115,22 +79,22 @@ export function CompareDialog({
     await onAddFiles(files);
   };
 
-  const loadSampleRevision = async () => {
-    setBusy(true);
+  const loadDemoPair = async (): Promise<void> => {
+    setDemoBusy(true);
+    setDemoFailed(false);
     try {
       const pair = await offerRevisionDiffPair();
       await onLoadDemoPair(pair.v1Name, pair.v1Bytes, pair.v2Name, pair.v2Bytes);
+    } catch {
+      setDemoFailed(true);
     } finally {
-      setBusy(false);
+      setDemoBusy(false);
     }
   };
 
-  const totalPages = report?.summary.totalPages ?? 0;
-
-  const jumpToHit = (item: PdfTextDiffItem) => {
-    setSelectedHitId(item.id);
-    setPageIndex(item.pageIndex);
-  };
+  // A select without a second document names the empty place instead of
+  // showing the one document the other select names.
+  const places = docs.length < 2;
 
   return (
     <div className="dialog" role="dialog" aria-modal="true" aria-label={t('Compare PDFs')}>
@@ -138,9 +102,11 @@ export function CompareDialog({
         <div className="dialog__head">
           <div className="compare__headrow">
             <div>
-              <h2 className="dialog__title">{t('Compare PDFs')}</h2>
+              <h2 className="dialog__title">{words ? t('Compare text') : t('Compare PDFs')}</h2>
               <p className="dialog__lead">
-                {t('Inspect text and pixel differences side by side or in an overlay view.')}
+                {words
+                  ? t('Compares the words of two documents page by page.')
+                  : t('Inspect text and pixel differences side by side or in an overlay view.')}
               </p>
             </div>
             <div className="compare__headbtns">
@@ -157,11 +123,15 @@ export function CompareDialog({
               <button type="button" className="btn" onClick={() => uploadInput.current?.click()}>
                 {t('Add PDF file...')}
               </button>
-              <button type="button" className="btn" onClick={() => void loadSampleRevision()}>
+              <button type="button" className="btn" disabled={demoBusy} onClick={() => void loadDemoPair()}>
                 {t('Load demo pair')}
               </button>
             </div>
           </div>
+
+          {demoFailed && (
+            <p className="dialog__lead" role="alert">{t('The document could not be built.')}</p>
+          )}
 
           <div className="compare__controls">
             <label className="compare__select">
@@ -172,7 +142,7 @@ export function CompareDialog({
                 value={leftId}
                 onChange={(event) => setLeftId(event.target.value)}
               >
-                {docs.length === 0 && <option value="">{t('No document')}</option>}
+                {places && <option value="">{t('No document')}</option>}
                 {docs.map((doc) => (
                   <option key={doc.id} value={doc.id}>
                     {doc.name}
@@ -189,7 +159,7 @@ export function CompareDialog({
                 value={rightId}
                 onChange={(event) => setRightId(event.target.value)}
               >
-                {docs.length === 0 && <option value="">{t('No document')}</option>}
+                {places && <option value="">{t('No document')}</option>}
                 {docs.map((doc) => (
                   <option key={doc.id} value={doc.id}>
                     {doc.name}
@@ -215,127 +185,25 @@ export function CompareDialog({
               >
                 {t('Pixel overlay')}
               </button>
+              <button
+                type="button"
+                className={`btn${words ? ' btn--primary' : ''}`}
+                aria-pressed={words}
+                onClick={() => setMode('words')}
+              >
+                {t('Word by word')}
+              </button>
             </div>
           </div>
+
+          {places && <p className="dialog__lead">{t('The compare needs two documents.')}</p>}
         </div>
 
-        <div className="dialog__scroll">
-          {report && (
-            <div className="compare__summary">
-              <span className="compare__pill compare__pill--changed">
-                {fillWords(t, '{n} changed', { n: report.summary.changed })}
-              </span>
-              <span className="compare__pill compare__pill--added">
-                {fillWords(t, '{n} added', { n: report.summary.added })}
-              </span>
-              <span className="compare__pill compare__pill--removed">
-                {fillWords(t, '{n} removed', { n: report.summary.removed })}
-              </span>
-              {visual && (
-                <span className="compare__pill">
-                  {fillWords(t, '{p}% pixel delta', { p: visual.changedPercent })}
-                </span>
-              )}
-              {totalPages > 1 && (
-                <div className="compare__pager">
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={pageIndex <= 0}
-                    onClick={() => setPageIndex((p) => Math.max(0, p - 1))}
-                  >
-                    {t('Previous page')}
-                  </button>
-                  <span className="num">
-                    {fillWords(t, 'Page {n} / {m}', { n: pageIndex + 1, m: totalPages })}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={pageIndex >= totalPages - 1}
-                    onClick={() => setPageIndex((p) => Math.min(totalPages - 1, p + 1))}
-                  >
-                    {t('Next page')}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {busy && <p className="dialog__lead">{t('Comparing pages...')}</p>}
-
-          {!busy && visual && (
-            <div className="compare__body">
-              {mode === 'side-by-side' ? (
-                <div className="compare__sidegrid">
-                  <figure className="compare__pane">
-                    <figcaption className="label">{leftDoc?.name ?? t('Base document (v1)')}</figcaption>
-                    {visual.leftDataUrl && (
-                      <img src={visual.leftDataUrl} alt={t('Base page comparison')} className="compare__img" />
-                    )}
-                  </figure>
-                  <figure className="compare__pane">
-                    <figcaption className="label">{rightDoc?.name ?? t('Revised document (v2)')}</figcaption>
-                    {visual.rightDataUrl && (
-                      <img src={visual.rightDataUrl} alt={t('Revised page comparison')} className="compare__img" />
-                    )}
-                  </figure>
-                </div>
-              ) : (
-                <figure className="compare__pane">
-                  <figcaption className="label">
-                    {t('Overlay diff (red = removed, teal = added)')}
-                  </figcaption>
-                  {visual.overlayDataUrl && (
-                    <img src={visual.overlayDataUrl} alt={t('Visual pixel overlay diff')} className="compare__img" />
-                  )}
-                </figure>
-              )}
-
-              <div className="compare__hits">
-                <h3 className="label">{t('Difference list')}</h3>
-                {report && report.items.length === 0 ? (
-                  <p className="dialog__lead">{t('No text differences found on these documents.')}</p>
-                ) : (
-                  <ul className="compare__hitlist">
-                    {report?.items.map((item) => (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          className={`compare__hitbtn${selectedHitId === item.id ? ' compare__hitbtn--active' : ''}`}
-                          onClick={() => jumpToHit(item)}
-                        >
-                          <span className={`compare__tag compare__tag--${item.kind}`}>
-                            {t(
-                              item.kind === 'added'
-                                ? 'Added'
-                                : item.kind === 'removed'
-                                  ? 'Removed'
-                                  : 'Changed',
-                            )}
-                          </span>
-                          <span className="compare__hitpage num">
-                            {fillWords(t, 'p. {n}', { n: item.pageIndex + 1 })}
-                          </span>
-                          <span className="compare__hittext">
-                            {item.leftText && <del>{item.leftText}</del>}
-                            {item.rightText && <ins>{item.rightText}</ins>}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="dialog__actions">
-          <button type="button" className="btn btn--primary" onClick={onClose}>
-            {t('Close')}
-          </button>
-        </div>
+        {words ? (
+          <TextDiffView leftDoc={leftDoc} rightDoc={rightDoc} onClose={onClose} />
+        ) : (
+          <ComparePixelView leftDoc={leftDoc} rightDoc={rightDoc} mode={mode} onClose={onClose} />
+        )}
       </div>
     </div>
   );

@@ -1,0 +1,96 @@
+/*
+ * textdiff.css — the view of the word compare (Wave P6).
+ *
+ * The frame, the document selects and the list of the hits come from
+ * dialog.css; this sheet holds the parts the word compare owns: the line of
+ * the summary, the row of the pages with their similarity, the two sheets
+ * side by side and the block of the exports beside the close button.
+ */
+
+.textdiff__summary {
+  margin: 0 0 10px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The pages read as one row of chips: a page number with its similarity,
+ * the current page in the accent of the workbench (the buttons themselves
+ * are the .btn of the theme). */
+.textdiff__pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+/* The word that the PDF report failed takes the row over the exports. */
+.textdiff__failed {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.textdiff__sheetgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.textdiff__sheet {
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-sunken);
+}
+
+.textdiff__sheet figcaption {
+  margin-bottom: 6px;
+}
+
+.textdiff__img {
+  display: block;
+  max-width: 100%;
+  width: auto;
+  max-height: 44vh;
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+
+/* A sheet that holds no page says so instead of leaving a hole: a dashed
+ * hairline marks the place the page would have taken. */
+.textdiff__empty {
+  margin: 0;
+  padding: 20px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 4px;
+  color: var(--text-2);
+  font-size: 12px;
+  text-align: center;
+}
+
+.textdiff__passages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The exports stand beside the close button; on a narrow dialog they wrap
+ * under it rather than squeezing the words of the buttons. */
+.textdiff__exports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-right: auto;
+}
+
+@media (max-width: 799px) {
+  .textdiff__sheetgrid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,6 +1,6 @@
 # Pro-Workflows A–Z — OpenPDF Studio
 
-Vollständiger Funktionsleitfaden (Stand: v0.21.0).
+Vollständiger Funktionsleitfaden (Stand: v0.22.0).
 
 ## Seiten-Organisation Pro & PDF-Zusammenführung
 
@@ -44,6 +44,23 @@ Formulare direkt auf dem Blatt ausfüllen oder eigene Text-, Kontroll-, Auswahl-
 Komplett netzwerkfreie Dokumentprüfung von gescannten Rechnungen bis zur gerichtsfesten Schwärzung.
 
 1. Starten Sie 'OCR' für gescannte Seiten: Die eingebauten Deutsch/Englisch-Sprachpakete erzeugen eine durchsuchbare PDF ohne Serverkontakt.
-2. Vergleichen Sie zwei PDF-Versionen im Modus 'PDFs vergleichen' nebeneinander oder mit Pixel-Differenz-Markierung.
-3. Ziehen Sie Schwärzungsboxen über sensible Daten: OpenPDF Studio schneidet Text aus dem Content-Stream und verifiziert gescannte Bildseiten per Pixel-OCR vor dem Export.
+2. Vergleichen Sie zwei PDF-Versionen im Modus 'PDFs vergleichen' nebeneinander, als Pixel-Überlagerung oder 'Wort für Wort': Jede Seite zeigt ihre Ähnlichkeit, jeder Absatz ist als hinzugefügt, entfernt oder geändert markiert.
+3. Exportieren Sie den Wortvergleich mit 'Markdown exportieren', 'JSON exportieren' oder 'PDF exportieren' als lokalen Diff-Bericht; ein angeklickter Absatz wird auf der Seite markiert.
+4. Ziehen Sie Schwärzungsboxen über sensible Daten: OpenPDF Studio schneidet Text aus dem Content-Stream und verifiziert gescannte Bildseiten per Pixel-OCR vor dem Export.
+
+## Formulare, die rechnen: Berechnungs- & Prüfskripte
+
+Die Berechnungs- und Prüfskripte eines AcroForm laufen beim Ausfüllen und im Export — in einem eigenen Sandbox-Interpreter ohne eval und ohne Netzwerkzugriff.
+
+1. Öffnen Sie ein Formular mit Rechenregeln (z. B. Summe, Durchschnitt oder Preis × Menge über AFSimple_Calculate): Berechnete Felder aktualisieren sich beim Ausfüllen und lassen sich nicht von Hand überschreiben.
+2. Lesen Sie die Gruppe 'Formularregeln' im Inspektor: Sie nennt Pflichtfelder, Werte außerhalb ihres Bereichs, Skripte, die nicht laufen, und Felder, die im Kreis rechnen; 'Zeigen' springt zum Feld.
+3. Ein Skript mit Befehlen, die der Sandbox fehlen, oder ein Lauf ohne Ende wird als 'Nicht gelaufen' benannt, und die Gruppe sagt mit einem Satz, warum — das Feld behält seinen Wert, die Werkbank hängt nicht.
+
+## Signaturen & Zeitstempel prüfen (PKCS#7)
+
+Integrität, Signatur, Zertifikatskette und Zeitstempel einer PDF-Signatur lokal per WebCrypto geprüft — ehrlich als 'Intakt', 'Verletzt' oder 'Nicht geprüft', nie als vertrauenswürdig.
+
+1. Öffnen Sie eine signierte PDF: Die Gruppe 'Signaturen' im Inspektor listet jede Signatur mit Integrität (Hash des ByteRange-Bereichs), Signatur (Prüfung der signierten Attribute), Hash-Verfahren, Unterzeichner, Zertifikat und Gültigkeit.
+2. Lesen Sie, wo das Zertifikat steht: 'Selbstsigniert' oder eine Kette mit ihren Ausstellern; fehlt ein Aussteller, wird er benannt. Es wird keine Vertrauens- und keine Sperrliste gefragt — kein Request verlässt den Rechner.
+3. Stimmt der Hash, aber die Signatur darüber hält nicht, bleibt die Integrität 'Nicht geprüft' mit diesem Grund — ebenso die Prägung eines Zeitstempels, dessen Token niemand signiert hat.
 

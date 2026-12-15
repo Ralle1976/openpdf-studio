@@ -1,44 +1,44 @@
 {
   "version": 1,
-  "manifestHash": "21c0d3343cffabc0e3602dc235c0881b6dbda2d6adc1ff11808c4849c0e36d2b",
-  "docsHash": "48423948495f0b87337ad6d1bad56e31087bda18433fbf956fedace0ce366ce6",
+  "manifestHash": "7a706063d1cfe87738b06b62628e59a112152ac22e014b6ce738d86586e1cfca",
+  "docsHash": "e217fc62eee7157335b588ed5c16432ef204d5ee1aacd30ac9978e4c1c648331",
   "videos": {
     "01": {
       "slug": "einstieg-seiten-organisieren",
-      "sourceHash": "216c37809439bc24aa1aec7e4617587d6464178026698ae2080c2d85e9961f93",
+      "sourceHash": "81d37bb2d648fa827f6b0b17d624375f4c05a00f638628cdc267b1292c708c95",
       "narrationHash": "633f18cc1e278cb593ded2c4414da0055732ebec5653ee7f559c69dcdff5c867",
       "producedAt": "2026-12-14T21:48:11.063Z"
     },
     "02": {
       "slug": "text-editieren-und-stempel",
-      "sourceHash": "ccf8f00d043e5667d92ef9ce2c37d4dc0ecd074a28b935644c9d44cd2bd58841",
+      "sourceHash": "d30cbe26329104fea283c7747bd9b1dc0ef51f13cca831d018860bdeafee55fa",
       "narrationHash": "ee438c120f5cc40dc170a2bdbafe6b6a6e2461750bee809ccb68388a037fa041",
       "producedAt": "2026-12-14T21:52:20.046Z"
     },
     "03": {
       "slug": "acroform-und-lesezeichen",
-      "sourceHash": "7c4f5c6a3e78d9ab20a2c0411bfc229b78b87b9c86938d01ee071b1e206072dd",
+      "sourceHash": "1fb4db6b95a434c0251e16d59020c2b1fb073983c6e29d75f0b2dddd46ebfc87",
       "narrationHash": "088e2286b4ac52f31ca332595df6ddd70a17bde0387b67d660048be5ded4c66b",
       "producedAt": "2026-12-14T22:06:39.384Z"
     },
     "04": {
       "slug": "zeichnen-messen-und-vergleich",
-      "sourceHash": "84b76707375454807f47878579362c828032e36408b66113cce11674d9358c39",
+      "sourceHash": "b787723ed949348dff5ae2900b8ae1a2d0a9755510f35e495155f869fdadfbdc",
       "narrationHash": "c541f3b1d59b3e9497deeb0613b1a754922be271041bed6e3da36d4e014e630d",
       "producedAt": "2026-12-14T21:58:24.736Z"
     },
     "05": {
       "slug": "ocr-und-echte-schwaerzung",
-      "sourceHash": "646a44b96f65dab693d29be5acacb573057e7313c6c371de0870d425c9b14035",
+      "sourceHash": "623ad32bef469647fafd9329bd22bb600f1eb200da70334affbde7694b9b1a98",
       "narrationHash": "c08f0eede4460ea39209bbca73b4f21c344ccc29c228496fec2dd88ac6172a33",
       "producedAt": "2026-12-14T22:01:06.657Z"
     },
     "06": {
       "slug": "export-pdfa-und-datenschutz",
-      "sourceHash": "78a23524ddea8d3756f67ab2245b1909ed99c880cb41e3448b28140628a691cc",
+      "sourceHash": "8a26a7d0c28de78a1ef23ad139df5a578d971ebce1760ce88b4185d47133204b",
       "narrationHash": "b392bff9c5a3908e832f53dd5e05c7ccff0babf2b0e67eda338cee518a4c004c",
       "producedAt": "2026-12-14T22:03:26.818Z"
     }
   },
-  "docsUpdatedAt": "2026-12-14T22:07:12.939Z"
+  "docsUpdatedAt": "2026-12-15T04:37:55.426Z"
 }

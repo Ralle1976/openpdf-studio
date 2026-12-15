@@ -43,6 +43,8 @@ Alle Anleitungen werden lokal gegen die gebaute App aufgezeichnet, einheitlich m
 - **Zeichnen, Messen, Stempel & Wasserzeichen** — Vektor-Markierungen, Freihand-Unterschriften, kalibrierte Längenmessung und lokalisierte Prüfstempel.
 - **AcroForm-Felder ausfüllen, bauen & Tab-Reihenfolge steuern** — Formulare direkt auf dem Blatt ausfüllen oder eigene Text-, Kontroll-, Auswahl-, Options- und Signaturfelder zeichnen.
 - **Lokales OCR, PDF-Vergleich, Schwärzung & PDF/A-Archivierung** — Komplett netzwerkfreie Dokumentprüfung von gescannten Rechnungen bis zur gerichtsfesten Schwärzung.
+- **Formulare, die rechnen: Berechnungs- & Prüfskripte** — Die Berechnungs- und Prüfskripte eines AcroForm laufen beim Ausfüllen und im Export — in einem eigenen Sandbox-Interpreter ohne eval und ohne Netzwerkzugriff.
+- **Signaturen & Zeitstempel prüfen (PKCS#7)** — Integrität, Signatur, Zertifikatskette und Zeitstempel einer PDF-Signatur lokal per WebCrypto geprüft — ehrlich als 'Intakt', 'Verletzt' oder 'Nicht geprüft', nie als vertrauenswürdig.
 
 → Vollständiger Fachleitfaden: [[Pro-Workflows]] · [[Tastenkuerzel]] · [[FAQ]]
 

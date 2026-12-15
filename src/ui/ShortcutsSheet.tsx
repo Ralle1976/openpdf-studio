@@ -79,7 +79,7 @@ export function ShortcutsSheet({ onClose }: ShortcutsSheetProps) {
                 <h4 className="guide__title">{t('Compare PDFs')}</h4>
                 <p className="guide__body">
                   {t(
-                    'Open Compare PDFs on Home to inspect two revisions side by side or via pixel overlay, with color-coded additions, removals and clickable change navigation.',
+                    'Open Compare PDFs on Home to inspect two revisions side by side, as a pixel overlay or word by word, and export the text differences as a report.',
                   )}
                 </p>
               </div>

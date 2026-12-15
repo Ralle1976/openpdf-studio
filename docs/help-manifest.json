@@ -4,7 +4,7 @@
   "repoUrl": "https://github.com/Ralle1976/openpdf-studio",
   "wikiUrl": "https://github.com/Ralle1976/openpdf-studio/wiki",
   "liveUrl": "https://openpdf.ralle1976.cloud",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "accentHex": "#9a3412",
   "taglineDe": "Lokale PDF-Werkbank direkt im Browser — inspizieren, Seiten organisieren, Text bearbeiten, AcroForms ausfüllen, OCR erkennen, pixelgeprüft schwärzen und exportieren ohne Cloud-Upload.",
   "quickstart": [
@@ -87,8 +87,27 @@
       "summaryDe": "Komplett netzwerkfreie Dokumentprüfung von gescannten Rechnungen bis zur gerichtsfesten Schwärzung.",
       "stepsDe": [
         "Starten Sie 'OCR' für gescannte Seiten: Die eingebauten Deutsch/Englisch-Sprachpakete erzeugen eine durchsuchbare PDF ohne Serverkontakt.",
-        "Vergleichen Sie zwei PDF-Versionen im Modus 'PDFs vergleichen' nebeneinander oder mit Pixel-Differenz-Markierung.",
+        "Vergleichen Sie zwei PDF-Versionen im Modus 'PDFs vergleichen' nebeneinander, als Pixel-Überlagerung oder 'Wort für Wort': Jede Seite zeigt ihre Ähnlichkeit, jeder Absatz ist als hinzugefügt, entfernt oder geändert markiert.",
+        "Exportieren Sie den Wortvergleich mit 'Markdown exportieren', 'JSON exportieren' oder 'PDF exportieren' als lokalen Diff-Bericht; ein angeklickter Absatz wird auf der Seite markiert.",
         "Ziehen Sie Schwärzungsboxen über sensible Daten: OpenPDF Studio schneidet Text aus dem Content-Stream und verifiziert gescannte Bildseiten per Pixel-OCR vor dem Export."
+      ]
+    },
+    {
+      "titleDe": "Formulare, die rechnen: Berechnungs- & Prüfskripte",
+      "summaryDe": "Die Berechnungs- und Prüfskripte eines AcroForm laufen beim Ausfüllen und im Export — in einem eigenen Sandbox-Interpreter ohne eval und ohne Netzwerkzugriff.",
+      "stepsDe": [
+        "Öffnen Sie ein Formular mit Rechenregeln (z. B. Summe, Durchschnitt oder Preis × Menge über AFSimple_Calculate): Berechnete Felder aktualisieren sich beim Ausfüllen und lassen sich nicht von Hand überschreiben.",
+        "Lesen Sie die Gruppe 'Formularregeln' im Inspektor: Sie nennt Pflichtfelder, Werte außerhalb ihres Bereichs, Skripte, die nicht laufen, und Felder, die im Kreis rechnen; 'Zeigen' springt zum Feld.",
+        "Ein Skript mit Befehlen, die der Sandbox fehlen, oder ein Lauf ohne Ende wird als 'Nicht gelaufen' benannt, und die Gruppe sagt mit einem Satz, warum — das Feld behält seinen Wert, die Werkbank hängt nicht."
+      ]
+    },
+    {
+      "titleDe": "Signaturen & Zeitstempel prüfen (PKCS#7)",
+      "summaryDe": "Integrität, Signatur, Zertifikatskette und Zeitstempel einer PDF-Signatur lokal per WebCrypto geprüft — ehrlich als 'Intakt', 'Verletzt' oder 'Nicht geprüft', nie als vertrauenswürdig.",
+      "stepsDe": [
+        "Öffnen Sie eine signierte PDF: Die Gruppe 'Signaturen' im Inspektor listet jede Signatur mit Integrität (Hash des ByteRange-Bereichs), Signatur (Prüfung der signierten Attribute), Hash-Verfahren, Unterzeichner, Zertifikat und Gültigkeit.",
+        "Lesen Sie, wo das Zertifikat steht: 'Selbstsigniert' oder eine Kette mit ihren Ausstellern; fehlt ein Aussteller, wird er benannt. Es wird keine Vertrauens- und keine Sperrliste gefragt — kein Request verlässt den Rechner.",
+        "Stimmt der Hash, aber die Signatur darüber hält nicht, bleibt die Integrität 'Nicht geprüft' mit diesem Grund — ebenso die Prägung eines Zeitstempels, dessen Token niemand signiert hat."
       ]
     }
   ],
@@ -227,6 +246,14 @@
     {
       "questionDe": "Kann ich ausfüllbare Formulare auch direkt fest einbrennen (Flatten)?",
       "answerDe": "Ja. Im Export-Panel wählen Sie frei, ob Formulare bearbeitbar bleiben oder mit ihren eingetragenen Werten fest in die Seite gebacken werden."
+    },
+    {
+      "questionDe": "Führt OpenPDF Studio das JavaScript aus PDF-Formularen aus?",
+      "answerDe": "Nur in einem eigenen Sandbox-Interpreter, nie im Browser selbst. Die Berechnungs- und Prüfskripte eines AcroForm (z. B. AFSimple_Calculate oder AFNumber_Format) laufen in einer Teilmenge der Sprache: eval, Function und Zugriffe auf Seite, Netzwerk oder Dateisystem gibt es dort nicht. Unbekannte Befehle werden abgelehnt, bevor ein Statement läuft, jeder Lauf stoppt an einem Budget von Schritten, Tiefe und Textgröße — das Feld behält in dem Fall seinen Wert."
+    },
+    {
+      "questionDe": "Bedeutet 'Intakt' bei einer Signatur, dass der Unterzeichner vertrauenswürdig ist?",
+      "answerDe": "Nein. 'Intakt' sagt nur: Der Hash der signierten Bytes stimmt mit dem Hash in der Signatur überein, und die Signatur darüber ist mit dem öffentlichen Schlüssel des Zertifikats in der Datei verifiziert. Wer das Zertifikat ausgestellt hat, ob es gesperrt wurde und ob der Unterzeichner der ist, den es nennt, prüft die Werkbank nicht: Es wird keine Vertrauens- und keine Sperrliste gefragt, sondern der Stand als 'Selbstsigniert' oder als Kette mit benanntem Aussteller angezeigt."
     },
     {
       "questionDe": "Wie bleiben Hilfe und Video-Anleitungen bei neuen Funktionen aktuell?",

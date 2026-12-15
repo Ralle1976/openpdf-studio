@@ -2,6 +2,7 @@ import type { JSX } from 'react';
 
 import { changedFields } from '../core/acroform';
 import type { BatesConfig } from '../core/bates';
+import { resolveForm, typedChange } from '../core/formCalc';
 import type { PdfMetadata } from '../core/metadata';
 import type { OutlineEntry } from '../core/outline';
 import type { PlacedField } from '../core/types';
@@ -9,10 +10,12 @@ import type { WatermarkConfig } from '../core/watermark';
 import { fieldEntries } from '../state/selectors';
 import type { BatesScope, DocumentState, SessionState } from '../state/types';
 import { BatesPanel } from './BatesPanel';
+import { FormCheckPanel } from './FormCheckPanel';
 import { FormPanel } from './FormPanel';
 import { InspectorGroup } from './InspectorGroup';
 import { MetadataPanel } from './MetadataPanel';
 import { OutlinePanel } from './OutlinePanel';
+import { SignaturesPanel } from './SignaturesPanel';
 import { WatermarkPanel } from './WatermarkPanel';
 
 interface DocumentPanelsProps {
@@ -93,15 +96,22 @@ export function DocumentPanels({
   onFocusField,
   onLocateField,
 }: DocumentPanelsProps): JSX.Element {
+  // The values with every calculation run.
+  const form = resolveForm(doc.formFields, doc.formValues);
+  // A field the form calculates shows its computed value and takes no typing.
+  const shown = doc.formFields.map((field) =>
+    form.calculated.has(field.name) ? { ...field, readOnly: true } : field,
+  );
+
   return (
     <>
       <InspectorGroup label="Form" open={doc.formFields.length > 0 || undefined}>
         <FormPanel
-          fields={doc.formFields}
-          values={doc.formValues}
-          changed={changedFields(doc.formFields, doc.formValues)}
+          fields={shown}
+          values={form.values}
+          changed={changedFields(doc.formFields, form.values)}
           flatten={state.flattenForms}
-          onChange={onFieldChange}
+          onChange={typedChange(form, onFieldChange)}
           onReset={onFieldReset}
           onResetAll={onResetAllFields}
           onFlatten={onFlattenForms}
@@ -123,6 +133,9 @@ export function DocumentPanels({
           pageSizes={doc.pageSizes}
         />
       </InspectorGroup>
+
+      <FormCheckPanel fields={doc.formFields} form={form} onLocateField={onLocateField} />
+      <SignaturesPanel doc={doc} onLocateField={onLocateField} />
 
       <InspectorGroup label="Bookmarks">
         <OutlinePanel

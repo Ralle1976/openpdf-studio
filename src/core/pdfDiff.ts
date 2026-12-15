@@ -96,7 +96,7 @@ export function groupSpansIntoLines(spans: readonly TextSpan[]): DiffLine[] {
     .filter((line) => line.text.length > 0);
 }
 
-function lcsMatches(left: readonly DiffLine[], right: readonly DiffLine[]): { i: number; j: number }[] {
+export function lcsMatches(left: readonly DiffLine[], right: readonly DiffLine[]): { i: number; j: number }[] {
   const m = left.length;
   const n = right.length;
   const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));

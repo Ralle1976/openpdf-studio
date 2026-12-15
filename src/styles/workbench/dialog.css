@@ -374,8 +374,11 @@
   gap: 4px;
 }
 
+/* The three ways of reading the compare; a narrow dialog wraps the third
+ * under the other two rather than cutting it. */
 .compare__modegroup {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 

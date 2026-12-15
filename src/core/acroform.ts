@@ -61,6 +61,23 @@ export interface FormWidget {
   onValue?: string;
 }
 
+/**
+ * The scripts a field carries (§11).
+ *
+ * Acrobat keeps them as the additional actions of the field: `/AA/C` runs when
+ * a field it reads changes, `/AA/V` when a typed value is committed, `/AA/F`
+ * after a calculation, `/AA/K` at every keystroke. The workbench runs the first
+ * three inside its sandbox and never the keystroke script.
+ */
+export interface FormScripts {
+  calculate?: string;
+  validate?: string;
+  format?: string;
+  keystroke?: string;
+  /** The place of the field in the calculation order the form names (`/CO`); left out when it names none. */
+  order?: number;
+}
+
 /** One field of the interactive form of a document. */
 export interface FormField {
   /** The fully qualified name of the field. */
@@ -96,6 +113,8 @@ export interface FormField {
    * flag is left out for them.
    */
   signed?: boolean;
+  /** The scripts of the field; left out when the file carries none for it. */
+  script?: FormScripts;
   /** The widgets of the field; empty when the field has none. */
   widgets: FormWidget[];
 }

@@ -1,0 +1,73 @@
+/*
+ * formcheck.css — the group of the rules of a form: what is empty, refused,
+ * not run or circling, each with the sentence of its rule.
+ *
+ * A status word is written in its status colour on the surface of the panel:
+ * warning 5.57:1, danger 4.79:1, both past AA for text. The colour is never
+ * the only sign — the word itself says what is wrong.
+ */
+
+.formcheck__list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.formcheck__item {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--warning);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+}
+
+.formcheck__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The status colours are for text: warning on the raised surface is 5.57:1. */
+.formcheck__kind {
+  flex: 0 0 auto;
+  color: var(--warning);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.formcheck__field {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.formcheck__locate {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+.formcheck__hint {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.formcheck__note {
+  margin: 8px 0 0;
+  color: var(--text-2);
+  font-size: 12px;
+}

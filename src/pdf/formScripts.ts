@@ -1,0 +1,122 @@
+/**
+ * Reading the scripts a form carries (§11).
+ *
+ * pdf-lib owns the format; this module turns the additional actions of a field
+ * into the text the sandbox runs. A script stands as a string in the file or
+ * as a stream — a long script is written as a stream, often compressed — and
+ * both are read the same way.
+ */
+import {
+  decodePDFRawStream,
+  PDFArray,
+  PDFDict,
+  PDFName,
+  PDFRawStream,
+  PDFRef,
+  PDFStream,
+  PDFString,
+} from '@cantoo/pdf-lib';
+import type { PDFAcroForm, PDFField, PDFObject } from '@cantoo/pdf-lib';
+
+import type { FormScripts } from '../core/acroform';
+
+/**
+ * What a dictionary carries under a name, with a reference followed.
+ *
+ * The `lookupMaybe` of pdf-lib throws where the entry is of another type than
+ * the one asked for. A file may carry anything under a key: an entry of the
+ * wrong sort names nothing here, and never keeps the document from opening.
+ */
+function entryOf(dict: PDFDict, name: string): PDFObject | undefined {
+  const entry = dict.get(PDFName.of(name));
+  return entry instanceof PDFRef ? dict.context.lookup(entry) : entry;
+}
+
+/** The entry of a dictionary as a dictionary; undefined where it carries none, or something else. */
+function dictOf(dict: PDFDict, name: string): PDFDict | undefined {
+  const entry = entryOf(dict, name);
+  return entry instanceof PDFDict ? entry : undefined;
+}
+
+/**
+ * The places of the fields in the calculation order the form names.
+ *
+ * `/CO` lists the fields whose calculation runs after the others, in the order
+ * the author of the form wanted them calculated. It names the fields by their
+ * dictionaries, so the places are keyed by the object number of the field.
+ */
+export function calculationOrderOf(acroForm: PDFAcroForm): Map<number, number> {
+  const named = entryOf(acroForm.dict, 'CO');
+  if (!(named instanceof PDFArray)) return new Map();
+  const places = new Map<number, number>();
+  for (let index = 0; index < named.size(); index += 1) {
+    const entry = named.get(index);
+    if (entry instanceof PDFRef) places.set(entry.objectNumber, index);
+  }
+  return places;
+}
+
+/**
+ * The scripts of a field; undefined when the file carries none for it.
+ *
+ * The additional actions stand on the field or — where the field and its one
+ * widget are two dictionaries — on the widget, and the widget is asked only
+ * where the field says nothing. A script the file cannot hand over as text
+ * names nothing: the field keeps the other scripts it carries.
+ */
+export function scriptsOf(
+  field: PDFField,
+  order: ReadonlyMap<number, number>,
+): FormScripts | undefined {
+  const fieldActions = dictOf(field.acroField.dict, 'AA');
+  const widgetActions = field.acroField
+    .getWidgets()
+    .map((widget) => dictOf(widget.dict, 'AA'))
+    .find((actions) => actions !== undefined);
+  const actions = fieldActions ?? widgetActions;
+  if (!actions) return undefined;
+
+  const scripts: FormScripts = {};
+  const calculate = scriptOf(actions, 'C');
+  if (calculate !== undefined) scripts.calculate = calculate;
+  const validate = scriptOf(actions, 'V');
+  if (validate !== undefined) scripts.validate = validate;
+  const format = scriptOf(actions, 'F');
+  if (format !== undefined) scripts.format = format;
+  const keystroke = scriptOf(actions, 'K');
+  if (keystroke !== undefined) scripts.keystroke = keystroke;
+
+  const place = order.get(field.ref.objectNumber);
+  if (place !== undefined) scripts.order = place;
+  return Object.keys(scripts).length > 0 ? scripts : undefined;
+}
+
+/** The text of one action of the field, by the letter it stands under. */
+function scriptOf(actions: PDFDict, key: string): string | undefined {
+  const action = dictOf(actions, key);
+  if (!action) return undefined;
+  const entry = action.lookup(PDFName.of('JS'));
+  if (!(entry instanceof PDFString) && !(entry instanceof PDFStream)) return undefined;
+  return textOfJavaScript(entry);
+}
+
+/**
+ * The words of the `/JS` entry of an action.
+ *
+ * A string is taken as it is decoded. A stream is the script itself: an
+ * uncompressed one is decoded by the flate of pdf-lib, a raw one carries its
+ * bytes as they are. A stream that names a file of its own is not read — the
+ * workbench opens no file but the one the user chose — and one whose filter
+ * pdf-lib does not decode, or whose bytes are broken, names no script.
+ */
+function textOfJavaScript(entry: PDFString | PDFStream): string | undefined {
+  if (entry instanceof PDFString) return entry.decodeText();
+  if (entry.dict.has(PDFName.of('F'))) return undefined;
+  try {
+    const bytes =
+      entry instanceof PDFRawStream ? decodePDFRawStream(entry).decode() : entry.getContents();
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return undefined;
+  }
+}

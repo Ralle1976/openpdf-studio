@@ -17,7 +17,6 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   ClearTrashIcon,
-  CompareIcon,
   CropIcon,
   CursorHandIcon,
   DropdownFieldIcon,
@@ -30,7 +29,6 @@ import {
   HighlightIcon,
   InfoTabIcon,
   MergeIcon,
-  OcrIcon,
   PrintIcon,
   RadioFieldIcon,
   RedactIcon,
@@ -57,6 +55,7 @@ import {
   ZoomOutIcon,
 } from './icons';
 import { LocaleSwitch, useLocale, useWords } from './locale';
+import { ToolbarCompareGroup } from './ToolbarCompareGroup';
 import { DeleteIcon, DuplicateIcon, MoveDownIcon, MoveUpIcon, RotateBackIcon, RotateForwardIcon } from './railIcons';
 import { fillWords } from './words';
 
@@ -812,47 +811,12 @@ export function Toolbar({
                 </button>
               </div>
 
-              {(onCompare || onOcr || onTemplates) && (
-                <div className="toolbar__group">
-                  {onCompare && (
-                    <button
-                      type="button"
-                      className="btn toolbar__btn"
-                      aria-label={t('Compare PDFs')}
-                      title={t('Compare PDFs')}
-                      onClick={onCompare}
-                    >
-                      <CompareIcon />
-                      <span className="toolbar__btnlabel">{t('Compare')}</span>
-                    </button>
-                  )}
-                  {onOcr && (
-                    <button
-                      type="button"
-                      className="btn toolbar__btn"
-                      aria-label={t('Recognize text (OCR)')}
-                      title={t('Recognize text (OCR)')}
-                      disabled={!ready}
-                      onClick={onOcr}
-                    >
-                      <OcrIcon />
-                      <span className="toolbar__btnlabel">{t('OCR')}</span>
-                    </button>
-                  )}
-                  {onTemplates && (
-                    <button
-                      type="button"
-                      className="btn toolbar__btn"
-                      aria-label={t('Examples & Demo Documents')}
-                      title={t('Examples & Demo Documents')}
-                      onClick={onTemplates}
-                    >
-                      <TemplatesIcon />
-                      <span className="toolbar__btnlabel">{t('Demo PDFs')}</span>
-                    </button>
-                  )}
-                </div>
-              )}
+              <ToolbarCompareGroup
+                ready={ready}
+                onCompare={onCompare}
+                onOcr={onOcr}
+                onTemplates={onTemplates}
+              />
             </>
           )}
 
@@ -1148,47 +1112,12 @@ export function Toolbar({
                 </button>
               </div>
 
-              {(onCompare || onOcr || onTemplates) && (
-                <div className="toolbar__group">
-                  {onCompare && (
-                    <button
-                      type="button"
-                      className="btn toolbar__btn"
-                      aria-label={t('Compare PDFs')}
-                      title={t('Compare PDFs')}
-                      onClick={onCompare}
-                    >
-                      <CompareIcon />
-                      <span className="toolbar__btnlabel">{t('Compare')}</span>
-                    </button>
-                  )}
-                  {onOcr && (
-                    <button
-                      type="button"
-                      className="btn toolbar__btn"
-                      aria-label={t('Recognize text (OCR)')}
-                      title={t('Recognize text (OCR)')}
-                      disabled={!ready}
-                      onClick={onOcr}
-                    >
-                      <OcrIcon />
-                      <span className="toolbar__btnlabel">{t('OCR')}</span>
-                    </button>
-                  )}
-                  {onTemplates && (
-                    <button
-                      type="button"
-                      className="btn toolbar__btn"
-                      aria-label={t('Examples & Demo Documents')}
-                      title={t('Examples & Demo Documents')}
-                      onClick={onTemplates}
-                    >
-                      <TemplatesIcon />
-                      <span className="toolbar__btnlabel">{t('Demo PDFs')}</span>
-                    </button>
-                  )}
-                </div>
-              )}
+              <ToolbarCompareGroup
+                ready={ready}
+                onCompare={onCompare}
+                onOcr={onOcr}
+                onTemplates={onTemplates}
+              />
               {onInsertBlankPage &&
                 onInsertImages &&
                 onReplacePageFromPdf &&

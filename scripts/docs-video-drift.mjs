@@ -17,10 +17,21 @@ function sha256Text(text) {
   return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
+/**
+ * The digest of a file, taken over its text and not over its bytes.
+ *
+ * A checkout on Windows ends the lines of a text file with a carriage return
+ * and one on Linux does not: the same file then has two digests, and a video
+ * stamped on one desk reads as stale on the other although nothing in it
+ * changed. The endings are made one before the digest is taken. A file with a
+ * NUL byte is not text and is digested as it stands.
+ */
 function sha256File(relPath) {
   const full = path.join(ROOT, relPath);
   if (!fs.existsSync(full)) return 'MISSING';
-  return crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+  const bytes = fs.readFileSync(full);
+  if (bytes.includes(0)) return crypto.createHash('sha256').update(bytes).digest('hex');
+  return sha256Text(bytes.toString('utf8').replace(/\r\n/g, '\n'));
 }
 
 function computeDocsHash() {

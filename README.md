@@ -69,8 +69,20 @@ with 6 studio-voiced walkthrough videos in `Help & Videos` (monitored by
   a hand, configure names, options, defaults and required flags in the panel, and
   reorder the AcroForm **tab order** with 1..N page badges and persisted `/AcroForm` +
   `/Annots` `/Tabs /A` output
-- **Compare PDFs**: inspect two PDF revisions side by side or with a pixel difference
-  overlay and clickable per-page change navigation
+- **Compare PDFs**: inspect two PDF revisions side by side, as a pixel difference
+  overlay or **word by word** — each page with its similarity, the passages marked as
+  added, removed or changed, a chosen passage marked on the sheet, and a diff report
+  exported locally as Markdown, JSON or PDF
+- **Run the scripts of a form**: the calculation scripts a document carries
+  (`AFSimple_Calculate`, `AFNumber_Format`, arithmetic over other fields, …) run as a
+  field is filled and once more for the export, in a sandbox of the workbench's own that
+  knows a subset of the language and refuses the rest before a statement runs — no
+  `eval`; a field that must be filled, a value outside its range or a script that stops
+  is named in the *Form rules* group
+- **Inspect signatures**: the `/ByteRange` and `/Contents` of every signature are read,
+  the digest of the signed bytes is computed and the signature is verified with the key
+  of the certificate in the file, through WebCrypto and without a request — reported as
+  *intact*, *broken* or *not checked* with its reason, and never as *trusted*
 - **Local offline OCR**: recognize text on scanned PDFs client-side via bundled
   same-origin `tesseract.js` language packs (`eng` + `deu`) and download or open a
   searchable PDF without uploading any page

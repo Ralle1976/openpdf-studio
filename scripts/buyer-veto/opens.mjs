@@ -5,7 +5,7 @@
  * file is dropped on the page, and the page has to take the drop, open what
  * can be opened and refuse what cannot be opened.
  */
-import { dropFile, dropsTaken, fileOnDisk, placeOf, watchDrops } from './harness.mjs';
+import { dropFile, dropsTaken, fileOnDisk, reachOf, watchDrops } from './harness.mjs';
 
 /** The number of documents the workbench holds. */
 function documentCount(page) {
@@ -29,7 +29,7 @@ export async function firstScreen(report, { browser, base, sample, scratch }) {
       Buffer.from('A text file that carries the name of a PDF.'),
       'text/plain',
     );
-    const area = await placeOf(page.getByLabel('Drop a PDF here or choose a file'));
+    const area = await reachOf(page.getByLabel('Drop a PDF here or choose a file'));
 
     await report.check('a PDF dropped on the first screen opens it', async () => {
       await dropFile(context, page, pdf, area.x, area.y);
@@ -54,7 +54,7 @@ export async function firstScreen(report, { browser, base, sample, scratch }) {
 
     await report.check('a file that is not a PDF, dropped on the open workbench, is refused by name', async () => {
       const before = await documentCount(page);
-      const sheet = await placeOf(page.locator('.sheet__canvas').first());
+      const sheet = await reachOf(page.locator('.sheet__canvas').first());
       await dropFile(context, page, text, sheet.x, sheet.y);
       await page.locator('.banner').waitFor({ timeout: 10000 });
       const message = (await page.locator('.banner').textContent()) ?? '';
@@ -90,7 +90,7 @@ export async function openWorkbench(report, { browser, base, sample, scratch }) 
 
     await report.check('a PDF dropped on the open workbench opens and becomes the working document', async () => {
       const before = await documentCount(page);
-      const sheet = await placeOf(page.locator('.sheet__canvas').first());
+      const sheet = await reachOf(page.locator('.sheet__canvas').first());
       await dropFile(context, page, pdf, sheet.x, sheet.y);
       await page.waitForFunction(
         (count) => document.querySelectorAll('[aria-label="Open documents"] li').length > count,
@@ -117,7 +117,7 @@ export async function openWorkbench(report, { browser, base, sample, scratch }) 
       await page.getByRole('button', { name: 'Extract pages' }).click();
       await page.waitForSelector('.dialog__panel');
       const before = await documentCount(page);
-      const sheet = await placeOf(page.locator('.sheet__canvas').first());
+      const sheet = await reachOf(page.locator('.sheet__canvas').first());
       const other = fileOnDisk(scratch, 'third.pdf', sample, 'application/pdf');
       await dropFile(context, page, other, sheet.x, sheet.y);
       await page.waitForTimeout(1200);

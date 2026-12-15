@@ -1,0 +1,137 @@
+/*
+ * signatures.css — the group of the signatures of a document: what is intact,
+ * what is broken and what was not checked, each with its sentence (§11.5).
+ *
+ * The status colours are for text on the surface of the panel: success 5.38:1,
+ * warning 5.57:1, danger 4.79:1, all past AA for text. The colour is never
+ * the only sign — the word itself says what the check found.
+ */
+
+.signatures__list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.signatures__item {
+  display: grid;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--warning);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+}
+
+.signatures__item--ok {
+  border-left-color: var(--success);
+}
+
+.signatures__item--bad {
+  border-left-color: var(--danger);
+}
+
+.signatures__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.signatures__kind {
+  flex: 0 0 auto;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.signatures__field {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.signatures__locate {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+.signatures__rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.signatures__row {
+  display: contents;
+}
+
+.signatures__name {
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.signatures__value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-1);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.signatures__status {
+  flex: 0 0 auto;
+  font-weight: 600;
+}
+
+.signatures__status--ok {
+  color: var(--success);
+}
+
+.signatures__status--bad {
+  color: var(--danger);
+}
+
+.signatures__status--warn {
+  color: var(--warning);
+}
+
+.signatures__status--none {
+  color: var(--text-3);
+}
+
+/* A sentence takes the rest of the row of its own, under the word it explains. */
+.signatures__why {
+  flex: 1 1 100%;
+  color: var(--text-2);
+}
+
+.signatures__mono {
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.signatures__note {
+  margin: 8px 0 0;
+  color: var(--text-2);
+  font-size: 12px;
+}
