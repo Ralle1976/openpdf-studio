@@ -37,12 +37,12 @@ Alle Video-Walkthroughs sind mit derselben Studio-Stimme (**Orus**, 48 kHz Stere
 
 ## 04 · Zeichenwerkzeuge, kalibriertes Messen & PDF-Vergleich
 
-- **Kategorie:** 4. Zeichnen & Vergleich · **Dauer:** ca. 45 Sek.
-- **Inhalt:** Pfeile, Ellipsen und Freihand-Skizzen zeichnen, Baupläne mit eigenem Maßstab vermessen und zwei PDF-Revisionen visuell vergleichen.
+- **Kategorie:** 4. Zeichnen & Vergleich · **Dauer:** ca. 60 Sek.
+- **Inhalt:** Pfeile, Ellipsen und Freihand-Skizzen zeichnen, Baupläne mit eigenem Maßstab vermessen und zwei PDF-Revisionen visuell vergleichen. Der Textvergleich 'Wort für Wort' markiert hinzugefügte, entfernte und geänderte Stellen und exportiert das Ergebnis als Diff-Bericht in Markdown, JSON oder PDF.
 - **Online abspielen:** [In der Online-Hilfe öffnen](https://openpdf.ralle1976.cloud/hilfe.html#video-04) · [MP4 direkt](https://openpdf.ralle1976.cloud/videos/04-zeichnen-messen-und-vergleich.mp4) · [WebM direkt](https://openpdf.ralle1976.cloud/videos/04-zeichnen-messen-und-vergleich.webm)
 - **Überwachte Quellmodule (Auto-Drift):** `src/core/drawing.ts`, `src/core/measure.ts`, `src/ui/DrawMeasureOverlay.tsx`, `src/ui/CompareDialog.tsx`
 
-> **Gesprochener Leitfaden (Orus):** Für technische Pläne und Vertragsprüfungen stehen Ihnen präzise Zeichen-, Mess- und Vergleichswerkzeuge zur Verfügung. Platzieren Sie Linien, Pfeile, Ellipsen oder freie Markierungen mit frei wählbarer Farbe und Linienstärke. Mit dem kalibrierten Messwerkzeug ziehen Sie zwischen zwei Punkten auf der Seite und lesen die reale Entfernung direkt in Millimetern, Zentimetern oder im eingestellten Planmaßstab ab. Möchten Sie zwei Revisionen eines Vertrages prüfen, öffnet PDFs vergleichen beide Fassungen nebeneinander oder als Pixel-Differenz-Ansicht und springt per Klick direkt auf jede geänderte Seite.
+> **Gesprochener Leitfaden (Orus):** Für technische Pläne und Vertragsprüfungen stehen Ihnen präzise Zeichen-, Mess- und Vergleichswerkzeuge zur Verfügung. Platzieren Sie Linien, Pfeile, Ellipsen oder freie Markierungen mit frei wählbarer Farbe und Linienstärke. Mit dem kalibrierten Messwerkzeug ziehen Sie zwischen zwei Punkten auf der Seite und lesen die reale Entfernung direkt in Millimetern, Zentimetern oder im eingestellten Planmaßstab ab. Möchten Sie zwei Revisionen eines Vertrages prüfen, öffnet PDFs vergleichen beide Fassungen nebeneinander oder als Pixel-Differenz-Ansicht und springt per Klick direkt auf jede geänderte Seite. Der Modus 'Wort für Wort' vergleicht den Text beider Fassungen Seite für Seite, markiert hinzugefügte, entfernte und geänderte Stellen und exportiert den Vergleich lokal als Diff-Bericht in Markdown, JSON oder PDF.
 
 ---
 

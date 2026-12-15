@@ -204,6 +204,13 @@ def run_04(page: Page, base_url: str) -> None:
     if overlay_btn.count() > 0:
         glide_click(page, overlay_btn.first, dwell=3.8)
 
+    words_btn = page.locator(".dialog button", has_text="Wort für Wort")
+    if words_btn.count() > 0:
+        glide_click(page, words_btn.first, dwell=5.0)
+        hit_btn = page.locator(".dialog .compare__hitbtn")
+        if hit_btn.count() > 0:
+            glide_click(page, hit_btn.first, dwell=8.0)
+
 
 def run_05(page: Page, base_url: str) -> None:
     """05 - Lokales Offline-OCR & gepruefte Null-Treffer-Schwaerzung."""

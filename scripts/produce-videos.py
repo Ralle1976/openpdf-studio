@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import importlib.util
 import json
 import os
@@ -66,7 +67,12 @@ def wait_for_http(url: str, timeout_s: float = 20.0) -> None:
 
 
 def make_tts(text: str, pcm_path: Path, wav_norm_path: Path, force_audio: bool = False) -> float:
-    if not force_audio and wav_norm_path.exists() and wav_norm_path.stat().st_size > 10000:
+    # A cached track may only speak the text it was made from: a changed
+    # narration must not keep the audio of the old one.
+    text_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    hash_path = wav_norm_path.with_suffix(".sha256")
+    cached = hash_path.exists() and hash_path.read_text(encoding="utf-8").strip() == text_hash
+    if not force_audio and cached and wav_norm_path.exists() and wav_norm_path.stat().st_size > 10000:
         with av.open(str(wav_norm_path)) as c:
             return float(c.duration / av.time_base)
 
@@ -110,7 +116,9 @@ def make_tts(text: str, pcm_path: Path, wav_norm_path: Path, force_audio: bool =
                     stderr=subprocess.DEVNULL,
                 )
                 with av.open(str(wav_norm_path)) as c:
-                    return float(c.duration / av.time_base)
+                    duration = float(c.duration / av.time_base)
+                hash_path.write_text(text_hash, encoding="utf-8")
+                return duration
             except Exception as exc:
                 last_err = exc
                 time.sleep(2 + attempt * 2)

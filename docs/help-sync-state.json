@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "manifestHash": "7a706063d1cfe87738b06b62628e59a112152ac22e014b6ce738d86586e1cfca",
-  "docsHash": "e217fc62eee7157335b588ed5c16432ef204d5ee1aacd30ac9978e4c1c648331",
+  "manifestHash": "7011451f0ed7ffc7bedf28ca39682cdd2545525bf6a1ed95505f8c3480407861",
+  "docsHash": "0211916ab4b32cab7e6201096f0bbb072a90031408593877c25acbb6c4dc2aa7",
   "videos": {
     "01": {
       "slug": "einstieg-seiten-organisieren",
@@ -40,5 +40,5 @@
       "producedAt": "2026-12-14T22:03:26.818Z"
     }
   },
-  "docsUpdatedAt": "2026-12-15T04:37:55.426Z"
+  "docsUpdatedAt": "2026-12-15T05:33:52.018Z"
 }

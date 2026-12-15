@@ -176,8 +176,8 @@
       "categoryLabelDe": "4. Zeichnen & Vergleich",
       "titleDe": "Zeichenwerkzeuge, kalibriertes Messen & PDF-Vergleich",
       "titleEn": "Drawing Markup, Calibrated Measure & PDF Compare",
-      "summaryDe": "Pfeile, Ellipsen und Freihand-Skizzen zeichnen, Baupläne mit eigenem Maßstab vermessen und zwei PDF-Revisionen visuell vergleichen.",
-      "durationLabel": "ca. 45 Sek.",
+      "summaryDe": "Pfeile, Ellipsen und Freihand-Skizzen zeichnen, Baupläne mit eigenem Maßstab vermessen und zwei PDF-Revisionen visuell vergleichen. Der Textvergleich 'Wort für Wort' markiert hinzugefügte, entfernte und geänderte Stellen und exportiert das Ergebnis als Diff-Bericht in Markdown, JSON oder PDF.",
+      "durationLabel": "ca. 60 Sek.",
       "targetAction": "open-compare-demo",
       "watchedSourcePaths": [
         "src/core/drawing.ts",
@@ -185,7 +185,7 @@
         "src/ui/DrawMeasureOverlay.tsx",
         "src/ui/CompareDialog.tsx"
       ],
-      "narrationDe": "Für technische Pläne und Vertragsprüfungen stehen Ihnen präzise Zeichen-, Mess- und Vergleichswerkzeuge zur Verfügung. Platzieren Sie Linien, Pfeile, Ellipsen oder freie Markierungen mit frei wählbarer Farbe und Linienstärke. Mit dem kalibrierten Messwerkzeug ziehen Sie zwischen zwei Punkten auf der Seite und lesen die reale Entfernung direkt in Millimetern, Zentimetern oder im eingestellten Planmaßstab ab. Möchten Sie zwei Revisionen eines Vertrages prüfen, öffnet PDFs vergleichen beide Fassungen nebeneinander oder als Pixel-Differenz-Ansicht und springt per Klick direkt auf jede geänderte Seite."
+      "narrationDe": "Für technische Pläne und Vertragsprüfungen stehen Ihnen präzise Zeichen-, Mess- und Vergleichswerkzeuge zur Verfügung. Platzieren Sie Linien, Pfeile, Ellipsen oder freie Markierungen mit frei wählbarer Farbe und Linienstärke. Mit dem kalibrierten Messwerkzeug ziehen Sie zwischen zwei Punkten auf der Seite und lesen die reale Entfernung direkt in Millimetern, Zentimetern oder im eingestellten Planmaßstab ab. Möchten Sie zwei Revisionen eines Vertrages prüfen, öffnet PDFs vergleichen beide Fassungen nebeneinander oder als Pixel-Differenz-Ansicht und springt per Klick direkt auf jede geänderte Seite. Der Modus 'Wort für Wort' vergleicht den Text beider Fassungen Seite für Seite, markiert hinzugefügte, entfernte und geänderte Stellen und exportiert den Vergleich lokal als Diff-Bericht in Markdown, JSON oder PDF."
     },
     {
       "id": "05",
