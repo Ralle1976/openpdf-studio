@@ -1699,4 +1699,14 @@ edit, and the kept work of a document does not carry it.
      the ribbon needs the lines it needed.
    - Next and previous page go on page by page in both ways (§3).
 
-4. **Module Hygiene:** New `src/` modules stay concise (`<= 350 LOC`) and every new acceptance ID (`AT-*`) lands atomically with deterministic tests in `docs/ACCEPTANCE_TESTS.md`.
+4. **Status Bar Spread Indicator (`src/core/spread.ts`, `src/ui/StatusBar.tsx`,
+   `src/styles/workbench/narrow.css`):**
+   - While two pages are shown, the measure strip reports the visible spread pair
+     (`Pages {a}–{b} / {m}`, DE `Seiten {a}–{b} von {m}`) when two pages lie beside
+     each other, or the lone page (`Page {n} / {m}`, DE `Seite {n} von {m}`) for a
+     cover or trailing page, excluding deleted pages.
+   - Alongside it, `spread-indicator` shows `Spread {n} / {m}` (DE `Doppelseite {n} von {m}`)
+     at desktop widths (`>= 800 px`) and hides cleanly on narrow viewports so the
+     mobile status bar never wraps or overflows.
+
+5. **Module Hygiene:** New `src/` modules stay concise (`<= 350 LOC`) and every new acceptance ID (`AT-*`) lands atomically with deterministic tests in `docs/ACCEPTANCE_TESTS.md`.

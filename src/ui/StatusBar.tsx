@@ -1,6 +1,7 @@
 import { formatBytes } from '../core/format';
 import { KEPT_TEXT } from '../core/keep';
 import { paperName } from '../core/paper';
+import { spreadStatus } from '../core/spread';
 import type { KeepWarning } from '../state/keepRecord';
 import { ShieldLocalIcon } from './icons';
 import { useWords } from './locale';
@@ -23,9 +24,25 @@ interface StatusBarProps {
   hint?: string | null;
   /** Current zoom percentage. */
   zoom?: number;
+  /** Two-page book view is active (§12). */
+  twoPages?: boolean;
+  /** First page stands alone in two-page book view (§12). */
+  coverPage?: boolean;
   exportRunning?: boolean;
   exportProgress?: { current: number; total: number; label: string } | null;
   onCancelExport?: () => void;
+}
+
+/** 0-based index of `activePosition` among non-deleted pages, or -1 if deleted/missing. */
+function visiblePageIndex(doc: DocumentState | null, activePosition: number): number {
+  if (!doc) return -1;
+  let seen = 0;
+  for (let i = 0; i < doc.order.length; i += 1) {
+    if (doc.order[i]!.deleted) continue;
+    if (i === activePosition) return seen;
+    seen += 1;
+  }
+  return -1;
 }
 
 /**
@@ -43,6 +60,8 @@ export function StatusBar({
   warning = null,
   hint,
   zoom,
+  twoPages = false,
+  coverPage = false,
   exportRunning = false,
   exportProgress = null,
   onCancelExport,
@@ -51,6 +70,9 @@ export function StatusBar({
   const sourceIndex = doc ? doc.order[activePosition]?.sourceIndex : undefined;
   const size = sourceIndex === undefined ? undefined : doc?.pageSizes[sourceIndex];
   const format = size ? paperName(size.width, size.height) : null;
+  const visibleIndex = visiblePageIndex(doc, activePosition);
+  const spread = twoPages && doc && visibleIndex >= 0 ? spreadStatus(visibleIndex, totalPages, coverPage) : null;
+  const activeNumber = visibleIndex >= 0 ? visibleIndex + 1 : activePosition + 1;
 
   return (
     <footer className="status" role="status" aria-label={t('Status bar')}>
@@ -117,8 +139,22 @@ export function StatusBar({
       {doc && (
         <span className="status__measure num" data-testid="measure-strip">
           <span data-testid="active-page">
-            {fillWords(t, 'Page {n} / {m}', { n: activePosition + 1, m: totalPages })}
+            {spread && spread.pages.length === 2
+              ? fillWords(t, 'Pages {a}–{b} / {m}', {
+                  a: spread.pages[0],
+                  b: spread.pages[1],
+                  m: totalPages,
+                })
+              : fillWords(t, 'Page {n} / {m}', { n: activeNumber, m: totalPages })}
           </span>
+          {spread && (
+            <>
+              <span className="status__spread-sep" aria-hidden="true"> · </span>
+              <span className="status__spread" data-testid="spread-indicator">
+                {fillWords(t, 'Spread {n} / {m}', { n: spread.index, m: spread.total })}
+              </span>
+            </>
+          )}
           {size && (
             <>
               <span aria-hidden="true"> · </span>

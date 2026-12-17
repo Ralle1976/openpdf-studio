@@ -33,3 +33,28 @@ export function spreadLines(count: number, cover: boolean): number[][] {
   }
   return lines;
 }
+
+/** What the status bar reports for a visible page in two-page book view (§12). */
+export interface SpreadStatus {
+  /** 1-based visible page numbers in the spread (one when alone, two in a pair). */
+  pages: [number] | [number, number];
+  /** 1-based index of the active spread across the shown pages. */
+  index: number;
+  /** Total number of spreads across the shown pages. */
+  total: number;
+}
+
+/**
+ * The spread containing the 0-based visible `page` among `count` shown pages,
+ * or `null` when out of range.
+ */
+export function spreadStatus(page: number, count: number, cover: boolean): SpreadStatus | null {
+  if (count <= 0 || page < 0 || page >= count) return null;
+  const lines = spreadLines(count, cover);
+  const at = lines.findIndex((line) => line.includes(page));
+  if (at < 0) return null;
+  const line = lines[at]!;
+  const pages: [number] | [number, number] =
+    line.length === 2 ? [line[0]! + 1, line[1]! + 1] : [line[0]! + 1];
+  return { pages, index: at + 1, total: lines.length };
+}

@@ -10,6 +10,7 @@ import type { PageBox } from '../../src/core/frame';
 import { railPages } from '../../src/state/selectors';
 import type { DocumentState } from '../../src/state/types';
 import { EmptyState } from '../../src/ui/EmptyState';
+import { LocaleProvider } from '../../src/ui/locale';
 import { PageRail } from '../../src/ui/PageRail';
 import { ShortcutsSheet } from '../../src/ui/ShortcutsSheet';
 import { StatusBar } from '../../src/ui/StatusBar';
@@ -145,6 +146,63 @@ describe('the status bar', () => {
 
     rerender(<StatusBar doc={doc} activePosition={0} totalPages={3} dirty />);
     expect(screen.getByTestId('dirty-indicator')).toBeTruthy();
+  });
+
+  it('AT-Y12 shows the spread page range and spread count in EN and DE when two-page view is active', () => {
+    const order = makeOrder(6);
+    const doc = {
+      ...makeDocState(),
+      pageCount: 6,
+      pageSizes: Array.from({ length: 6 }, () => ({ width: 595, height: 842 })),
+      order,
+      initial: { ...makeDocState().initial, order },
+    };
+
+    const { rerender } = render(
+      <StatusBar doc={doc} activePosition={0} totalPages={6} dirty={false} twoPages={false} />,
+    );
+    expect(screen.getByTestId('active-page').textContent).toBe('Page 1 / 6');
+    expect(screen.queryByTestId('spread-indicator')).toBeNull();
+
+    // Two-page view without cover: pages 1 and 2 share spread 1 / 3.
+    rerender(
+      <StatusBar doc={doc} activePosition={1} totalPages={6} dirty={false} twoPages coverPage={false} />,
+    );
+    expect(screen.getByTestId('active-page').textContent).toBe('Pages 1–2 / 6');
+    expect(screen.getByTestId('spread-indicator').textContent).toBe('Spread 1 / 3');
+
+    // With cover on: page 1 stands alone on spread 1 / 4, pages 2–3 on spread 2 / 4, page 6 alone on 4 / 4.
+    rerender(
+      <StatusBar doc={doc} activePosition={0} totalPages={6} dirty={false} twoPages coverPage />,
+    );
+    expect(screen.getByTestId('active-page').textContent).toBe('Page 1 / 6');
+    expect(screen.getByTestId('spread-indicator').textContent).toBe('Spread 1 / 4');
+
+    rerender(
+      <StatusBar doc={doc} activePosition={5} totalPages={6} dirty={false} twoPages coverPage />,
+    );
+    expect(screen.getByTestId('active-page').textContent).toBe('Page 6 / 6');
+    expect(screen.getByTestId('spread-indicator').textContent).toBe('Spread 4 / 4');
+
+    // Deleted page 2 shifts active position 2 (page 3) to visible index 1 -> Pages 1–2 / 5, Spread 1 / 3.
+    const withDeleted = {
+      ...doc,
+      order: doc.order.map((entry, i) => (i === 1 ? { ...entry, deleted: true } : entry)),
+    };
+    rerender(
+      <StatusBar doc={withDeleted} activePosition={2} totalPages={5} dirty={false} twoPages coverPage={false} />,
+    );
+    expect(screen.getByTestId('active-page').textContent).toBe('Pages 1–2 / 5');
+    expect(screen.getByTestId('spread-indicator').textContent).toBe('Spread 1 / 3');
+
+    // German localization.
+    rerender(
+      <LocaleProvider storage={{ getItem: () => 'de', setItem: () => undefined }} languages={[]}>
+        <StatusBar doc={doc} activePosition={2} totalPages={6} dirty={false} twoPages coverPage={false} />
+      </LocaleProvider>,
+    );
+    expect(screen.getByTestId('active-page').textContent).toBe('Seiten 3–4 von 6');
+    expect(screen.getByTestId('spread-indicator').textContent).toBe('Doppelseite 2 von 3');
   });
 });
 

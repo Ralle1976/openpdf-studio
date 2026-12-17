@@ -150,8 +150,12 @@ export const PROOFS_OF_DOCUMENT: readonly CommandProof[] = [
     run: (workbench) => {
       press('Ctrl+2');
       expect(workbench.state().twoPages).toBe(true);
+      expect(screen.getByTestId('active-page').textContent).toBe('Pages 1–2 / 3');
+      expect(screen.getByTestId('spread-indicator').textContent).toBe('Spread 1 / 2');
       press('Ctrl+2');
       expect(workbench.state().twoPages).toBe(false);
+      expect(screen.getByTestId('active-page').textContent).toBe('Page 1 / 3');
+      expect(screen.queryByTestId('spread-indicator')).toBeNull();
     },
   },
   {

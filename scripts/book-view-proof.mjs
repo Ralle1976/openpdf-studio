@@ -238,12 +238,36 @@ async function shoot(page, path) {
   await page.screenshot({ path });
 }
 
+async function statusCheck(page, expectedPage, expectedSpread, spreadVisible) {
+  const problems = [];
+  const active = (await page.getByTestId('active-page').textContent())?.trim() ?? '';
+  if (active !== expectedPage) {
+    problems.push(`active-page reads "${active}" instead of "${expectedPage}"`);
+  }
+  const indicator = page.getByTestId('spread-indicator');
+  const text = (await indicator.textContent())?.trim() ?? '';
+  if (text !== expectedSpread) {
+    problems.push(`spread-indicator reads "${text}" instead of "${expectedSpread}"`);
+  }
+  const visible = await indicator.isVisible();
+  if (visible !== spreadVisible) {
+    problems.push(`spread-indicator is ${visible ? 'visible' : 'hidden'} (expected ${spreadVisible ? 'visible' : 'hidden'})`);
+  }
+  const measure = await page.locator('.status__measure').boundingBox();
+  const status = await page.locator('.status').boundingBox();
+  if (measure && status && measure.right > status.right + 0.5) {
+    problems.push(`measure strip overflows status bar (${Math.round(measure.right)} > ${Math.round(status.right)})`);
+  }
+  return problems;
+}
+
 /**
  * Measures the sample of six pages: three spreads, then the cover alone.
  *
  * `pictures` names the picture of each way, where one is wanted.
  */
 async function proveTheSample(page, OUT, pictures, place) {
+  const isPhone = place === 'on the phone';
   const lines = await ribbonLines(page);
   await press(page, 'Two pages');
   const spreads = await laid(page);
@@ -251,12 +275,17 @@ async function proveTheSample(page, OUT, pictures, place) {
     ...wrongWith(spreads, SPREADS, 0),
     ...seated(spreads, 0),
     ...(await smallButtons(page, ['Two pages', 'Cover page'])),
+    ...(await statusCheck(page, 'Pages 1–2 / 6', 'Spread 1 / 3', !isPhone)),
   ];
   if (pictures.spreads) await shoot(page, join(OUT, pictures.spreads));
 
   await press(page, 'Cover page');
   const cover = await laid(page);
-  problems.push(...wrongWith(cover, WITH_COVER, 0), ...seated(cover, 0));
+  problems.push(
+    ...wrongWith(cover, WITH_COVER, 0),
+    ...seated(cover, 0),
+    ...(await statusCheck(page, 'Page 1 / 6', 'Spread 1 / 4', !isPhone)),
+  );
   // The two buttons have to fit the lines the ribbon had without them: a line
   // more is taken off the canvas.
   const withCover = await ribbonLines(page);

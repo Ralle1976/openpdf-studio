@@ -70,6 +70,8 @@ export const german: Record<string, string> = {
   'Local · Zero uploads': 'Lokal · Kein Upload',
   'Unsaved changes': 'Ungespeicherte Änderungen',
   'Page {n} / {m}': 'Seite {n} von {m}',
+  'Pages {a}–{b} / {m}': 'Seiten {a}–{b} von {m}',
+  'Spread {n} / {m}': 'Doppelseite {n} von {m}',
   'Kept in this browser': 'Im Browser aufbewahrt',
   'Not kept — export to save': 'Nicht aufbewahrt — zum Speichern exportieren',
   'Drag on the page to mark': 'Auf der Seite ziehen, um zu markieren',

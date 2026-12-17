@@ -209,7 +209,9 @@
 
   .status__hint,
   .status__privacy,
-  .status__document {
+  .status__document,
+  .status__spread,
+  .status__spread-sep {
     display: none;
   }
 

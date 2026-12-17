@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { spreadLines, spreadPlace } from '../../src/core/spread';
+import { spreadLines, spreadPlace, spreadStatus } from '../../src/core/spread';
 
 /** The places of `count` pages in a row, as letters: a = alone, l = left, r = right. */
 function places(count: number, cover: boolean): string {
@@ -50,5 +50,17 @@ describe('the spreads of the book view', () => {
     expect(spreadLines(5, false)).toEqual([[0, 1], [2, 3], [4]]);
     expect(spreadLines(1, true)).toEqual([[0]]);
     expect(spreadLines(0, true)).toEqual([]);
+  });
+
+  it('AT-Y12 reports the spread range, index and total for a visible page', () => {
+    expect(spreadStatus(0, 6, false)).toEqual({ pages: [1, 2], index: 1, total: 3 });
+    expect(spreadStatus(1, 6, false)).toEqual({ pages: [1, 2], index: 1, total: 3 });
+    expect(spreadStatus(3, 6, false)).toEqual({ pages: [3, 4], index: 2, total: 3 });
+    expect(spreadStatus(0, 6, true)).toEqual({ pages: [1], index: 1, total: 4 });
+    expect(spreadStatus(1, 6, true)).toEqual({ pages: [2, 3], index: 2, total: 4 });
+    expect(spreadStatus(5, 6, true)).toEqual({ pages: [6], index: 4, total: 4 });
+    expect(spreadStatus(-1, 6, false)).toBeNull();
+    expect(spreadStatus(6, 6, false)).toBeNull();
+    expect(spreadStatus(0, 0, false)).toBeNull();
   });
 });

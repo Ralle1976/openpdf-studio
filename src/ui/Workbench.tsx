@@ -413,6 +413,8 @@ export function Workbench() {
         kept={isKept(state)}
         warning={keepWarning(state, keepWords)}
         zoom={doc ? state.zoom : undefined}
+        twoPages={state.twoPages}
+        coverPage={state.coverPage}
         exportRunning={state.exportRunning}
         exportProgress={state.exportProgress}
         onCancelExport={() => void actions.cancelExport()}

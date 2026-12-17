@@ -385,8 +385,9 @@ The two buttons stand in sixteen of the twenty-three pictures of the tree as
 well, and in nothing else: a run of the proof against the pictures of `v0.22.0`
 differed in the rows of the ribbon only, and the first screen was as it was.
 The pictures of `docs/visual-proof/linux/` were renewed by `npm run proof:commit`
-for them; the ones of `docs/visual-proof/windows/` wait for that run on a
-machine of Windows, as the rule of the platforms says.
+for them; the ones of `docs/visual-proof/windows/` were renewed by `npm run
+proof:commit` on Windows alongside the four book-view pictures (`AT-Y12`) and
+verified as images.
 
 What the proof measures and the eye cannot:
 
@@ -435,6 +436,14 @@ What the proof measures and the eye cannot:
   on. The proof of the book view counts the lines at the desk and on the phone:
   with the cover offered, the ribbon needs the two and the four it needed
   without.
+- **German ribbon wrap & status bar fit (P8).** Measured in `de-DE` across 17
+  window widths (`390–1920 px`): with a document open, *Deckblatt* adds 1 line
+  only at `512 px` (`4 -> 5`) and `1920 px` (`1 -> 2`), and leaves every other
+  sampled width (`390, 412, 589, 600, 667, 800, 820, 960, 1023, 1024, 1280,
+  1440, 1600, 1704, 1800 px`) at the same line count as single-page view. The
+  measure strip (`Seiten 1–2 von 6`) stays inside the `390 px` status bar with
+  `10.7 px` to spare, while `Doppelseite 1 von 3` hides below `800 px` and shows
+  at desktop widths with `12 px` to spare.
 
 `tests/config/bookViewProof.test.ts` runs the proof twice beside the suite
 (AT-Y10): the four pictures come out at the sizes above, two runs show the same

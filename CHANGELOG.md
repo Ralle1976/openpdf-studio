@@ -18,6 +18,24 @@ cut on a tree that holds them.
 
 ## [Unreleased]
 
+### Added
+
+- **Wave P8 Statusbar Spread-Indicator, Windows Visual-Proof Baseline & DE Ribbon Check**
+  (`docs/SPEC_WALL.md` §12, `AT-Y12`, `tests/core/spread.test.ts`,
+  `tests/ui/workbench.test.tsx`):
+  - *Status bar spread indicator* (`src/core/spread.ts`, `src/ui/StatusBar.tsx`,
+    `src/ui/Workbench.tsx`, `src/ui/germanWords.ts`, `src/styles/workbench/narrow.css`):
+    in two-page book view, `active-page` reports `Pages {a}–{b} / {m}` (DE
+    `Seiten {a}–{b} von {m}`) when two pages lie side by side and `Page {n} / {m}`
+    (DE `Seite {n} von {m}`) when a cover or trailing page stands alone, excluding
+    deleted pages; `spread-indicator` shows `Spread {n} / {m}` (DE
+    `Doppelseite {n} von {m}`) at desktop widths and hides cleanly below `800 px`.
+  - *Windows visual-proof & DE ribbon check* (`docs/visual-proof/windows/`,
+    `docs/visual-proof-book/`, `docs/VISUAL_PROOF.md` §11): renewed the 23
+    Windows baseline screenshots via `npm run proof:commit` and the 4 book-view
+    screenshots, and verified German ribbon wrap counts (`390–1920 px`) and
+    zero status-bar overflow.
+
 ## [0.23.0] - 2026-12-15
 
 ### Added
