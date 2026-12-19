@@ -194,4 +194,14 @@ export const germanRules: Record<string, string> = {
     'Die Prüfung vergleicht Bytes und verifiziert Signaturen mit den Schlüsseln aus der Datei. Keine Vertrauens- und keine Sperrliste wird gefragt.',
   'The signatures speak for the file as it was opened. The changes in the workbench are not in it.':
     'Die Signaturen gelten für die Datei, wie sie geöffnet wurde. Die Änderungen in der Werkbank stehen noch nicht in ihr.',
+  'Placed marks and signatures': 'Platzierte Markierungen und Signaturen',
+  'Placed mark': 'Platzierte Markierung',
+  'Placed signature': 'Platzierte Signatur',
+  'Signature {name}': 'Signatur {name}',
+  'Text {name}': 'Text {name}',
+  'Resize top-left corner': 'Ecke oben links skalieren',
+  'Resize top-right corner': 'Ecke oben rechts skalieren',
+  'Resize bottom-left corner': 'Ecke unten links skalieren',
+  'Resize bottom-right corner': 'Ecke unten rechts skalieren',
+  'Delete selected mark': 'Ausgewählte Markierung löschen',
 };

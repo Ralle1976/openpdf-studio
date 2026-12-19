@@ -175,8 +175,9 @@ export function useActions() {
   );
 
   const addBurn = useCallback(
-    (layer: BurnLayer) => {
+    (layer: BurnLayer): BurnLayer => {
       dispatch({ type: 'doc/burn/add', layer });
+      return layer;
     },
     [dispatch],
   );

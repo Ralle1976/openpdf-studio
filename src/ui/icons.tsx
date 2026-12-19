@@ -497,3 +497,53 @@ export function TemplatesIcon(): JSX.Element {
     </Svg>
   );
 }
+
+export function InitialsIcon(): JSX.Element {
+  return (
+    <Svg>
+      <rect x="2" y="3" width="12" height="10" rx="1.2" />
+      <path d="M4.8 10.5V5.5h2.2M10.5 5.5l-1.5 5m0-5 1.5 5" />
+    </Svg>
+  );
+}
+
+export function QuickCheckIcon(): JSX.Element {
+  return (
+    <Svg>
+      <path d="M3 8.5 6.5 12 13 4.5" />
+    </Svg>
+  );
+}
+
+export function QuickCrossIcon(): JSX.Element {
+  return (
+    <Svg>
+      <path d="M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5" />
+    </Svg>
+  );
+}
+
+export function QuickDotIcon(): JSX.Element {
+  return (
+    <Svg>
+      <circle cx="8" cy="8" r="3.2" fill="currentColor" />
+    </Svg>
+  );
+}
+
+export function QuickCircleIcon(): JSX.Element {
+  return (
+    <Svg>
+      <circle cx="8" cy="8" r="5" />
+    </Svg>
+  );
+}
+
+export function QuickDateIcon(): JSX.Element {
+  return (
+    <Svg>
+      <rect x="2.5" y="3.5" width="11" height="10" rx="1" />
+      <path d="M5.5 2v2.5M10.5 2v2.5M2.5 6.8h11M5.5 9.5h2.5" />
+    </Svg>
+  );
+}

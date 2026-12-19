@@ -31,9 +31,20 @@ function inkTextsOf(
   for (const entry of pages) {
     for (const burn of entry.burns) {
       if (burn.kind === 'redaction') continue;
-      // A hand-drawn signature draws its strokes, not its words.
-      if (burn.kind === 'signature' && burn.strokes.length > 0) continue;
-      texts.push({ text: burn.text, weight: weightOf(burn.kind) });
+      // A hand-drawn, image-based, or vector quick-mark signature draws graphics, not words.
+      if (
+        burn.kind === 'signature' &&
+        (burn.strokes.length > 0 ||
+          Boolean(burn.imageDataUrl) ||
+          (burn.quickMark !== undefined && burn.quickMark !== 'date'))
+      ) {
+        continue;
+      }
+      const weight: FaceWeight =
+        burn.kind === 'signature' && (burn.quickMark === 'date' || burn.fontPreset === 'architect-sans')
+          ? 'regular'
+          : weightOf(burn.kind);
+      texts.push({ text: burn.text, weight });
       if (burn.subline) {
         texts.push({ text: burn.subline, weight: 'regular' });
       }

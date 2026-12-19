@@ -36,6 +36,7 @@ interface WorkbenchDialogsProps {
   deletedPages: number[];
   comparePair?: { leftId: string; rightId: string } | null;
   helpInitialTab?: HelpCenterTab;
+  signatureInitialKind?: 'signature' | 'initials';
   onRunHelpAction?: (action: VideoTargetAction) => void;
   onClose: () => void;
   onMerge: (ranges: Record<string, string>, order: string[]) => void;
@@ -73,6 +74,7 @@ export function WorkbenchDialogs({
   deletedPages,
   comparePair,
   helpInitialTab = 'quickstart',
+  signatureInitialKind = 'signature',
   onRunHelpAction,
   onClose,
   onMerge,
@@ -170,6 +172,7 @@ export function WorkbenchDialogs({
   if (dialog === 'signature') {
     return (
       <SignatureDialog
+        initialKind={signatureInitialKind}
         onClose={onClose}
         onPlace={(draft) => {
           onSignature(draft);

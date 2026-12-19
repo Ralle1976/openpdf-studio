@@ -32,6 +32,9 @@ interface CanvasProps {
   /** The hits of the search. */
   matches: readonly SearchMatch[];
   selectedBurnId: string | null;
+  onSelectBurn?: (id: string | null) => void;
+  onUpdateBurn?: (id: string, patch: Partial<BurnLayer>) => void;
+  onRemoveBurn?: (id: string) => void;
   activePosition: number;
   onAddMarkup: (pageId: string, kind: MarkupKind, rect: Rect, quads: Quad[]) => void;
   onAddBurn: (layer: BurnLayer) => void;
@@ -90,6 +93,9 @@ export function Canvas({
   signature,
   matches,
   selectedBurnId,
+  onSelectBurn,
+  onUpdateBurn,
+  onRemoveBurn,
   activePosition,
   onAddMarkup,
   onAddBurn,
@@ -161,6 +167,9 @@ export function Canvas({
                   signature={signature}
                   hits={hitsByPage.get(page.sourceIndex) ?? []}
                   selectedBurnId={selectedBurnId}
+                  onSelectBurn={onSelectBurn}
+                  onUpdateBurn={onUpdateBurn}
+                  onRemoveBurn={onRemoveBurn}
                   onAddMarkup={onAddMarkup}
                   onAddBurn={onAddBurn}
                   onAddField={onAddField}

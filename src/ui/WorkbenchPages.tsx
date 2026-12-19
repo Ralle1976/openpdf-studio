@@ -18,6 +18,8 @@ interface WorkbenchPagesProps {
   boxes: PageBox[];
   /** The burned layer the user picked in the inspector. */
   selectedBurnId: string | null;
+  onSelectBurn?: (id: string | null) => void;
+  onAddBurn?: (layer: import('../core/types').BurnLayer) => void;
   /** Lays a markup the sheet drew down on the page it belongs to. */
   onAddMarkup: (pageId: string, kind: MarkupKind, rect: Rect, quads: Quad[]) => void;
   /** Selects a page in the rail: alone, toggled or as a range. */
@@ -46,6 +48,8 @@ export function WorkbenchPages({
   pages,
   boxes,
   selectedBurnId,
+  onSelectBurn,
+  onAddBurn,
   onAddMarkup,
   onSelect,
   onGoToPage,
@@ -89,11 +93,17 @@ export function WorkbenchPages({
         signature={state.pendingSignature}
         matches={state.search.matches}
         selectedBurnId={selectedBurnId}
+        onSelectBurn={onSelectBurn}
+        onUpdateBurn={commands.updateBurn}
+        onRemoveBurn={(id) => {
+          commands.removeBurn(id);
+          if (selectedBurnId === id) onSelectBurn?.(null);
+        }}
         activePosition={doc.active}
         twoPages={state.twoPages}
         coverPage={state.coverPage}
         onAddMarkup={onAddMarkup}
-        onAddBurn={actions.addBurn}
+        onAddBurn={onAddBurn ?? actions.addBurn}
         onAddField={actions.addField}
         onAddTextEdit={actions.addTextEdit}
         onUpdateTextEdit={actions.updateTextEdit}

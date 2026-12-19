@@ -7,12 +7,18 @@
  * Burned-in ink is written into the page itself, because that is what ink is.
  */
 
-import { PDFDocument, PDFPage, StandardFonts, degrees } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFImage, PDFPage, StandardFonts, degrees } from '@cantoo/pdf-lib';
 
 import type { ExportPage } from '../core/types';
 import { attachAnnotations, buildAnnotation, uniqueName } from './annotation';
 import { batesBurnLayers } from './bates';
 import { drawBurns } from './burn';
+import {
+  computeDocumentDigestPreview,
+  drawSignatureAuditFooter,
+  embedBurnImages,
+  formatSignatureAuditFooter,
+} from './burnImage';
 import { headerFooterBurnLayers } from './drawHeaderFooter';
 import { drawVectorMarkups } from './drawMarkups';
 import { writePdfOutlines } from './writeOutlines';
@@ -153,6 +159,10 @@ export async function exportPdf(
   // One copier per source document, so the objects several pages name are
   // carried once in the written file (AT-P2-A06).
   const copyOf = pageCopier(output);
+  const embeddedBurnImages = new Map<string, PDFImage>();
+  const sourceDigests = new Map<string, string>();
+  const auditOption = options.signatureAuditFooter;
+  const auditMeta = typeof auditOption === 'object' && auditOption !== null ? auditOption : {};
 
   for (const [index, entry] of pages.entries()) {
     throwIfAborted(options.pixelProof?.signal);
@@ -234,6 +244,30 @@ export async function exportPdf(
     const baked = options.blackInkOnly ? inkInBlack(burns) : { burns, translucent: 0 };
     const ink = baked.burns;
     translucentInk += baked.translucent;
+    await embedBurnImages(output, ink, {
+      blackInkOnly: options.blackInkOnly,
+      cache: embeddedBurnImages,
+    });
+    let auditFooterText: string | null = null;
+    if (auditOption && ink.some((burn) => burn.kind === 'signature')) {
+      let digestHex = sourceDigests.get(entry.sourceDocId);
+      if (!digestHex) {
+        const srcBytes = await source.document.save({
+          addDefaultPage: false,
+          updateFieldAppearances: false,
+        });
+        digestHex = (await computeDocumentDigestPreview(srcBytes)).sha256;
+        sourceDigests.set(entry.sourceDocId, digestHex);
+      }
+      const signer =
+        auditMeta.signer ??
+        ink.find((burn) => burn.kind === 'signature' && burn.author.trim().length > 0)?.author;
+      auditFooterText = formatSignatureAuditFooter({
+        signer,
+        signedAt: auditMeta.signedAt ?? hfDate,
+        digestHex,
+      });
+    }
 
     // A redaction takes the words under its box out of the page. A page the
     // walker cannot follow falls back to the picture of the page, which hides
@@ -293,7 +327,10 @@ export async function exportPdf(
       if (activeTextEdits.length > 0) {
         drawTextEdits(fresh, activeTextEdits, box, rotation, fonts, extraEditFonts, 'displayed');
       }
-      drawBurns(fresh, redactionsLast(ink), box, rotation, fonts, 'displayed');
+      drawBurns(fresh, redactionsLast(ink), box, rotation, fonts, 'displayed', embeddedBurnImages);
+      if (auditFooterText) {
+        drawSignatureAuditFooter(fresh, auditFooterText, box, rotation, fonts, 'displayed', Boolean(options.blackInkOnly));
+      }
       if ((entry.drawings?.length ?? 0) > 0 || (entry.measurements?.length ?? 0) > 0) {
         drawVectorMarkups(
           fresh,
@@ -358,7 +395,10 @@ export async function exportPdf(
     if (activeTextEdits.length > 0) {
       drawTextEdits(copied, activeTextEdits, box, rotation, fonts, extraEditFonts, 'user');
     }
-    drawBurns(copied, redactionsLast(ink), box, rotation, fonts, 'user');
+    drawBurns(copied, redactionsLast(ink), box, rotation, fonts, 'user', embeddedBurnImages);
+    if (auditFooterText) {
+      drawSignatureAuditFooter(copied, auditFooterText, box, rotation, fonts, 'user', Boolean(options.blackInkOnly));
+    }
     if ((entry.drawings?.length ?? 0) > 0 || (entry.measurements?.length ?? 0) > 0) {
       drawVectorMarkups(
         copied,

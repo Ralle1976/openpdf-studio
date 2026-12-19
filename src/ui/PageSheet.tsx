@@ -11,6 +11,7 @@ import type { PageLink } from '../pdf/links';
 import { positionOfSource } from '../state/selectors';
 import type { RailPage } from '../state/selectors';
 import type { DocumentState, SignatureDraft } from '../state/types';
+import { PageBurnEditLayer } from './PageBurnEditLayer';
 import { PageFormLayer } from './PageFormLayer';
 import { PageOverlay } from './PageOverlay';
 import { PageTextEditLayer } from './PageTextEditLayer';
@@ -38,6 +39,9 @@ interface PageSheetProps {
   /** The rectangles of the search hits on this page. */
   hits: readonly Rect[];
   selectedBurnId: string | null;
+  onSelectBurn?: (id: string | null) => void;
+  onUpdateBurn?: (id: string, patch: Partial<BurnLayer>) => void;
+  onRemoveBurn?: (id: string) => void;
   onAddMarkup: (pageId: string, kind: MarkupKind, rect: Rect, quads: Quad[]) => void;
   onAddBurn: (layer: BurnLayer) => void;
   /** Authors a field of the form on the page. */
@@ -97,6 +101,9 @@ export function PageSheet({
   signature,
   hits,
   selectedBurnId,
+  onSelectBurn,
+  onUpdateBurn,
+  onRemoveBurn,
   onAddMarkup,
   onAddBurn,
   onAddField,
@@ -156,6 +163,7 @@ export function PageSheet({
     onAddDrawing,
     onAddMeasurement,
     onActivate,
+    onClearBurnSelection: () => onSelectBurn?.(null),
   });
 
   const vectorDrag = drag && isVectorTool(tool);
@@ -253,6 +261,21 @@ export function PageSheet({
           disabled={tool !== null}
           onChange={typedChange(form, onFieldChange)}
           onFocusField={onFocusField ?? (() => undefined)}
+        />
+      )}
+
+      {onSelectBurn && onUpdateBurn && onRemoveBurn && (
+        <PageBurnEditLayer
+          burns={page.entry.burns}
+          box={box}
+          rotation={page.rotation}
+          viewport={viewport.current}
+          scale={scale}
+          disabled={tool !== null}
+          selectedBurnId={selectedBurnId}
+          onSelectBurn={onSelectBurn}
+          onUpdateBurn={onUpdateBurn}
+          onRemoveBurn={onRemoveBurn}
         />
       )}
 

@@ -1,10 +1,12 @@
 import type { PageViewport } from 'pdfjs-dist';
 
+import { burnLines, lineHeight, textAnchor } from '../core/burn';
 import { displayedRect } from '../core/frame';
 import type { PageBox } from '../core/frame';
+import { getTypePreset } from '../core/signatureVault';
 import type { BurnLayer } from '../core/types';
 import { BurnText } from './BurnText';
-import { displayedPolygon, toViewport } from './overlayGeometry';
+import { displayedPolygon, toViewport, viewportBox } from './overlayGeometry';
 
 interface BurnShapeProps {
   layer: BurnLayer;
@@ -34,29 +36,111 @@ export function BurnShape({ layer, box, rotation, scale, selected, viewport }: B
     );
   }
 
-  if (layer.kind === 'signature' && layer.strokes.length > 0) {
-    const path = layer.strokes
-      .map((stroke) =>
-        stroke
-          .map((point, index) => {
-            const drawn = toViewport(viewport, point);
-            return `${index === 0 ? 'M' : 'L'} ${drawn.x.toFixed(2)} ${drawn.y.toFixed(2)}`;
-          })
-          .join(' '),
-      )
-      .join(' ');
+  if (layer.kind === 'signature') {
+    if (layer.imageDataUrl) {
+      const boxScreen = viewportBox(viewport, layer.rect);
+      return (
+        <image
+          className={className}
+          href={layer.imageDataUrl}
+          x={boxScreen.left}
+          y={boxScreen.top}
+          width={Math.max(1, boxScreen.width)}
+          height={Math.max(1, boxScreen.height)}
+          preserveAspectRatio="none"
+          opacity={layer.opacity}
+        />
+      );
+    }
 
-    return (
-      <path
-        className={className}
-        d={path}
-        fill="none"
-        stroke={layer.color}
-        strokeWidth={Math.max(1.2, 1.4 * scale)}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    );
+    if (layer.quickMark === 'dot') {
+      const boxScreen = viewportBox(viewport, layer.rect);
+      return (
+        <circle
+          className={className}
+          cx={boxScreen.left + boxScreen.width / 2}
+          cy={boxScreen.top + boxScreen.height / 2}
+          r={Math.max(2, Math.min(boxScreen.width, boxScreen.height) * 0.35)}
+          fill={layer.color}
+          fillOpacity={layer.opacity}
+        />
+      );
+    }
+
+    if (layer.quickMark === 'circle') {
+      const boxScreen = viewportBox(viewport, layer.rect);
+      return (
+        <ellipse
+          className={className}
+          cx={boxScreen.left + boxScreen.width / 2}
+          cy={boxScreen.top + boxScreen.height / 2}
+          rx={Math.max(2, boxScreen.width / 2 - 1)}
+          ry={Math.max(2, boxScreen.height / 2 - 1)}
+          fill="none"
+          stroke={layer.color}
+          strokeWidth={Math.max(1.2, (layer.strokeWidth ?? 2) * scale)}
+          strokeOpacity={layer.opacity}
+        />
+      );
+    }
+
+    if (layer.strokes.length > 0) {
+      const path = layer.strokes
+        .map((stroke) =>
+          stroke
+            .map((point, index) => {
+              const drawn = toViewport(viewport, point);
+              return `${index === 0 ? 'M' : 'L'} ${drawn.x.toFixed(2)} ${drawn.y.toFixed(2)}`;
+            })
+            .join(' '),
+        )
+        .join(' ');
+
+      return (
+        <path
+          className={className}
+          d={path}
+          fill="none"
+          stroke={layer.color}
+          strokeWidth={Math.max(1.2, (layer.strokeWidth ?? 1.4) * scale)}
+          strokeOpacity={layer.opacity}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      );
+    }
+
+    if (layer.fontPreset) {
+      const spec = getTypePreset(layer.fontPreset);
+      const lines = burnLines(layer.text);
+      const drawn = toViewport(viewport, textAnchor(layer.rect, layer.angle, layer.fontSize));
+      const canonicalAngle = layer.angle - rotation;
+      const step = lineHeight(layer.fontSize) * scale;
+      return (
+        <g className={className}>
+          <g transform={`rotate(${-canonicalAngle} ${drawn.x.toFixed(2)} ${drawn.y.toFixed(2)})`}>
+            {lines.map((line, index) => (
+              <text
+                key={index}
+                className="burn__text"
+                style={{
+                  fontFamily: spec.fontFamily,
+                  fontStyle: spec.fontStyle,
+                  fontWeight: spec.fontWeight,
+                }}
+                x={drawn.x}
+                y={drawn.y + index * step}
+                fontSize={layer.fontSize * scale}
+                fill={layer.color}
+                fillOpacity={layer.opacity}
+              >
+                {line}
+              </text>
+            ))}
+          </g>
+        </g>
+      );
+    }
   }
 
   const displayed = layer.kind === 'stamp' ? displayedRect(box, rotation, layer.rect) : null;

@@ -4,11 +4,21 @@ import type { PDFPageProxy, PageViewport } from 'pdfjs-dist';
 import { buildLineQuads, isTrivialRect, normalizeRect, rectToQuad, resolveMarkupKind } from '../core/markup';
 import { clampCrop } from '../core/crop';
 import type { DrawingKind } from '../core/drawing';
-import { FIELD_TOOLS } from '../core/types';
-import type { BurnLayer, FieldKind, FieldTool, MarkupKind, Point, Quad, Rect, Tool } from '../core/types';
+import { FIELD_TOOLS, QUICK_MARK_TOOLS } from '../core/types';
+import type {
+  BurnLayer,
+  FieldKind,
+  FieldTool,
+  MarkupKind,
+  Point,
+  Quad,
+  QuickMarkTool,
+  Rect,
+  Tool,
+} from '../core/types';
 import { readTextSpans } from '../pdf/render';
 import type { SignatureDraft } from '../state/types';
-import { draggedLayer, isBurnTool, signatureLayer, watermarkLayer } from './sheetInk';
+import { draggedLayer, isBurnTool, quickMarkLayer, signatureLayer, watermarkLayer } from './sheetInk';
 import type { InkSettings, SheetPlacement } from './sheetInk';
 
 const FIELD_KINDS: Record<FieldTool, FieldKind> = {
@@ -28,6 +38,10 @@ const DRAW_KINDS: Partial<Record<Tool, DrawingKind>> = {
 
 function isFieldTool(tool: Tool): tool is FieldTool {
   return (FIELD_TOOLS as readonly string[]).includes(tool);
+}
+
+function isQuickMarkTool(tool: Tool): tool is QuickMarkTool {
+  return (QUICK_MARK_TOOLS as readonly string[]).includes(tool);
 }
 
 export function isVectorTool(tool: Tool | null): boolean {
@@ -62,6 +76,7 @@ export interface SheetDragOptions {
   ) => void;
   onAddMeasurement?: (pageId: string, start: Point, end: Point) => void;
   onActivate: (position: number) => void;
+  onClearBurnSelection?: () => void;
 }
 
 export interface SheetDrag {
@@ -92,6 +107,7 @@ export function useSheetDrag(options: SheetDragOptions): SheetDrag {
     onAddDrawing,
     onAddMeasurement,
     onActivate,
+    onClearBurnSelection,
   } = options;
   const [drag, setDrag] = useState<Drag | null>(null);
   const strokeRef = useRef<Point[]>([]);
@@ -185,7 +201,11 @@ export function useSheetDrag(options: SheetDragOptions): SheetDrag {
     toUserPoint,
     pointerDown: (event) => {
       onActivate(position);
-      if (!tool || tool === 'edit-text') return;
+      if (!tool) {
+        onClearBurnSelection?.();
+        return;
+      }
+      if (tool === 'edit-text') return;
 
       if (tool === 'watermark') {
         onAddBurn(watermarkLayer(placement, ink));
@@ -194,6 +214,11 @@ export function useSheetDrag(options: SheetDragOptions): SheetDrag {
 
       if (tool === 'signature') {
         if (signature) onAddBurn(signatureLayer(toUserPoint(localPoint(event)), signature, placement));
+        return;
+      }
+
+      if (isQuickMarkTool(tool)) {
+        onAddBurn(quickMarkLayer(tool, toUserPoint(localPoint(event)), placement, ink.color));
         return;
       }
 

@@ -1,5 +1,5 @@
 /*
- * signature-pad.css — the pad a signature is drawn on.
+ * signature-pad.css — signature creator (draw, type, image) and vault list.
  */
 
 /*
@@ -28,7 +28,7 @@
   display: block;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
-  background: #ffffff;
+  background: var(--paper);
   touch-action: none;
   cursor: crosshair;
 }
@@ -48,4 +48,447 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* ----------------------------------------------------- signature dialog UI */
+
+.sigdialog__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sigdialog__kinds {
+  display: flex;
+  gap: 6px;
+}
+
+.sigdialog__inks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sigdialog__swatch {
+  position: relative;
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  cursor: pointer;
+}
+
+.sigdialog__swatch::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-swatch);
+  background: var(--swatch);
+}
+
+.sigdialog__swatch[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--surface-active);
+}
+
+.sigdialog__body {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sigdialog__drawbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sigdialog__thickness,
+.sigdialog__drawactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sigdialog__save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.sigdialog__labelinput {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+/* ----------------------------------------------------- calligraphic type UI */
+
+.sigtype {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sigtype__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sigtype__card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-height: var(--target);
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion) ease,
+    background-color var(--motion) ease;
+}
+
+.sigtype__card:hover {
+  border-color: var(--border-strong);
+}
+
+.sigtype__card--active {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+
+.sigtype__sample {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.sigtype__name {
+  color: #495262;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* ----------------------------------------------------- image upload cleanup */
+
+.sigupload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.sigupload__picker {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.sigupload__file {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sigupload__dropzone {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--surface-sunken);
+  transition: border-color var(--motion) ease, background-color var(--motion) ease;
+}
+
+.sigupload__dropzone--active {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.sigupload__droptext {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.sigupload__sliderrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sigupload__slider {
+  flex: 1 1 auto;
+  min-width: 100px;
+  accent-color: var(--accent);
+}
+
+.sigupload__sliderval {
+  min-width: 38px;
+  text-align: right;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.sigupload__previewwrap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+}
+
+.sigupload__compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.sigupload__pane {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sigupload__paper {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 92px;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+
+.sigupload__checker {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 92px;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(45deg, #e7ebf0 25%, transparent 25%),
+    linear-gradient(-45deg, #e7ebf0 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e7ebf0 75%),
+    linear-gradient(-45deg, transparent 75%, #e7ebf0 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+}
+
+.sigupload__img {
+  display: block;
+  max-width: 100%;
+  max-height: 100px;
+  object-fit: contain;
+}
+
+/* ----------------------------------------------------- saved vault list */
+
+.sigvault {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.sigvault__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.sigvault__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--target);
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+}
+
+.sigvault__use {
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: var(--target);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-1);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sigvault__use:hover {
+  background: var(--surface-active);
+}
+
+.sigvault__thumb {
+  flex: none;
+  width: 88px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-swatch);
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.sigvault__thumbimg,
+.sigvault__thumbsvg {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.sigvault__thumbtext {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-style: italic;
+}
+
+.sigvault__info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sigvault__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.sigvault__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sigvault__badge {
+  padding: 1px 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-swatch);
+  color: var(--text-2);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.sigvault__badge--default {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-bright);
+}
+
+.sigvault__actions,
+.sigvault__rename {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 560px) {
+  .dialog {
+    padding: 16px 12px;
+  }
+
+  .dialog__panel--wide {
+    padding: 14px;
+  }
+
+  .sigdialog__meta,
+  .sigdialog__body,
+  .sigdialog__save {
+    margin-top: 8px;
+  }
+
+  .sigdialog__save {
+    padding-top: 8px;
+    gap: 6px 10px;
+  }
+
+  .sigtype__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sigupload__compare {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sigupload__dropzone {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .sigupload__paper,
+  .sigupload__checker {
+    min-height: 64px;
+    padding: 6px;
+  }
+
+  .sigupload__img {
+    max-height: 64px;
+  }
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { MarkupKind, Quad, Rect } from '../core/types';
+import type { BurnLayer, MarkupKind, Quad, Rect } from '../core/types';
 import { useActions } from '../state/actions';
 import { useCommands } from '../state/commands';
 import { useSession } from '../state/context';
@@ -58,6 +58,7 @@ export function Workbench() {
   const commands = useCommands();
 
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [signatureKind, setSignatureKind] = useState<'signature' | 'initials'>('signature');
   const [helpTab, setHelpTab] = useState<HelpCenterTab>('quickstart');
   const [comparePair, setComparePair] = useState<{ leftId: string; rightId: string } | null>(null);
   const [selectedMarkup, setSelectedMarkup] = useState<string | null>(null);
@@ -124,6 +125,17 @@ export function Workbench() {
     [commands],
   );
 
+  const addBurn = useCallback(
+    (layer: BurnLayer) => {
+      actions.addBurn(layer);
+      setSelectedBurn(layer.id);
+      if (state.tool === 'signature') {
+        commands.setTool(null);
+      }
+    },
+    [actions, commands, state.tool],
+  );
+
   // A note joins the page with its editor standing open: the inspector takes
   // the note in hand the moment it is drawn, so the user lands inside it
   // instead of hunting for it in the list (§4.7).
@@ -154,7 +166,10 @@ export function Workbench() {
       // Every dialog works on the open document; a key pressed in the empty
       // state opens nothing.
       openDialog: (next: Dialog) => {
-        if (doc) setDialog(next);
+        if (doc) {
+          if (next === 'signature') setSignatureKind('signature');
+          setDialog(next);
+        }
       },
     },
     dialog !== null,
@@ -298,7 +313,17 @@ export function Workbench() {
           commands.setBurnSubline(subline);
           commands.setTool('stamp');
         }}
-        onSignature={() => setDialog('signature')}
+        onSignature={() => {
+          setSignatureKind('signature');
+          setDialog('signature');
+        }}
+        onInitials={() => {
+          setSignatureKind('initials');
+          setDialog('signature');
+        }}
+        onPlaceSavedSignature={(draft) => {
+          commands.armSignature(draft);
+        }}
         searchQuery={state.search.query}
         searchMatchesCount={state.search.matches.length}
         searchCursor={state.search.cursor}
@@ -349,6 +374,8 @@ export function Workbench() {
             pages={pages}
             boxes={boxes}
             selectedBurnId={selectedBurn}
+            onSelectBurn={setSelectedBurn}
+            onAddBurn={addBurn}
             onAddMarkup={addMarkup}
             onSelect={navigation.select}
             onGoToPage={navigation.goTo}
@@ -369,7 +396,10 @@ export function Workbench() {
               onSelectBurn={setSelectedBurn}
               onRemoveMarkup={removeMarkup}
               onOpenOutline={navigation.openOutline}
-              onSignature={() => setDialog('signature')}
+              onSignature={() => {
+                setSignatureKind('signature');
+                setDialog('signature');
+              }}
               highlightFields={highlightFields}
               onHighlightFields={setHighlightFields}
               activeFieldName={activeFieldName}
@@ -425,9 +455,13 @@ export function Workbench() {
               ? t('Click any text on the page to edit inline')
               : state.tool === 'measure-distance'
                 ? t('Drag two points to measure distance')
-                : state.tool
-                  ? t('Drag on the page to mark')
-                  : null
+                : state.tool === 'signature'
+                  ? t('Click on the page to place signature')
+                  : state.tool?.startsWith('mark-')
+                    ? t('Click on the page to place mark')
+                    : state.tool
+                      ? t('Drag on the page to mark')
+                      : null
         }
       />
 
@@ -456,6 +490,7 @@ export function Workbench() {
         deletedPages={deletedPages(doc)}
         comparePair={comparePair}
         helpInitialTab={helpTab}
+        signatureInitialKind={signatureKind}
         onRunHelpAction={handleHelpDemoAction}
         onClose={() => {
           setDialog(null);

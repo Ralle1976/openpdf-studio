@@ -12,7 +12,7 @@ import { KEPT_VERSION } from './keep';
 import type { KeptDocument, KeptExport, KeptSession } from './keep';
 import { METADATA_FIELDS } from './metadata';
 import type { PdfMetadata } from './metadata';
-import { BURN_KINDS, MARKUP_KINDS, ROTATIONS } from './types';
+import { BURN_KINDS, MARKUP_KINDS, QUICK_MARKS, ROTATIONS, SIGNATURE_FONT_PRESETS } from './types';
 import type { BurnLayer, Markup, PageEntry, PlacedField, Point, Quad, Rect, TextEdit } from './types';
 import { normalizeWatermark, WATERMARK_SCOPES } from './watermark';
 import type { WatermarkConfig } from './watermark';
@@ -100,6 +100,9 @@ function parseMarkup(value: unknown): value is Markup {
   );
 }
 
+const signatureFontPreset = oneOf(SIGNATURE_FONT_PRESETS);
+const quickMarkKind = oneOf(QUICK_MARKS);
+
 function parseBurn(value: unknown): value is BurnLayer {
   return (
     read(value, {
@@ -115,6 +118,13 @@ function parseBurn(value: unknown): value is BurnLayer {
       angle: number,
       strokes: listOf(listOf(point)),
       author: string,
+      imageDataUrl: optional(text),
+      svgPath: optional(string),
+      fontPreset: optional(signatureFontPreset),
+      strokeWidth: optional(number),
+      aspectRatio: optional(number),
+      quickMark: optional(quickMarkKind),
+      lockAspect: optional(flag),
     }) !== null
   );
 }

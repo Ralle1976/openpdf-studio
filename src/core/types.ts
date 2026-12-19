@@ -49,11 +49,35 @@ export type FieldTool = (typeof FIELD_TOOLS)[number];
 /** The kinds of field the workbench authors on a page. */
 export type FieldKind = 'text' | 'checkbox' | 'dropdown' | 'radio' | 'signature';
 
+export const SIGNATURE_FONT_PRESETS = [
+  'classic-script',
+  'fine-nib',
+  'editorial-serif',
+  'architect-sans',
+] as const;
+
+export type SignatureFontPreset = (typeof SIGNATURE_FONT_PRESETS)[number];
+
+export const QUICK_MARKS = ['check', 'cross', 'dot', 'circle', 'date'] as const;
+
+export type QuickMarkKind = (typeof QUICK_MARKS)[number];
+
+export type QuickMarkTool = `mark-${QuickMarkKind}`;
+
+export const QUICK_MARK_TOOLS: readonly QuickMarkTool[] = [
+  'mark-check',
+  'mark-cross',
+  'mark-dot',
+  'mark-circle',
+  'mark-date',
+];
+
 /** Every tool the canvas can arm. */
 export type Tool =
   | MarkupKind
   | BurnKind
   | FieldTool
+  | QuickMarkTool
   | 'crop'
   | 'edit-text'
   | 'draw-line'
@@ -261,6 +285,20 @@ export interface BurnLayer {
   strokes: Point[][];
   /** Attribution of a signature. */
   author: string;
+  /** Optional PNG/JPEG data URL for an image-based signature. */
+  imageDataUrl?: string;
+  /** Optional smooth SVG path in 520x180 viewBox space for drawn signatures. */
+  svgPath?: string;
+  /** Optional calligraphic font preset for typed signatures. */
+  fontPreset?: SignatureFontPreset;
+  /** Optional pen thickness in points for drawn signatures and quick marks. */
+  strokeWidth?: number;
+  /** Optional intrinsic width/height aspect ratio for proportion-locked resize. */
+  aspectRatio?: number;
+  /** Optional quick-mark glyph kind for Fill & Sign quick stamps. */
+  quickMark?: QuickMarkKind;
+  /** Preserves aspect ratio when resizing this layer interactively. */
+  lockAspect?: boolean;
 }
 
 /**

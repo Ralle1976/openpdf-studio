@@ -11,7 +11,7 @@
  * same layer is drawn in displayed space there.
  */
 import { degrees, rgb } from '@cantoo/pdf-lib';
-import type { PDFPage } from '@cantoo/pdf-lib';
+import type { PDFFont, PDFImage, PDFPage } from '@cantoo/pdf-lib';
 
 import { burnLines, centredBaseline, lineHeight, textAnchor, textUp } from '../core/burn';
 import { parseHexColor } from '../core/color';
@@ -41,6 +41,7 @@ export function drawBurns(
   rotation: number,
   fonts: BurnFonts,
   space: BurnSpace,
+  images?: ReadonlyMap<string, PDFImage>,
 ): void {
   /** Displayed space into the space the layer is drawn in. */
   const fromCanonical = (point: Point): Point =>
@@ -96,20 +97,71 @@ export function drawBurns(
         drawCentred(page, burn, pageRect(box, rotation), canonicalAngle, angle, fromCanonical, fonts, 'bold');
         break;
 
-      case 'signature':
-        if (burn.strokes.length > 0) {
-          drawStrokes(page, burn.strokes, fromUser, burn.color);
+      case 'signature': {
+        const embeddedImage = burn.imageDataUrl ? images?.get(burn.imageDataUrl) : undefined;
+        if (embeddedImage) {
+          const origin = fromCanonical({ x: canonical.x, y: canonical.y });
+          page.drawImage(embeddedImage, {
+            x: origin.x,
+            y: origin.y,
+            width: canonical.width,
+            height: canonical.height,
+            rotate: degrees(angle),
+            opacity: burn.opacity,
+          });
+        } else if (burn.quickMark === 'dot') {
+          const center = fromCanonical({
+            x: canonical.x + canonical.width / 2,
+            y: canonical.y + canonical.height / 2,
+          });
+          page.drawCircle({
+            x: center.x,
+            y: center.y,
+            size: Math.max(2, Math.min(canonical.width, canonical.height) * 0.35),
+            color: rgb(...parseHexColor(burn.color)),
+            opacity: burn.opacity,
+          });
+        } else if (burn.quickMark === 'circle') {
+          const center = fromCanonical({
+            x: canonical.x + canonical.width / 2,
+            y: canonical.y + canonical.height / 2,
+          });
+          const swapped = space === 'user' && (rotation === 90 || rotation === 270);
+          page.drawEllipse({
+            x: center.x,
+            y: center.y,
+            xScale: Math.max(2, (swapped ? canonical.height : canonical.width) / 2 - 1),
+            yScale: Math.max(2, (swapped ? canonical.width : canonical.height) / 2 - 1),
+            borderColor: rgb(...parseHexColor(burn.color)),
+            borderWidth: Math.max(0.8, burn.strokeWidth ?? 2),
+            borderOpacity: burn.opacity,
+          });
+        } else if (burn.strokes.length > 0) {
+          if (burn.strokeWidth !== undefined || burn.opacity < 1) {
+            drawStyledStrokes(page, burn.strokes, fromUser, burn.color, burn.strokeWidth ?? 1.4, burn.opacity);
+          } else {
+            drawStrokes(page, burn.strokes, fromUser, burn.color);
+          }
         } else {
+          const weight: FaceWeight = burn.quickMark === 'date' || burn.fontPreset === 'architect-sans'
+            ? 'regular'
+            : 'oblique';
+          const fallbackFont =
+            burn.fontPreset === 'fine-nib' || burn.fontPreset === 'editorial-serif'
+              ? fonts.times
+              : undefined;
           drawText(
             page,
             burn,
             fromUser(textAnchor(burn.rect, burn.angle, burn.fontSize)),
             angle,
             fonts,
-            'oblique',
+            weight,
+            fallbackFont,
           );
         }
         break;
+      }
 
       case 'redaction':
         // A redaction is opaque by definition: anything less would leave the
@@ -129,10 +181,43 @@ export function drawBurns(
 export function isFiniteBurn(burn: BurnLayer): boolean {
   const { x, y, width, height } = burn.rect;
   const numbers = [x, y, width, height, burn.angle, burn.fontSize, burn.opacity];
+  if (burn.strokeWidth !== undefined) numbers.push(burn.strokeWidth);
+  if (burn.aspectRatio !== undefined) numbers.push(burn.aspectRatio);
   for (const stroke of burn.strokes) {
     for (const point of stroke) numbers.push(point.x, point.y);
   }
   return numbers.every(Number.isFinite);
+}
+
+function drawStyledStrokes(
+  page: PDFPage,
+  strokes: readonly Point[][],
+  fromUser: (point: Point) => Point,
+  color: string,
+  strokeWidth: number,
+  opacity: number,
+): void {
+  const path = strokes
+    .map((stroke) =>
+      stroke
+        .map((point, index) => {
+          const drawn = fromUser(point);
+          return `${index === 0 ? 'M' : 'L'} ${drawn.x.toFixed(3)} ${(-drawn.y).toFixed(3)}`;
+        })
+        .join(' '),
+    )
+    .filter((segment) => segment.length > 0)
+    .join(' ');
+
+  if (path.length === 0) return;
+  page.drawSvgPath(path, {
+    x: 0,
+    y: 0,
+    borderColor: rgb(...parseHexColor(color)),
+    borderWidth: Math.max(0.8, Math.min(8, strokeWidth)),
+    borderLineCap: 1,
+    borderOpacity: opacity,
+  });
 }
 
 /**
@@ -163,6 +248,7 @@ function drawText(
   angle: number,
   fonts: BurnFonts,
   weight: FaceWeight,
+  fallbackFont?: PDFFont,
 ): void {
   const lines = burnLines(burn.text);
   if (lines.length === 0) return;
@@ -191,7 +277,7 @@ function drawText(
       x,
       y,
       size: burn.fontSize,
-      font: carried?.font ?? fonts[weight],
+      font: carried?.font ?? fallbackFont ?? fonts[weight],
       color: rgb(...color),
       rotate: degrees(angle),
       opacity: burn.opacity,

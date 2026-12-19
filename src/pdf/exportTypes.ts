@@ -94,6 +94,8 @@ export interface ExportOptions {
   dateText?: string;
   /** Document bookmarks tree written into `/Outlines` on export. */
   outlines?: readonly OutlineEntry[];
+  /** Optional flattened audit metadata footer with deterministic SHA-256 digest preview on signed pages. */
+  signatureAuditFooter?: boolean | { signer?: string; signedAt?: string };
   /** Live export progress callback. */
   onProgress?: (current: number, total: number, label?: string) => void;
   /**

@@ -1,7 +1,18 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { PDFDocument } from '@cantoo/pdf-lib';
 
-import type { BurnLayer, Markup, MergeEntry, PageEntry, PlacedField, Point, Rect, TextEdit, Tool } from '../core/types';
+import type {
+  BurnLayer,
+  Markup,
+  MergeEntry,
+  PageEntry,
+  PlacedField,
+  Point,
+  Rect,
+  SignatureFontPreset,
+  TextEdit,
+  Tool,
+} from '../core/types';
 import type { DrawingMark } from '../core/drawing';
 import type { HeaderFooterConfig } from '../core/headerFooter';
 import type { DistanceMeasurement, MeasureUnit } from '../core/measure';
@@ -159,12 +170,21 @@ export interface SearchState {
   cursor: number;
 }
 
-/** A signature that was drawn or typed and waits to be placed on a page. */
+/** A signature that was drawn, typed, or uploaded and waits to be placed on a page. */
 export interface SignatureDraft {
   /** Handwritten strokes, normalized to the signature box. */
   strokes: Point[][];
-  /** The typed name; empty for a handwritten signature. */
+  /** The typed name; empty for a handwritten or image signature. */
   text: string;
+  kind?: 'signature' | 'initials';
+  mode?: 'draw' | 'type' | 'image';
+  inkColor?: string;
+  fontPreset?: SignatureFontPreset;
+  svgPath?: string;
+  imageDataUrl?: string;
+  aspectRatio?: number;
+  strokeWidth?: number;
+  vaultId?: string;
 }
 
 export interface SessionState extends PageLayout {

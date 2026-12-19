@@ -96,6 +96,13 @@ export function useCommands() {
     (draft: SignatureDraft | null) => dispatch({ type: 'signature/set', draft }),
     [dispatch],
   );
+  const armSignature = useCallback(
+    (draft: SignatureDraft) => {
+      dispatch({ type: 'signature/set', draft });
+      dispatch({ type: 'tool/set', tool: 'signature' });
+    },
+    [dispatch],
+  );
   const setBurnText = useCallback((text: string) => dispatch({ type: 'burn/text', text }), [dispatch]);
   const setBurnSubline = useCallback(
     (subline: string) => dispatch({ type: 'burn/subline', subline }),
@@ -231,6 +238,7 @@ export function useCommands() {
     setError,
     moveSearch,
     setSignature,
+    armSignature,
     setBurnText,
     setBurnSubline,
     setBurnColor,

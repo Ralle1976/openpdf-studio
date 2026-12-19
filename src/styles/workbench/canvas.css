@@ -531,3 +531,84 @@
   line-height: 1;
   pointer-events: none;
 }
+
+/* ------------------------------------------- interactive placed marks & sigs */
+
+.sheet__burnedits {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.sheet__burnbox {
+  position: absolute;
+  pointer-events: auto;
+  border: 1px dashed transparent;
+  border-radius: var(--radius-sheet);
+  cursor: move;
+  touch-action: none;
+  transition: border-color var(--motion) ease;
+}
+
+.sheet__burnedits--disabled .sheet__burnbox {
+  pointer-events: none;
+}
+
+.sheet__burnbox:hover {
+  border-color: var(--accent);
+}
+
+.sheet__burnbox--selected,
+.sheet__burnbox:focus-visible {
+  border: 1.5px solid var(--accent-bright);
+  background: var(--accent-wash);
+  outline: none;
+}
+
+.sheet__burnhandle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 2px solid var(--accent-bright);
+  border-radius: var(--radius-sheet);
+  background: var(--paper);
+  touch-action: none;
+}
+
+.sheet__burnhandle--nw {
+  left: -6px;
+  top: -6px;
+  cursor: nwse-resize;
+}
+
+.sheet__burnhandle--ne {
+  right: -6px;
+  top: -6px;
+  cursor: nesw-resize;
+}
+
+.sheet__burnhandle--sw {
+  left: -6px;
+  bottom: -6px;
+  cursor: nesw-resize;
+}
+
+.sheet__burnhandle--se {
+  right: -6px;
+  bottom: -6px;
+  cursor: nwse-resize;
+}
+
+.sheet__burndelete {
+  position: absolute;
+  top: -32px;
+  right: 0;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1;
+}
