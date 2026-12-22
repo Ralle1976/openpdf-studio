@@ -56,12 +56,20 @@ cut on a tree that holds them.
     `Seiten {a}–{b} von {m}`) when two pages lie side by side and `Page {n} / {m}`
     (DE `Seite {n} von {m}`) when a cover or trailing page stands alone, excluding
     deleted pages; `spread-indicator` shows `Spread {n} / {m}` (DE
-    `Doppelseite {n} von {m}`) at desktop widths and hides cleanly below `800 px`.
+    `Doppelseite {n} von {m}`) while the three columns stand and the stacked
+    layout hides it — below `800 px`, in a portrait window up to `1023 px` and
+    in a flat landscape window up to `960 × 500 px`. (The entry said *at desktop
+    widths and hides cleanly below `800 px`*; the QA batch of #8 aligned it with
+    the rule.)
   - *Windows visual-proof & DE ribbon check* (`docs/visual-proof/windows/`,
     `docs/visual-proof-book/`, `docs/VISUAL_PROOF.md` §11): renewed the 23
     Windows baseline screenshots via `npm run proof:commit` and the 4 book-view
-    screenshots, and verified German ribbon wrap counts (`390–1920 px`) and
-    zero status-bar overflow.
+    screenshots. Its other two claims — *verified German ribbon wrap counts
+    (`390–1920 px`)* and *zero status-bar overflow* — said more than was
+    measured: seventeen widths were sampled in German by a script that is not
+    in the tree, and the bar was measured on the six-page sample alone against
+    the outer edge of the bar. The QA batch of #4–#8 replaced both by a command
+    (`npm run proof:bands`) and corrected the numbers (§12).
 
 ### Changed
 
@@ -71,6 +79,52 @@ cut on a tree that holds them.
   `src/ui/germanWordsPanels.ts`, which had grown past 700 lines. The merged
   dictionary is the same; the gate of the words reads the new table beside the
   others.
+
+### Fixed
+
+- **QA Batch 5: The Room of the Status Bar, the Export Progress, the Dialogs on
+  a Phone and the German Band of the Ribbon** (#4, #5, #6, #7, #8;
+  `docs/SPEC_WALL.md` §12, `docs/VISUAL_PROOF.md` §13, `AT-Y13`, `AT-Y14`,
+  `tests/ui/statusYield.test.tsx`, `tests/config/bandsProof.test.ts`):
+  - *The readings of the bar give way in a fixed order*
+    (`src/ui/useStatusBarYield.ts`, `src/ui/StatusBar.tsx`,
+    `src/styles/workbench/status.css`): the hint, the privacy note, the spread
+    indicator, the geometry, the weight and the zoom of the strip, and the
+    reading that the work is kept — measured in the page, hidden whole and back
+    with the room; the warning never gives way. Every rule of the bar stands in
+    `status.css` now, a sheet of its own. Before, only the name of the document
+    could give way, and at `800 × 600` in German the strip stood `362 px` past
+    the padding with the warning beside the hint.
+  - *The progress of an export fits the bar* (`src/ui/StatusBar.tsx`,
+    `src/styles/workbench/status.css`): one
+    line, a button of the height of the bar whose target is the height of the
+    bar, and on a phone the export gets the whole bar. Before, the progress was
+    `44` to `62.6 px` high in a `28 px` bar and its button was cut by the edge
+    of the window.
+  - *The padding of the signature dialog is its own*
+    (`src/styles/workbench/signature-pad.css`, `src/ui/SignatureDialog.tsx`):
+    the rule of `650bc29` up to `560 px` took every dialog on a phone to `16 px`
+    from the top and gave the sheets of the templates and of the OCR a padding
+    they do not carry. Every other dialog hangs from `84 px` again, and
+    `docs/visual-proof/windows/kept-sealed-question-phone.png` was renewed for
+    it.
+  - *The German band at a desk moved off `1920 px`*
+    (`src/styles/workbench/narrow.css`): from `1857` to `1957 px` the cover
+    shows its icon only in German, and the ribbon keeps its line at `1920 px`
+    when two pages are switched on. The band that is left is `1857–1904 px`.
+  - *The numbers of the ribbon come out of a command* (`scripts/bands-proof.mjs`,
+    `scripts/visual-proof/ribbon-bands.mjs`, `scripts/visual-proof/status-room.mjs`,
+    `npm run proof:bands`): the lines of the ribbon at every width from `320` to
+    `2560 px`, in both tongues and at three heights, the bands compared with
+    the ones §12 names, and the room of the bar at six windows and during an
+    export. The English bands of §12 were measured against `v0.22.0` and had
+    moved (`1484–1700` became `1593–1700 px` at a desk); §12 names both tongues
+    now. `statusCheck` of the book view measures against the padding of the bar.
+  - *The sentences of the docs* (`CHANGELOG.md`, `docs/VISUAL_PROOF.md` §11,
+    `docs/help-manifest.json`): *hides cleanly below `800 px`*, *zero status-bar
+    overflow* and *verified German ribbon wrap counts* said more than was
+    measured; the help said the fit takes *the spread of the active page*, and
+    it takes every spread of the document.
 
 ## [0.23.0] - 2026-12-15
 

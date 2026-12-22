@@ -450,11 +450,15 @@
 }
 
 @media (max-width: 560px) {
-  .dialog {
+  /* The signature dialog has more to show than any other dialog: on a phone
+   * it starts nearer the top edge and takes more of the width. The rule is
+   * this dialog's own — the frame of every other dialog stands in dialog.css,
+   * and a sheet keeps its padding of zero. */
+  .dialog.sigdialog {
     padding: 16px 12px;
   }
 
-  .dialog__panel--wide {
+  .sigdialog .dialog__panel {
     padding: 14px;
   }
 

@@ -120,19 +120,26 @@
 }
 
 /* On a screen as wide as a large phone the name of the way the pages lie costs
-   the ribbon a line as well; from 600 px on there is room for it. */
+   the ribbon a line as well; from 600 px on there is room for it. The status
+   bar gives way at these widths too — its rules stand with the bar, in
+   status.css. */
 @media (max-width: 599px) {
   .toolbar__way .toolbar__btnlabel {
     display: none;
   }
+}
 
-  /* The link to the source takes the right end of the bar: up to the width of a
-   * large phone the measure strip keeps the page and the zoom alone. The format
-   * of the page and the weight of the file stand in the page rail as well. */
-  .status__geometry {
+/* The German words of the ribbon are longer than the English ones: in a window
+ * of 1857 to 1957 px — 1920 among them — the cover with its name cost the
+ * ribbon a second line as soon as two pages were shown. There the cover shows
+ * its icon only, as it does below 1024 px; from 1958 px on its name fits
+ * again. The band is measured by scripts/bands-proof.mjs (§12). */
+@media (min-width: 1857px) and (max-width: 1957px) {
+  :lang(de) .toolbar__btn--cover .toolbar__btnlabel {
     display: none;
   }
 }
+
 
 @media (max-width: 799px), (max-width: 1023px) and (orientation: portrait), (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {
   .workbench {
@@ -145,12 +152,6 @@
       'inspector'
       'status';
     overflow: auto;
-  }
-
-  .status {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
   }
 
   .workbench--empty {
@@ -214,24 +215,8 @@
     border-color: var(--border);
   }
 
-  .status__hint,
-  .status__privacy,
-  .status__document,
-  .status__spread,
-  .status__spread-sep {
-    display: none;
-  }
-
-  /* The warning gets the whole bar of a narrow screen: the measure strip and
-   * the link to the source step aside. */
-  .status:has(.status__warning) .status__measure,
-  .status:has(.status__warning) .status__link {
-    display: none;
-  }
-
-  /* The measure strip ends with an ellipsis before it reaches the source link;
-   * the number of the page stands first and stays. */
   .status__measure {
+    flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;

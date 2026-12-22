@@ -20,6 +20,7 @@
     "hygiene": "node scripts/zero-leak-guard.mjs --worktree --history",
     "proof": "node scripts/visual-proof.mjs",
     "proof:commit": "node scripts/visual-proof.mjs --commit",
+    "proof:bands": "node scripts/bands-proof.mjs",
     "veto": "node scripts/buyer-veto.mjs",
     "privacy": "node scripts/privacy-probe.mjs",
     "live:smoke": "node scripts/live-smoke.mjs",

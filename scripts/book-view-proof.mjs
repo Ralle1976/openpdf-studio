@@ -253,10 +253,16 @@ async function statusCheck(page, expectedPage, expectedSpread, spreadVisible) {
   if (visible !== spreadVisible) {
     problems.push(`spread-indicator is ${visible ? 'visible' : 'hidden'} (expected ${spreadVisible ? 'visible' : 'hidden'})`);
   }
+  // The strip ends before the padding of the bar, not at its outer edge: the
+  // link to the source stands between the two. What the bar does when it is
+  // too narrow for its readings is measured by scripts/bands-proof.mjs.
   const measure = await page.locator('.status__measure').boundingBox();
   const status = await page.locator('.status').boundingBox();
-  if (measure && status && measure.right > status.right + 0.5) {
-    problems.push(`measure strip overflows status bar (${Math.round(measure.right)} > ${Math.round(status.right)})`);
+  const padding = await page.locator('.status').evaluate((node) => Number.parseFloat(getComputedStyle(node).paddingRight));
+  if (measure && status && measure.right > status.right - padding + 0.5) {
+    problems.push(
+      `measure strip runs into the padding of the status bar (${Math.round(measure.right)} > ${Math.round(status.right - padding)})`,
+    );
   }
   return problems;
 }

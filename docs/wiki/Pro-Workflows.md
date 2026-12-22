@@ -70,6 +70,6 @@ Seiten wie in einem aufgeschlagenen Buch nebeneinander lesen: zwei Seiten mit od
 
 1. Öffnen Sie eine PDF und klicken Sie im Menüband auf 'Zwei Seiten' (oder drücken Sie Strg+2): Die Seiten liegen nun paarweise nebeneinander, jede Doppelseite mittig und mit demselben Abstand wie untereinander. In einem schmalen Fenster zeigt 'Deckblatt' nur sein Symbol (unter 1024 px Breite) und 'Zwei Seiten' ebenso (unter 600 px Breite); der Name erscheint, wenn Sie mit dem Zeiger darauf zeigen. Die Ansicht ändert nur die Anzeige, nie die Datei.
 2. Klicken Sie daneben auf 'Deckblatt', damit die erste Seite allein steht und die Seiten danach Paare bilden — wie bei einem Buch mit Umschlag. Eine am Ende übrig bleibende Seite steht ebenfalls allein in der Mitte.
-3. Blättern und zoomen Sie wie gewohnt: 'Breite einpassen' und 'Seite einpassen' nehmen die Doppelseite der aktiven Seite, die Bildlaufleiste und die Seitenzahl folgen im Gleichtakt, und aktiv ist die Seite unter der Bildmitte.
+3. Blättern und zoomen Sie wie gewohnt: 'Breite einpassen' und 'Seite einpassen' nehmen jede Doppelseite des Dokuments — die breiteste gibt die Breite, egal welche Seite aktiv ist —, die Bildlaufleiste und die Seitenzahl folgen im Gleichtakt, und aktiv ist die Seite unter der Bildmitte.
 4. Arbeiten Sie auf beiden Seiten weiter: Markierung, Schwärzung, Formularfelder, Textkorrektur und Unterschrift landen auf der Seite, auf die Sie klicken — die Nachbarseite bleibt unberührt. Ein weiterer Klick auf 'Zwei Seiten' oder Strg+2 stellt die Ansicht mit einer Seite unter der anderen wieder her.
 

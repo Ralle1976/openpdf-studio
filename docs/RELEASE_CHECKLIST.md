@@ -33,6 +33,10 @@ All of them, on the tree that is tagged, on a Node named under `engines` in
 | G4 | Hygiene | `npm run hygiene` | the zero-leak gate passes over worktree and history |
 | G5 | Visual proof | `npm run proof` | the twenty-three pictures are written, the pictures of the tree are the ones of this run, and the tree stays clean |
 
+The bands of the ribbon in both tongues and the room of the status bar
+(`npm run proof:bands`, `docs/SPEC_WALL.md` §12) are run by the suite under
+G2; on its own the command prints the bands and fails when one moved.
+
 Two more that are not in `package.json` but belong to the release:
 
 | # | Gate | Command | Passes when |
@@ -155,7 +159,7 @@ recorded so that nobody finds them for the first time in production.
 | The proof draws its pictures without the text stack of the operating system | The fonts ship with the bundle, and the browser draws them without the subpixel antialiasing, the hinting and the subpixel position of the machine, so a picture is a function of the letter shapes alone (`AT-H15`). Two runs of the same tree on one platform are byte for byte the same; what the flags cannot take away is the rasteriser under them — FreeType on Linux and DirectWrite on Windows draw the same letterforms with a different weight — so the pictures of the tree are carried per platform | `docs/VISUAL_PROOF.md`, `docs/VISUAL_PROOF.md` §8 |
 | The kept work lives in one browser profile | A copy of an unsaved document is written to the storage of the site in the browser. Nothing leaves the machine, but the copy outlives the tab and it is not encrypted. It goes away when the last unsaved document is exported, closed or discarded, when the site data is cleared, or when the switch of v0.6 turns the keeping off | [`SECURITY.md`](../SECURITY.md) |
 | The counter of the exports lives in one browser profile | The count of the files that were written from a name of a source document is kept in the storage of the site, so it is not forgotten by a reload. It goes away when the site data is cleared | [`SECURITY.md`](../SECURITY.md) |
-| Only the hygiene gate runs in CI | G1–G3, G5 and G8 are run by hand before a release, not by the pipeline | `.github/workflows/zero-leak-hygiene.yml` |
+| The visual proof and the buyer veto do not run in CI | CI runs the build, the suite and the hygiene gate on every push and every pull request (`.github/workflows/ci.yml`). The suite carries the proofs that compare one run with another — of the pictures, of the book view and of the bands — but nothing compares a run with the pictures of `docs/visual-proof/linux/`; `npm run proof` and `npm run veto` are run by hand before a release | `.github/workflows/ci.yml` |
 | The faces of the export are unpacked in the page | The faces travel gzipped inside the bundle and the browser unpacks them when the export first asks for them. A browser without the unpacker — Chrome before 80, Firefox before 113, Safari before 16.4 — opens the workbench and refuses the export with a word about it (`AT-X69`) | [`SPEC_WALL.md`](SPEC_WALL.md) §8 |
 
 ## 7. What the hygiene gate does not cover
@@ -194,6 +198,7 @@ patch version carries it.
 
 ## The gates that CI runs
 
-CI runs the zero-leak gate on every push and every pull request, over the
-worktree and the whole history. The other gates are run by hand before a
-release; [`CONTRIBUTING.md`](../CONTRIBUTING.md) names them.
+CI runs the build, the suite and the zero-leak gate on every push and every
+pull request, the gate over the worktree and the whole history. The visual
+proof and the buyer veto are run by hand before a release;
+[`CONTRIBUTING.md`](../CONTRIBUTING.md) names them.

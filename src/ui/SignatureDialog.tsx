@@ -240,7 +240,7 @@ export function SignatureDialog({
   };
 
   return (
-    <div className="dialog" role="dialog" aria-modal="true" aria-label={t('Signature')}>
+    <div className="dialog sigdialog" role="dialog" aria-modal="true" aria-label={t('Signature')}>
       <div className="dialog__panel dialog__panel--wide" ref={panel}>
         <h2 className="dialog__title">{t('Signature')}</h2>
 

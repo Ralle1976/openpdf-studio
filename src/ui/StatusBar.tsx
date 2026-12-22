@@ -4,10 +4,12 @@ import { paperName } from '../core/paper';
 import { spreadStatus } from '../core/spread';
 import type { KeepWarning } from '../state/keepRecord';
 import manifest from '../../docs/help-manifest.json';
+import { useRef } from 'react';
 import { ShieldLocalIcon } from './icons';
 import { useWords } from './locale';
 import { fillWords } from './words';
 import type { DocumentState } from '../state/types';
+import { useStatusBarYield } from './useStatusBarYield';
 
 interface StatusBarProps {
   doc: DocumentState | null;
@@ -51,7 +53,8 @@ function visiblePageIndex(doc: DocumentState | null, activePosition: number): nu
  *
  * Its right hand side is the *measure strip*: the real geometry of the active
  * page next to the size of the file. The link to the source stands outside the
- * live region at the very end of the bar (AT-U162).
+ * live region at the very end of the bar (AT-U162). A bar too narrow for
+ * everything yields its readings in a fixed order (`useStatusBarYield`).
  */
 export function StatusBar({
   doc,
@@ -69,6 +72,8 @@ export function StatusBar({
   onCancelExport,
 }: StatusBarProps) {
   const t = useWords();
+  const live = useRef<HTMLDivElement>(null);
+  useStatusBarYield(live);
   const sourceIndex = doc ? doc.order[activePosition]?.sourceIndex : undefined;
   const size = sourceIndex === undefined ? undefined : doc?.pageSizes[sourceIndex];
   const format = size ? paperName(size.width, size.height) : null;
@@ -80,7 +85,7 @@ export function StatusBar({
     <footer className="status">
       {/* The live region stops before the link: a reading would otherwise name
        * "GitHub" again at every change of the page. */}
-      <div className="status__live" role="status" aria-label={t('Status bar')}>
+      <div className="status__live" role="status" aria-label={t('Status bar')} ref={live}>
         <span className="status__document">
           <span className="status__docname">{doc ? doc.name : t('No document open')}</span>
           {dirty && (
@@ -130,8 +135,7 @@ export function StatusBar({
             {onCancelExport && (
               <button
                 type="button"
-                className="btn btn--danger"
-                style={{ padding: '2px 8px', fontSize: 11, minHeight: 24 }}
+                className="btn btn--danger status__cancel"
                 aria-label={t('Cancel export')}
                 onClick={onCancelExport}
               >
@@ -160,31 +164,33 @@ export function StatusBar({
                 </span>
               </>
             )}
-            {/* The geometry of the page and the weight of the file: a phone
-             * leaves them out, and the strip keeps the page and the zoom. */}
-            <span className="status__geometry">
-              {size && (
-                <>
-                  <span aria-hidden="true"> · </span>
-                  <span data-testid="page-size">
-                    {Math.round(size.width)} × {Math.round(size.height)} pt
-                  </span>
-                  {format && (
-                    <>
-                      <span aria-hidden="true"> · </span>
-                      <span data-testid="paper-format">{format}</span>
-                    </>
-                  )}
-                </>
-              )}
+            {/* What follows the page comes in parts that give way one after
+             * the other when the bar is too narrow; a phone leaves the
+             * geometry and the weight out from the start, and the page rail
+             * names them as well. */}
+            {size && (
+              <span className="status__geometry">
+                <span aria-hidden="true"> · </span>
+                <span data-testid="page-size">
+                  {Math.round(size.width)} × {Math.round(size.height)} pt
+                </span>
+                {format && (
+                  <>
+                    <span aria-hidden="true"> · </span>
+                    <span data-testid="paper-format">{format}</span>
+                  </>
+                )}
+              </span>
+            )}
+            <span className="status__weight">
               <span aria-hidden="true"> · </span>
               <span data-testid="file-size">{formatBytes(doc.sizeBytes)}</span>
             </span>
             {zoom !== undefined && (
-              <>
+              <span className="status__zoom">
                 <span aria-hidden="true"> · </span>
                 <span data-testid="status-zoom">{`${Math.round(zoom)}%`}</span>
-              </>
+              </span>
             )}
           </span>
         )}

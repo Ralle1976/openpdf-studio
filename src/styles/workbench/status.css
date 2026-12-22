@@ -1,0 +1,205 @@
+/*
+ * status.css — the status bar.
+ *
+ * What the bar names, the order in which its readings give way when the window
+ * is too narrow for all of them (useStatusBarYield, §12), and what it shows
+ * on a phone and where the zones stack.
+ */
+
+.status {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-sunken);
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+/* Holds everything the live region announces; the source link stands beside it. */
+.status__live {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.status__link {
+  flex: none;
+  position: relative;
+  color: var(--text-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* A finger aims at the word as at the height of the bar and up to its edge: the
+ * target of the link reaches further than its box, which moves no pixel. */
+.status__link::after {
+  content: '';
+  position: absolute;
+  inset: -4px -12px -4px -8px;
+}
+
+.status__link:hover,
+.status__link:focus-visible {
+  color: var(--accent-bright);
+}
+
+/* A reading that gave way is hidden by the attribute alone, wherever the rule
+ * of its own would show it (useStatusBarYield, §12). */
+.status [hidden] {
+  display: none;
+}
+
+.status__document {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.status__docname {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status__dirty {
+  flex: none;
+  color: var(--warning);
+  white-space: nowrap;
+}
+
+.status__privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.status__privacy .icon {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
+
+.status__kept,
+.status__warning {
+  white-space: nowrap;
+}
+
+.status__kept {
+  color: var(--success);
+}
+
+.status__warning {
+  color: var(--danger);
+}
+
+.status__hint {
+  color: var(--accent-bright);
+  white-space: nowrap;
+}
+
+/* The strip is the last to give way, and outside the stacked layout it never
+ * shrinks: the name of the document gives way first, then the readings of the
+ * bar one after the other, and nothing of the strip is cut. */
+.status__measure {
+  margin-left: auto;
+  color: var(--text-2);
+  white-space: nowrap;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The progress of an export stands on one line with its way out: the text
+ * never wraps, and the readings before it give way first. */
+.status__export {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  white-space: nowrap;
+}
+
+/* A button of the height of the bar, like the link beside it: a button of
+ * 44 px stands 8 px over the bar and is cut by the edge of the window. The
+ * target reaches over the height of the bar; the box moves no pixel. */
+.status__cancel {
+  position: relative;
+  flex: none;
+  height: 18px;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.status__cancel::after {
+  content: '';
+  position: absolute;
+  inset: -5px -2px;
+}
+
+/* The bar on a phone. The link to the source takes the right end of the bar:
+ * up to the width of a large phone the measure strip keeps the page and the
+ * zoom alone — the format of the page and the weight of the file stand in the
+ * page rail as well (§13). While a file is written the export gets the whole
+ * bar, as the warning does: the way out of the export stays in reach, and the
+ * strip, the link and the warning step aside until the file is written. */
+@media (max-width: 599px) {
+  .status__geometry,
+  .status__weight {
+    display: none;
+  }
+
+  .status:has(.status__export) .status__measure,
+  .status:has(.status__export) .status__link,
+  .status:has(.status__export) .status__warning {
+    display: none;
+  }
+}
+
+/* The bar where the zones stack (the query of narrow.css): it sticks to the
+ * bottom of the workbench, which scrolls there, and shows the kept reading or
+ * the warning, the progress of an export and the page. The hint, the privacy
+ * note, the name of the document and the spread indicator never stand here. */
+@media (max-width: 799px), (max-width: 1023px) and (orientation: portrait), (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {
+  .status {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+  }
+
+  .status__hint,
+  .status__privacy,
+  .status__document,
+  .status__spread,
+  .status__spread-sep {
+    display: none;
+  }
+
+  /* The warning gets the whole bar of a narrow screen: the measure strip and
+   * the link to the source step aside. */
+  .status:has(.status__warning) .status__measure,
+  .status:has(.status__warning) .status__link {
+    display: none;
+  }
+
+  /* A bar that is narrower still ends the strip with an ellipsis: the number
+   * of the page stands first and stays. */
+  .status__measure {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

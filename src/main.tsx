@@ -6,6 +6,7 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
 import './styles/theme.css';
 import './styles/workbench/shell.css';
+import './styles/workbench/status.css';
 import './styles/workbench/toolbar.css';
 import './styles/workbench/rail.css';
 import './styles/workbench/canvas.css';

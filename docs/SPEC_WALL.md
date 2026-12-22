@@ -1675,7 +1675,8 @@ edit, and the kept work of a document does not carry it.
      button is offered from the first open document on, so the ribbon of the first
      screen keeps the line it had.
    - The button *Cover page* is offered only while two pages are shown and switches
-     whether the first page stands alone.
+     whether the first page stands alone. In German it shows its icon only from
+     `1857` to `1957 px` as well (item 3).
    - Both buttons are one item of their row — the rows of a narrow ribbon never part
      them —, name themselves for the pointer and the screen reader, show their state
      as pressed, are `44×44 px` at the least and keep a contrast of `4.5:1`.
@@ -1685,31 +1686,67 @@ edit, and the kept work of a document does not carry it.
      `600 px` the way does too, for a printed name costs a line as soon as the cover
      is offered — on a tablet the way keeps its name, which a finger cannot ask
      for. What is not printed stands in the tooltip.
-   - A ribbon that wraps cannot take two buttons for free at every width. Measured
-     against the build of `v0.22.0`, in English and in steps of `1` to `32 px`, the
-     ribbon with a document needs one line more in six bands of window widths: on
-     a phone `396 px` wide in a flat window (`<= 500 px` high) and on a phone of
-     `408 px` in a tall one, one window of the grid each; from `512` to `589 px`
-     wide; flat from `966` to `1022 px` and from `1504` to `1696 px`; and at a
-     desk from `1484` to `1700 px`, where the ribbon of a document fitted on one
-     line before — from `1704 px` on it does so again. In every band the ribbon
-     needs the line once one of the two is switched on; from the first document on
-     it needs it in the lower part of the four wider bands only. The bands move
-     with the tongue, for the words of the ribbon have other widths. Elsewhere
-     the ribbon needs the lines it needed.
+   - A ribbon that wraps cannot take two buttons for free at every width.
+     `scripts/bands-proof.mjs` counts the lines at every width from `320` to
+     `2560 px`, in both tongues and at a zoom of `100 %` (`AT-Y14`). With two
+     pages and the cover offered, the ribbon needs one line more than with one
+     page in these bands: in English `396–397`, `546–575`, `1016–1023` and
+     `1593–1700 px` in a flat window (`440 px` high), and `408–409`, `547–591`
+     and `1593–1700 px` in a tall one and at a desk; in German `396–397`,
+     `546–575`, `1016–1023` and `1857–1904 px` in a flat window, and `408–409`,
+     `492–539` and `1857–1904 px` in the other two. The bands move with the
+     tongue, for the words of the ribbon have other widths; the proof fails when
+     a band moves and this list does not. Elsewhere the ribbon needs the lines
+     it needed. (The numbers this list carried before were measured against the
+     build of `v0.22.0` by a script that is not in the tree; they were replaced.)
+   - The German band at a desk lay over `1920 px`: the cover with its name cost
+     the ribbon a line there as soon as two pages were shown. From `1857` to
+     `1957 px` the cover shows its icon only in German
+     (`src/styles/workbench/narrow.css`), as it does below `1024 px`; the band
+     that is left, `1857–1904 px`, lies under no common width of a screen.
    - Next and previous page go on page by page in both ways (§3).
 
 4. **Status Bar Spread Indicator (`src/core/spread.ts`, `src/ui/StatusBar.tsx`,
-   `src/styles/workbench/narrow.css`):**
+   `src/styles/workbench/status.css`):**
    - While two pages are shown, the measure strip reports the visible spread pair
      (`Pages {a}–{b} / {m}`, DE `Seiten {a}–{b} von {m}`) when two pages lie beside
      each other, or the lone page (`Page {n} / {m}`, DE `Seite {n} von {m}`) for a
      cover or trailing page, excluding deleted pages.
    - Alongside it, `spread-indicator` shows `Spread {n} / {m}` (DE `Doppelseite {n} von {m}`)
-     at desktop widths (`>= 800 px`) and hides cleanly on narrow viewports so the
-     mobile status bar never wraps or overflows.
+     while the three columns stand — from `800 px` up in a landscape window —
+     and the stacked layout hides it: below `800 px`, in a portrait window up to
+     `1023 px`, and in a flat landscape window up to `960 × 500 px`. It is not a
+     rule of the width alone, and `820 × 1180 px` shows no indicator either.
+     Where the columns stand, the indicator is one of the readings that give
+     way when the bar is too narrow (item 6), so the bar never overflows.
 
 5. **Module Hygiene:** New `src/` modules stay concise (`<= 350 LOC`) and every new acceptance ID (`AT-*`) lands atomically with deterministic tests in `docs/ACCEPTANCE_TESTS.md`.
+
+6. **The Room of the Bar (`src/ui/useStatusBarYield.ts`, `src/styles/workbench/status.css`,
+   `scripts/bands-proof.mjs`):**
+   - A bar too narrow for everything it has to say gives way in a fixed order,
+     measured in the page after every render and whenever its room changes — not
+     by a rule of the width of the window, for the words have other widths in
+     every tongue and with every page count. The order, first to last: the hint
+     of the armed tool, the privacy note, the spread indicator, the geometry of
+     the page, the weight of the file and the zoom of the strip, and the reading
+     that the work is kept. A reading that gave way is hidden whole, never cut,
+     and comes back when the window grows. The name of the document gives way
+     before all of them, as it did. The warning that nothing is kept never gives
+     way: in the stacked layout it gets the whole bar (`AT-Y13`).
+   - Nothing lies outside the padding of the bar. Where the columns stand the
+     strip never shrinks; in the stacked layout it ends with an ellipsis only
+     when nothing is left to hide — the number of the page stands first and
+     stays. Up to the width of a large phone (599 px) the strip keeps the page
+     and the zoom alone (§13).
+   - While a file is written, the progress and its button stand on one line in
+     the bar at every width, and the readings before them give way first. Up to
+     the width of a large phone the export gets the whole bar, as the warning
+     does: the strip, the link to the source and the warning step aside until
+     the file is written. The button is a button of the height of the bar, as
+     the link is a word of the height of the bar: its target reaches over the
+     height of the bar, its box moves no pixel of the bar, and it is reached
+     where it stands, without scrolling for it (`AT-Y13`, `AT-V09`).
 
 ## 13. The Page for the Crawlers and the Link to the Source
 
@@ -1748,8 +1785,7 @@ said nothing a link preview can show (`AT-H18`).
      own style — in the colours of the theme — and leads to the online help,
      to the repository and to the author.
 
-3. **The Link to the Source (`src/ui/StatusBar.tsx`, `src/styles/workbench/shell.css`,
-   `src/styles/workbench/narrow.css`):**
+3. **The Link to the Source (`src/ui/StatusBar.tsx`, `src/styles/workbench/status.css`):**
    - The status bar ends in a link named `GitHub` that leads to the repository.
      It stands with and without a document, at the desk and on a phone.
    - The live region of the bar is an inner element (`.status__live`), so the
