@@ -16,12 +16,13 @@ export function sources(dir: string): string[] {
   return found;
 }
 
-// The tables of the words: the frame of the workbench, its panels, the text
-// compare and the rules the workbench checks. A gate reads every table, so a
-// word that moves between them keeps its gate.
+// The tables of the words: the frame of the workbench, its panels, its later
+// tools, the text compare and the rules the workbench checks. A gate reads
+// every table, so a word that moves between them keeps its gate.
 export const TABLES = [
   'germanWords.ts',
   'germanWordsPanels.ts',
+  'germanWordsTools.ts',
   'germanWordsCompare.ts',
   'germanWordsRules.ts',
 ];

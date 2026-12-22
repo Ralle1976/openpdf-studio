@@ -9,12 +9,13 @@
  *
  * This file carries the words of the frame of the workbench — the toolbar,
  * the status bar, the first screen, the banners and the password of a sealed
- * file. The words of the panels, of the text compare and of the rules the
- * workbench checks stand in their own tables beside it.
+ * file. The words of the panels, of the later tools, of the text compare and
+ * of the rules the workbench checks stand in their own tables beside it.
  */
 import { germanCompare } from './germanWordsCompare';
 import { germanPanels } from './germanWordsPanels';
 import { germanRules } from './germanWordsRules';
+import { germanTools } from './germanWordsTools';
 
 /** The German words of the workbench, by their English word. */
 export const german: Record<string, string> = {
@@ -231,6 +232,7 @@ export const german: Record<string, string> = {
   'Click on the page to place mark': 'Auf die Seite klicken, um das Zeichen zu platzieren',
   and: 'und',
   ...germanPanels,
+  ...germanTools,
   ...germanCompare,
   ...germanRules,
 };
