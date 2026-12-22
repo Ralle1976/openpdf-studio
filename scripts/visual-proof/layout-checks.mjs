@@ -325,6 +325,61 @@ export async function checkInspector(page) {
 }
 
 /**
+ * Measures the end of the status bar over an open document: the link to the
+ * source lies whole inside the bar, a finger reaches it at the edge of the bar
+ * and over its height, and the measure strip lies whole before it (AT-U162).
+ *
+ * Whole is what the strip is in the windows of the proof: they leave the strip
+ * room beside the link. The ellipsis is the last resort of a bar that is
+ * narrower still (§13), not of these.
+ *
+ * Returns the problems found, for the caller that shoots its picture first.
+ * The warning that nothing is kept hides both; it is measured where it stands
+ * (`kept-work.mjs`).
+ */
+export async function stripBeforeLink(page) {
+  const measured = await page.evaluate(() => {
+    const bar = document.querySelector('.status');
+    const strip = bar?.querySelector('.status__measure');
+    const link = bar?.querySelector('.status__link');
+    if (!bar || !strip || !link) return null;
+    const shown = (node) => getComputedStyle(node).display !== 'none';
+    const barBox = bar.getBoundingClientRect();
+    const barRight = Math.min(barBox.right, window.innerWidth);
+    // The link is aimed at where the padding of the bar is, and beside its word.
+    const aimedAt = (x, y) => document.elementFromPoint(x, y)?.closest('.status__link') === link;
+    return {
+      barRight,
+      linkShown: shown(link),
+      linkLeft: link.getBoundingClientRect().left,
+      linkRight: link.getBoundingClientRect().right,
+      linkAimed:
+        shown(link) &&
+        aimedAt(barRight - 2, barBox.top + 3) &&
+        aimedAt(link.getBoundingClientRect().left - 4, barBox.top + barBox.height / 2),
+      stripShown: shown(strip),
+      stripRight: strip.getBoundingClientRect().right,
+      stripCut: strip.scrollWidth - strip.clientWidth,
+    };
+  });
+  if (!measured) throw new Error('The status bar names neither the measure strip nor the link to the source.');
+  const problems = [];
+  if (measured.linkShown && measured.linkRight > measured.barRight + 0.5) {
+    problems.push(
+      `the link to the source ends at ${Math.round(measured.linkRight)} px, the bar at ${Math.round(measured.barRight)} px`,
+    );
+  }
+  if (measured.linkShown && !measured.linkAimed) {
+    problems.push('the link to the source is not reached at the edge and the height of the bar');
+  }
+  if (measured.linkShown && measured.stripShown) {
+    if (measured.stripCut > 0) problems.push('the measure strip is cut off before the link to the source');
+    if (measured.stripRight > measured.linkLeft) problems.push('the measure strip runs under the link to the source');
+  }
+  return problems;
+}
+
+/**
  * Measures the promises of the first screen, before a document is open.
  *
  * The screen is measured at the desk and at every size between a phone and a

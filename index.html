@@ -12,9 +12,112 @@
       name="description"
       content="OpenPDF Studio — a local-first PDF workbench for inspecting, reordering, marking up and exporting PDF pages in the browser."
     />
+    <link rel="canonical" href="https://openpdf.ralle1976.cloud/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OpenPDF Studio" />
+    <meta property="og:title" content="OpenPDF Studio — a local-first PDF workbench in the browser" />
+    <meta
+      property="og:description"
+      content="OpenPDF Studio — a local-first PDF workbench for inspecting, reordering, marking up and exporting PDF pages in the browser."
+    />
+    <meta property="og:url" content="https://openpdf.ralle1976.cloud/" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta name="twitter:card" content="summary" />
     <title>OpenPDF Studio</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "OpenPDF Studio",
+        "url": "https://openpdf.ralle1976.cloud/",
+        "description": "OpenPDF Studio — a local-first PDF workbench for inspecting, reordering, marking up and exporting PDF pages in the browser.",
+        "applicationCategory": "UtilityApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript",
+        "inLanguage": ["en", "de"],
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+        "license": "https://opensource.org/license/mit",
+        "codeRepository": "https://github.com/Ralle1976/openpdf-studio",
+        "author": { "@type": "Person", "name": "Ralle1976", "url": "https://github.com/Ralle1976" },
+        "featureList": [
+          "Opens PDF files in the browser without an upload",
+          "Reorders, rotates, duplicates, deletes and crops pages",
+          "Marks pages up with highlights, underlines, strikeouts, boxes and notes",
+          "Fills and flattens interactive PDF forms",
+          "Redacts text and images, with a pixel-checked proof on scanned pages",
+          "Recognizes text on scanned pages in English and German (OCR)",
+          "Compares two PDF revisions page by page or word by word",
+          "Edits the existing text of a PDF in place",
+          "Signs with a drawn or typed signature",
+          "Watermarks, Bates numbering, headers and footers",
+          "Merges, splits and extracts pages",
+          "Exports with a password, in black only, or as PDF/A"
+        ]
+      }
+    </script>
+    <style>
+      /* A reader whose browser runs no script gets the notice alone. The style
+         sheet of the bundle arrives all the same, and the empty root would fill
+         the first screen: the notice stands first, the empty root is hidden, and
+         the notice carries its own words and the colours of the theme. */
+      #root:empty {
+        display: none;
+      }
+      .noscript {
+        box-sizing: border-box;
+        min-height: 100vh;
+        margin: 0 auto;
+        padding: 3rem 1.25rem;
+        max-width: 40rem;
+        background: #1e232b;
+        color: #e9ecf1;
+        font: 16px/1.6 system-ui, -apple-system, sans-serif;
+      }
+      .noscript h1 {
+        margin: 0 0 1rem;
+        font-size: 1.75rem;
+        line-height: 1.2;
+      }
+      .noscript p {
+        margin: 0 0 1rem;
+      }
+      .noscript ul {
+        margin: 0;
+        padding-left: 1.25rem;
+      }
+      .noscript li {
+        margin: 0.25rem 0;
+      }
+      .noscript a {
+        color: #19c2b0;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+    </style>
   </head>
   <body>
+    <noscript>
+      <section class="noscript">
+        <h1>OpenPDF Studio</h1>
+        <p>
+          OpenPDF Studio is a free, local-first PDF workbench that inspects, reorders, marks up and exports PDF
+          pages in your browser. It needs JavaScript: the file never leaves your machine, and every page is
+          worked on in this tab alone.
+        </p>
+        <ul>
+          <li>
+            <a href="https://openpdf.ralle1976.cloud/hilfe.html">Online help, handbook and video guides</a>
+          </li>
+          <li>
+            <a href="https://github.com/Ralle1976/openpdf-studio">OpenPDF Studio on GitHub</a> — the source,
+            free under the MIT license
+          </li>
+          <li><a href="https://github.com/Ralle1976">Ralle1976 on GitHub</a> — the author</li>
+        </ul>
+      </section>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1710,3 +1710,77 @@ edit, and the kept work of a document does not carry it.
      mobile status bar never wraps or overflows.
 
 5. **Module Hygiene:** New `src/` modules stay concise (`<= 350 LOC`) and every new acceptance ID (`AT-*`) lands atomically with deterministic tests in `docs/ACCEPTANCE_TESTS.md`.
+
+## 13. The Page for the Crawlers and the Link to the Source
+
+The workbench is one page, and a crawler reads three things before it reads
+that page: `robots.txt`, `sitemap.xml` and the head of the HTML. The first two
+stood nowhere, and a host that falls back to the page for every path answered
+a crawler with the workbench itself. The head named no canonical address and
+said nothing a link preview can show (`AT-H18`).
+
+1. **The Files for the Crawlers (`public/robots.txt`, `public/sitemap.xml`):**
+   - Both stand in `public/` and travel with every build into `dist/`. A host
+     that serves the files of the bundle beside it needs no rule of their own;
+     a host that sends every unknown path to the page needs one — see *The
+     live preview* in `docs/RELEASE_CHECKLIST.md`.
+   - The robots file lets every crawler in (`User-agent: *`, `Allow: /`) and
+     names the sitemap. The sitemap is a `urlset` without a `lastmod`, for a
+     date nobody maintains would be wrong more often than right, and names two
+     addresses: the workbench and `hilfe.html`.
+   - Every address in both files stands on the origin that `index.html`
+     declares canonical. A mirror under another host serves the same files, and
+     that is right: the page says the same in its canonical link.
+
+2. **The Head of the Page (`index.html`):**
+   - `<link rel="canonical">`, `og:type`, `og:site_name`, `og:title`,
+     `og:description`, `og:url`, `og:locale` (`en_US`) with `de_DE` as the
+     alternate, and `twitter:card`. There is no `og:image`: the page has no
+     picture of its own, and a wrong one is worse than none.
+   - A block of JSON-LD — a `SoftwareApplication`, free, with its repository,
+     its author and its languages — as `application/ld+json`. It is data and
+     no script; the policy of the page stays as it was, and the list of the
+     features names only what the workbench shows.
+   - `<noscript>`: a reader whose browser runs no script gets a notice. The
+     style sheet of the bundle arrives without script all the same, and the
+     empty root would fill the first screen above it; so the notice stands
+     first in the body, the empty root is hidden, and the notice carries its
+     own style — in the colours of the theme — and leads to the online help,
+     to the repository and to the author.
+
+3. **The Link to the Source (`src/ui/StatusBar.tsx`, `src/styles/workbench/shell.css`,
+   `src/styles/workbench/narrow.css`):**
+   - The status bar ends in a link named `GitHub` that leads to the repository.
+     It stands with and without a document, at the desk and on a phone.
+   - The live region of the bar is an inner element (`.status__live`), so the
+     link lies outside it and no reading names it again at every change of the
+     page (`AT-U162`). The region is a real box and not `display: contents`:
+     an element without a box is not a region for every reader.
+   - On a narrow screen the measure strip may end with an ellipsis before it
+     reaches the link — the number of the page stands first and stays — and
+     the warning that nothing is kept gets the whole bar, as it did before the
+     link came: the strip and the link step aside.
+   - Up to the width of a large phone (599 px) the strip keeps the page and the
+     zoom alone and leaves out the geometry of the page and the weight of the
+     file: beside the link there is no room for them, and the page rail names
+     them as well. The proof measures that the strip lies whole before the
+     link.
+   - `GitHub` is a proper name and stands untranslated in German.
+   - The word is small and the bar is 28 px high: the target of the link
+     reaches over the height of the bar and up to its edge, without moving a
+     pixel of the bar.
+
+4. **The Author (`docs/help-manifest.json`, `src/ui/HelpCenterModal.tsx`, `scripts/sync-wiki.mjs`):**
+   - The manifest gains `authorUrl` beside `repoUrl`. The sources of the
+     workbench name no absolute address (`AT-U06`), so the help center reads
+     the address of the author from the manifest, beside its link to the
+     repository.
+   - `hilfe.html` is written by the generator and by nothing else; it gains its
+     canonical address, the tags of the Open Graph and the link to the author
+     in its navigation.
+
+5. **The Live Check (`scripts/live-smoke.mjs`):** The smoke of the live target
+   asks for both files. It fails when the target answers either one with the
+   page — told by the content type — or when the sitemap names another origin
+   than the page declares canonical. The address of the target itself may
+   differ from that origin: the smoke runs against a mirror as well.

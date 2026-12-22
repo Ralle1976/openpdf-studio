@@ -1,0 +1,6 @@
+# OpenPDF Studio — https://openpdf.ralle1976.cloud/
+# The workbench is one page; its handbook and video guides stand beside it.
+User-agent: *
+Allow: /
+
+Sitemap: https://openpdf.ralle1976.cloud/sitemap.xml

@@ -9,6 +9,7 @@ import { App } from '../../src/App';
 import type { PageBox } from '../../src/core/frame';
 import { railPages } from '../../src/state/selectors';
 import type { DocumentState } from '../../src/state/types';
+import manifest from '../../docs/help-manifest.json';
 import { EmptyState } from '../../src/ui/EmptyState';
 import { LocaleProvider } from '../../src/ui/locale';
 import { PageRail } from '../../src/ui/PageRail';
@@ -126,6 +127,20 @@ describe('the status bar', () => {
     // "Page 1 / 0" would tell of a page that is not there.
     expect(screen.queryByTestId('measure-strip')).toBeNull();
     expect(screen.getByText('No document open')).toBeTruthy();
+  });
+
+  it('AT-U162 names the source of the workbench in a link outside the live region', () => {
+    const doc = makeDocState();
+    render(<StatusBar doc={doc} activePosition={0} totalPages={3} dirty={false} />);
+
+    const link = screen.getByRole('link', { name: 'GitHub' });
+    expect(link.getAttribute('href')).toBe(manifest.repoUrl);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    // The region reads the page and its geometry aloud; the link is no news and
+    // must not be read again at every change.
+    expect(link.closest('[role="status"]')).toBeNull();
+    expect(link.closest('footer')).toBe(screen.getByRole('status').closest('footer'));
   });
 
   it('shows the real page geometry in the measure strip', () => {

@@ -112,6 +112,9 @@ export function HelpCenterModal({
             >
               {t('Source repository')}
             </a>
+            <a className="helpcenter__linkbtn" href={manifest.authorUrl} target="_blank" rel="noopener noreferrer">
+              {t('Author on GitHub')}
+            </a>
           </div>
 
           {tab === 'quickstart' && (

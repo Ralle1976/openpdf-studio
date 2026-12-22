@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import manifest from '../../docs/help-manifest.json';
+import pkg from '../../package.json';
 import { EmptyState } from '../../src/ui/EmptyState';
 import { HelpCenterModal } from '../../src/ui/HelpCenterModal';
 
@@ -39,6 +41,20 @@ describe('HelpCenterModal & start help surface', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Keyboard shortcuts' }));
     expect(screen.getByText('Open document')).toBeTruthy();
+  });
+
+  it('AT-U162 names the source and the author of the workbench in links of their own', () => {
+    render(<HelpCenterModal initialTab="quickstart" onRunDemoAction={vi.fn()} onClose={vi.fn()} />);
+
+    const source = screen.getByRole('link', { name: 'Source repository' });
+    const author = screen.getByRole('link', { name: 'Author on GitHub' });
+    expect(source.getAttribute('href')).toBe(manifest.repoUrl);
+    expect(author.getAttribute('href')).toBe(manifest.authorUrl);
+    expect(manifest.authorUrl).toBe(`https://github.com/${pkg.author}`);
+    for (const link of [source, author]) {
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    }
   });
 
   it('closes cleanly with Escape', () => {

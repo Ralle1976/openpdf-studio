@@ -62,12 +62,53 @@ async function main() {
   const pages = await pagesOf(sample);
 
   let carried = [];
+  let canonical = '';
   await report.check('the target answers with the page of the workbench', async () => {
     const response = await fetch(address);
     if (!response.ok) throw new Error(`the target answers ${response.status}.`);
-    carried = bundlesOf(await response.text());
+    const html = await response.text();
+    carried = bundlesOf(html);
     if (entryOf(carried) === 'no entry bundle') {
       throw new Error('the page names no bundle of the workbench.');
+    }
+    canonical = html.match(/<link\s+rel="canonical"\s+href="([^"]+)"/)?.[1] ?? '';
+  });
+
+  // The origin the page says it stands on. The files for the crawlers name that
+  // origin and not the address of the target, which may be a mirror.
+  const canonicalOrigin = () => {
+    if (!canonical) throw new Error('the page names no canonical address.');
+    return new URL(canonical).origin;
+  };
+  /** A file beside the page as a crawler reads it: answered, and of its own type. */
+  async function fileBeside(name, type) {
+    const response = await fetch(new URL(name, address));
+    if (!response.ok) throw new Error(`the target answers ${response.status}.`);
+    const answered = response.headers.get('content-type') ?? 'no content type';
+    if (!answered.includes(type)) throw new Error(`the target answers ${answered}, not ${type}.`);
+    return response.text();
+  }
+
+  // A server that falls back to the page for every path answers these two with
+  // the page as well, and a crawler reads the workbench as a text file.
+  await report.check('robots.txt is a text file of its own and names the sitemap', async () => {
+    const text = await fileBeside('robots.txt', 'text/plain');
+    const named = [...text.matchAll(/^Sitemap:\s*(\S+)/gm)].map((match) => match[1]);
+    if (named.length === 0) throw new Error('the file names no sitemap.');
+    const origin = new URL(named[0], address).origin;
+    if (origin !== canonicalOrigin()) {
+      throw new Error(`the file names the sitemap on ${origin}, the page stands on ${canonicalOrigin()}.`);
+    }
+  });
+  await report.check('sitemap.xml is an XML file of its own and names the pages of the target', async () => {
+    const text = await fileBeside('sitemap.xml', 'xml');
+    const locs = [...text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+    if (!text.includes('<urlset') || locs.length === 0) throw new Error('the file names no page.');
+    const origins = new Set(locs.map((loc) => new URL(loc, address).origin));
+    if (origins.size !== 1) throw new Error(`the file names pages of ${origins.size} origins.`);
+    const [origin] = origins;
+    if (origin !== canonicalOrigin()) {
+      throw new Error(`the file names pages on ${origin}, the page stands on ${canonicalOrigin()}.`);
     }
   });
 

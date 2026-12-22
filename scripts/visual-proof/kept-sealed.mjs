@@ -18,7 +18,7 @@
 import { join } from 'node:path';
 
 import { keptKeys, listen } from './kept-work.mjs';
-import { PHONE } from './layout-checks.mjs';
+import { PHONE, stripBeforeLink } from './layout-checks.mjs';
 import { noticeCovers, waysWithinReach } from './reach.mjs';
 import { parkPointer, sealExport } from './steps.mjs';
 
@@ -103,6 +103,7 @@ async function noticeOverPage(page, place, bytes, picture, out) {
   const problems = [
     ...(await waysWithinReach(page, place, [WAYS[0]])),
     ...(await noticeCovers(page, WAYS[0].selector, UNDER)),
+    ...(await stripBeforeLink(page)),
   ];
   await parkPointer(page);
   await page.screenshot({ path: join(out, picture) });

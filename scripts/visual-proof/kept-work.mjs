@@ -347,14 +347,16 @@ export async function checkNotKept(browser, base, bytes) {
     await page.getByRole('button', { name: 'Rotate page clockwise' }).click();
     await page.locator('[data-testid="keep-warning"]').waitFor();
 
-    // On a phone the warning is read whole, and the measure strip makes room for it.
+    // On a phone the warning is read whole, and the measure strip and the link
+    // to the source make room for it.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(700);
     const measured = await page.evaluate(() => {
       const bar = document.querySelector('.status');
       const warning = document.querySelector('[data-testid="keep-warning"]');
       const measure = document.querySelector('.status__measure');
-      if (!bar || !warning || !warning.firstChild || !measure) return null;
+      const link = document.querySelector('.status__link');
+      if (!bar || !warning || !warning.firstChild || !measure || !link) return null;
       const range = document.createRange();
       range.selectNode(warning.firstChild);
       return {
@@ -363,6 +365,7 @@ export async function checkNotKept(browser, base, bytes) {
         right: range.getBoundingClientRect().right,
         edge: Math.min(bar.getBoundingClientRect().right, window.innerWidth),
         strip: getComputedStyle(measure).display,
+        link: getComputedStyle(link).display,
       };
     });
     if (!measured) throw new Error('The status bar shows no warning although nothing can be kept.');
@@ -370,6 +373,7 @@ export async function checkNotKept(browser, base, bytes) {
       throw new Error(`The warning of the status bar reads "${measured.text}".`);
     }
     if (measured.strip !== 'none') throw new Error('The measure strip leaves no room for the warning.');
+    if (measured.link !== 'none') throw new Error('The link to the source leaves no room for the warning.');
     if (measured.left < 0 || measured.right > measured.edge) {
       throw new Error(
         `The warning runs from ${Math.round(measured.left)} to ${Math.round(measured.right)} px in a window of ${Math.round(measured.edge)} px.`,
