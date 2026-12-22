@@ -337,6 +337,7 @@
 | AT-U155 | English is the default | every word answers itself; the workbench reads exactly as it did before the languages came |
 | AT-U156 | the languages of the browser are read on the first start | the first language the browser names that the workbench speaks decides; a German far down the list does not speak over the languages before it |
 | AT-U161 | a password typed into the prompt of a sealed file and submitted with the Enter key | the workbench tries the password the same way pressing the primary button does |
+| AT-U162 | the status bar stands with a document open, and the help center is opened | a link named `GitHub` at the end of the status bar leads to the repository of the workbench and lies outside the live region, so no reading of the page names it; the help center carries the link to the repository and beside it a link to the author |
 
 ## K. Repository hygiene
 
@@ -359,6 +360,7 @@
 | AT-H15 | The proof draws the same picture on every machine: the browser is launched without the subpixel antialiasing, the hinting and the subpixel position of the operating system, so the picture is a function of the letter shapes of the fonts that travel with the bundle |
 | AT-H16 | `npm run proof` walks the work kept on a sealed file against the bundle and fails on a question of a start that does not say that the work comes back with the password or whose way out is a refusal, on a notice of the waiting work kept in this browser that can be waved away, on a way of the first screen — the notice or the session file — that is cut, lies not whole in the window, is a button under 44 × 44 px, carries a label on two lines or is covered, and on a notice over an open page whose way fails the same or that covers a button of the toolbar, of the page operations, of the inspector or of the status bar; the notice over a page is measured at the desk, in a window of a laptop (1280 px), in a small landscape window (1024 px) and on a phone, and last the password brings the page back as it was turned |
 | AT-H17 | `npm run docs:check-drift` takes the digest of a watched source, of a page of the wiki and of the online help over their text: a checkout that ends its lines with a carriage return reads as the same file and as nothing stale, and a changed word reads as a stale video |
+| AT-H18 | `public/robots.txt` lets every crawler in and names the sitemap; `public/sitemap.xml` is well formed and names the workbench and its online help on the origin that `index.html` declares canonical; the page carries that canonical address, the tags of the Open Graph and a block of JSON-LD that describes a free software application with the repository `package.json` names, and a notice for a reader without script that leads to the online help, the repository and the author; the online help page carries its own canonical address and the same links |
 
 ## L. Interactive form (§4.13)
 

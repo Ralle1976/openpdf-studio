@@ -125,6 +125,13 @@
   .toolbar__way .toolbar__btnlabel {
     display: none;
   }
+
+  /* The link to the source takes the right end of the bar: up to the width of a
+   * large phone the measure strip keeps the page and the zoom alone. The format
+   * of the page and the weight of the file stand in the page rail as well. */
+  .status__geometry {
+    display: none;
+  }
 }
 
 @media (max-width: 799px), (max-width: 1023px) and (orientation: portrait), (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {
@@ -215,8 +222,19 @@
     display: none;
   }
 
-  .status:has(.status__warning) .status__measure {
+  /* The warning gets the whole bar of a narrow screen: the measure strip and
+   * the link to the source step aside. */
+  .status:has(.status__warning) .status__measure,
+  .status:has(.status__warning) .status__link {
     display: none;
+  }
+
+  /* The measure strip ends with an ellipsis before it reaches the source link;
+   * the number of the page stands first and stays. */
+  .status__measure {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .rail__list {

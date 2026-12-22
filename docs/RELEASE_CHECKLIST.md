@@ -126,14 +126,23 @@ is meant to stand there.
       were green on it
 - [ ] The bundle was put there by hand
 - [ ] `npm run live:smoke -- <address> --expect-this-build` is green: the
-      target answers, opens a document, writes it out with every page, asks
-      the network for nothing outside its own origin, and carries the build of
+      target answers, hands out `robots.txt` and `sitemap.xml` as files of
+      their own, opens a document, writes it out with every page, asks the
+      network for nothing outside its own origin, and carries the build of
       that tree
 - [ ] The target was opened in a browser and a document was opened in it by
       hand
 
 Without the flag the walk only says whether the target is stale against the
 tree it runs on, and passes otherwise; with the flag a stale target fails.
+
+`robots.txt` and `sitemap.xml` stand in `dist/` beside `index.html`. A host
+that answers an unknown path with the page — the usual rule of a single-page
+app — answers a crawler with the workbench instead of the two files, and the
+smoke fails on their content type. Such a host needs a rule that serves the
+files of the bundle before the fallback (`try_files $uri $uri/ /index.html`
+in the rule of the root, or a `location = /robots.txt` and a
+`location = /sitemap.xml` of their own).
 
 ## 6. Known limits of this release
 

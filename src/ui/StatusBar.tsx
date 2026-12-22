@@ -3,6 +3,7 @@ import { KEPT_TEXT } from '../core/keep';
 import { paperName } from '../core/paper';
 import { spreadStatus } from '../core/spread';
 import type { KeepWarning } from '../state/keepRecord';
+import manifest from '../../docs/help-manifest.json';
 import { ShieldLocalIcon } from './icons';
 import { useWords } from './locale';
 import { fillWords } from './words';
@@ -49,7 +50,8 @@ function visiblePageIndex(doc: DocumentState | null, activePosition: number): nu
  * The status bar of the workbench.
  *
  * Its right hand side is the *measure strip*: the real geometry of the active
- * page next to the size of the file.
+ * page next to the size of the file. The link to the source stands outside the
+ * live region at the very end of the bar (AT-U162).
  */
 export function StatusBar({
   doc,
@@ -75,110 +77,122 @@ export function StatusBar({
   const activeNumber = visibleIndex >= 0 ? visibleIndex + 1 : activePosition + 1;
 
   return (
-    <footer className="status" role="status" aria-label={t('Status bar')}>
-      <span className="status__document">
-        <span className="status__docname">{doc ? doc.name : t('No document open')}</span>
-        {dirty && (
-          <span className="status__dirty" data-testid="dirty-indicator">
-            {t('Unsaved changes')}
+    <footer className="status">
+      {/* The live region stops before the link: a reading would otherwise name
+       * "GitHub" again at every change of the page. */}
+      <div className="status__live" role="status" aria-label={t('Status bar')}>
+        <span className="status__document">
+          <span className="status__docname">{doc ? doc.name : t('No document open')}</span>
+          {dirty && (
+            <span className="status__dirty" data-testid="dirty-indicator">
+              {t('Unsaved changes')}
+            </span>
+          )}
+        </span>
+
+        <span className="status__privacy">
+          <ShieldLocalIcon />
+          <span>{t('Local · Zero uploads')}</span>
+        </span>
+
+        {/* The warning wins over the kept reading. Both stand outside the document
+         * name, which a narrow screen does not show. */}
+        {warning ? (
+          <span className="status__warning" data-testid="keep-warning" title={warning.reason}>
+            {warning.text}
+            <span className="visually-hidden">: {warning.reason}</span>
+          </span>
+        ) : (
+          kept && (
+            <span className="status__kept" data-testid="kept-indicator">
+              {t(KEPT_TEXT)}
+            </span>
+          )
+        )}
+
+        {hint && (
+          <span className="status__hint" data-testid="status-hint">
+            {hint}
           </span>
         )}
-      </span>
 
-      <span className="status__privacy">
-        <ShieldLocalIcon />
-        <span>{t('Local · Zero uploads')}</span>
-      </span>
-
-      {/* The warning wins over the kept reading. Both stand outside the document
-       * name, which a narrow screen does not show. */}
-      {warning ? (
-        <span className="status__warning" data-testid="keep-warning" title={warning.reason}>
-          {warning.text}
-          <span className="visually-hidden">: {warning.reason}</span>
-        </span>
-      ) : (
-        kept && (
-          <span className="status__kept" data-testid="kept-indicator">
-            {t(KEPT_TEXT)}
+        {exportRunning && (
+          <span className="status__export" data-testid="status-export-progress">
+            <span className="num">
+              {exportProgress
+                ? fillWords(t, 'Exporting {label} ({current} / {total})', {
+                    label: exportProgress.label,
+                    current: exportProgress.current,
+                    total: exportProgress.total,
+                  })
+                : t('Exporting document...')}
+            </span>
+            {onCancelExport && (
+              <button
+                type="button"
+                className="btn btn--danger"
+                style={{ padding: '2px 8px', fontSize: 11, minHeight: 24 }}
+                aria-label={t('Cancel export')}
+                onClick={onCancelExport}
+              >
+                {t('Cancel')}
+              </button>
+            )}
           </span>
-        )
-      )}
+        )}
 
-      {hint && (
-        <span className="status__hint" data-testid="status-hint">
-          {hint}
-        </span>
-      )}
-
-      {exportRunning && (
-        <span className="status__export" data-testid="status-export-progress">
-          <span className="num">
-            {exportProgress
-              ? fillWords(t, 'Exporting {label} ({current} / {total})', {
-                  label: exportProgress.label,
-                  current: exportProgress.current,
-                  total: exportProgress.total,
-                })
-              : t('Exporting document...')}
-          </span>
-          {onCancelExport && (
-            <button
-              type="button"
-              className="btn btn--danger"
-              style={{ padding: '2px 8px', fontSize: 11, minHeight: 24 }}
-              aria-label={t('Cancel export')}
-              onClick={onCancelExport}
-            >
-              {t('Cancel')}
-            </button>
-          )}
-        </span>
-      )}
-
-      {doc && (
-        <span className="status__measure num" data-testid="measure-strip">
-          <span data-testid="active-page">
-            {spread && spread.pages.length === 2
-              ? fillWords(t, 'Pages {a}–{b} / {m}', {
-                  a: spread.pages[0],
-                  b: spread.pages[1],
-                  m: totalPages,
-                })
-              : fillWords(t, 'Page {n} / {m}', { n: activeNumber, m: totalPages })}
-          </span>
-          {spread && (
-            <>
-              <span className="status__spread-sep" aria-hidden="true"> · </span>
-              <span className="status__spread" data-testid="spread-indicator">
-                {fillWords(t, 'Spread {n} / {m}', { n: spread.index, m: spread.total })}
-              </span>
-            </>
-          )}
-          {size && (
-            <>
-              <span aria-hidden="true"> · </span>
-              <span data-testid="page-size">
-                {Math.round(size.width)} × {Math.round(size.height)} pt
-              </span>
-              {format && (
+        {doc && (
+          <span className="status__measure num" data-testid="measure-strip">
+            <span data-testid="active-page">
+              {spread && spread.pages.length === 2
+                ? fillWords(t, 'Pages {a}–{b} / {m}', {
+                    a: spread.pages[0],
+                    b: spread.pages[1],
+                    m: totalPages,
+                  })
+                : fillWords(t, 'Page {n} / {m}', { n: activeNumber, m: totalPages })}
+            </span>
+            {spread && (
+              <>
+                <span className="status__spread-sep" aria-hidden="true"> · </span>
+                <span className="status__spread" data-testid="spread-indicator">
+                  {fillWords(t, 'Spread {n} / {m}', { n: spread.index, m: spread.total })}
+                </span>
+              </>
+            )}
+            {/* The geometry of the page and the weight of the file: a phone
+             * leaves them out, and the strip keeps the page and the zoom. */}
+            <span className="status__geometry">
+              {size && (
                 <>
                   <span aria-hidden="true"> · </span>
-                  <span data-testid="paper-format">{format}</span>
+                  <span data-testid="page-size">
+                    {Math.round(size.width)} × {Math.round(size.height)} pt
+                  </span>
+                  {format && (
+                    <>
+                      <span aria-hidden="true"> · </span>
+                      <span data-testid="paper-format">{format}</span>
+                    </>
+                  )}
                 </>
               )}
-            </>
-          )}
-          <span aria-hidden="true"> · </span>
-          <span data-testid="file-size">{formatBytes(doc.sizeBytes)}</span>
-          {zoom !== undefined && (
-            <>
               <span aria-hidden="true"> · </span>
-              <span data-testid="status-zoom">{`${Math.round(zoom)}%`}</span>
-            </>
-          )}
-        </span>
-      )}
+              <span data-testid="file-size">{formatBytes(doc.sizeBytes)}</span>
+            </span>
+            {zoom !== undefined && (
+              <>
+                <span aria-hidden="true"> · </span>
+                <span data-testid="status-zoom">{`${Math.round(zoom)}%`}</span>
+              </>
+            )}
+          </span>
+        )}
+      </div>
+
+      <a className="status__link" href={manifest.repoUrl} target="_blank" rel="noopener noreferrer">
+        GitHub
+      </a>
     </footer>
   );
 }

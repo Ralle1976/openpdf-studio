@@ -237,6 +237,36 @@ kbd {
   font-size: 12px;
 }
 
+/* Holds everything the live region announces; the source link stands beside it. */
+.status__live {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.status__link {
+  flex: none;
+  position: relative;
+  color: var(--text-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* A finger aims at the word as at the height of the bar and up to its edge: the
+ * target of the link reaches further than its box, which moves no pixel. */
+.status__link::after {
+  content: '';
+  position: absolute;
+  inset: -4px -12px -4px -8px;
+}
+
+.status__link:hover,
+.status__link:focus-visible {
+  color: var(--accent-bright);
+}
+
 .status__document {
   display: flex;
   align-items: center;

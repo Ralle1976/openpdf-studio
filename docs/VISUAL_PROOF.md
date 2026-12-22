@@ -448,3 +448,63 @@ What the proof measures and the eye cannot:
 `tests/config/bookViewProof.test.ts` runs the proof twice beside the suite
 (AT-Y10): the four pictures come out at the sizes above, two runs show the same
 pictures, and the pictures of the tree are left as they were.
+
+## 12. The link to the source in the bar
+
+The status bar ends in a link to the repository since (§13), and the bar stands
+in every picture. The twenty-three pictures of `docs/visual-proof/windows/`
+were renewed by `npm run proof:commit` and the four of
+`docs/visual-proof-book/` by `node scripts/book-view-proof.mjs`, both on
+Windows, after the difference was read; `desktop-workbench.png`,
+`mobile-workbench.png`, `first-run-phone.png`, `kept-sealed-open-phone.png` and
+`book-phone.png` were read again as images at their full size and the bar of
+the others enlarged.
+
+What the proof said before the pictures were renewed, and what each difference
+was:
+
+- **The bar — the change itself.** In every picture with a document open the
+  measure strip moved left by the width of the link, and `GitHub` stands
+  underlined at the right end of the bar. The first screens differ by 249 px
+  and less: the link alone.
+- **The page — older than this change.** `desktop-workbench.png` and five more
+  of the desk differed by about 15,000 px on the page itself — the signature
+  the proof draws and the box of the note —, `half-window-workbench.png`,
+  `tablet-workbench.png`, `mobile-workbench.png` and `kept-work.png` in the
+  same place, and `kept-sealed-question-phone.png` by 63,739 px: the dialog of
+  the password stood 68 px higher. None of it is the link. Commit `650bc29`
+  changed the pad of the signature, the layer of the burned text and gave a
+  dialog on a phone a padding of `16px 12px` up to 560 px — it stood at 84 px,
+  a tenth of the window — and renewed no picture of Windows. The baseline was
+  stale since that commit; the renewed pictures carry that look as well.
+- **The strip of a phone — found in the pictures.** Beside the link the strip
+  of a 390 px phone read `Page 1 / 6 · 595 × 842 pt · A4 · 4.7 KB · …`: the
+  zoom was cut off. Measured with a document open, in English and in German:
+  the strip needs 324 and 346 px, and the bar beside the link offers 314 px at
+  390 px, 284 at 360 and 244 at 320. Since, the strip leaves out the geometry
+  of the page and the weight of the file up to 599 px — `Page 1 / 6 · 60%`,
+  115 and 137 px — and names them again from 600 px on, where 524 px stand
+  beside the link. One edge keeps the ellipsis: at 320 px, in German, over
+  kept work, the strip reads `Im Browser aufbewahrt  Seite 1 von 2…` — the
+  kept reading keeps its name and the number of the page stays.
+- **The warning.** `mobile-workbench.png` shows the bar of a phone that keeps
+  nothing: the warning gets the whole bar, and the strip and the link step
+  aside. The picture differs from the one before in the page only.
+
+What the proof measures and the eye cannot (`stripBeforeLink` in
+`scripts/visual-proof/layout-checks.mjs`, and the warning in
+`scripts/visual-proof/kept-work.mjs`): over an open document, at 1280 × 720,
+at 1024 × 768 and on a phone, the link lies whole inside the bar, a pointer
+reaches it at the edge of the bar and beside its word — the target of the link
+is the height of the bar, which its box of 19 px is not —, and the strip lies
+whole before it: no pixel of it is cut off and it does not run under the link.
+On the phone without a storage the strip and the link are hidden beside the
+warning. Whole is what the strip is in the windows of the proof; the ellipsis
+is the last resort of a bar that is narrower still.
+
+The pictures of `docs/visual-proof/linux/` were not renewed: they are renewed
+by a run on Linux and by nothing else, and they show the bar without the link
+until then.
+
+A run of `npm run proof` after the renewal compares green: *the pictures of
+the tree are the ones of this run.*

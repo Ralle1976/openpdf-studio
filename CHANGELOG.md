@@ -20,6 +20,33 @@ cut on a tree that holds them.
 
 ### Added
 
+- **The Page for the Crawlers and the Link to the Source** (`docs/SPEC_WALL.md`
+  §13, `AT-H18`, `AT-U162`, `tests/config/searchEngineFiles.test.ts`,
+  `tests/ui/workbench.test.tsx`, `tests/ui/helpCenter.test.tsx`):
+  - *Files for the crawlers* (`public/robots.txt`, `public/sitemap.xml`): the
+    robots file lets every crawler in and names the sitemap; the sitemap names
+    the workbench and `hilfe.html` on the canonical origin. Both travel with
+    every build into `dist/`. Before, a host that falls back to the page
+    answered a crawler with the workbench itself.
+  - *Head of the page* (`index.html`): `<link rel="canonical">`, the tags of
+    the Open Graph, `twitter:card`, a block of JSON-LD (a free
+    `SoftwareApplication` with repository and author) and a `<noscript>`
+    notice with a style of its own that leads to the online help, to the
+    repository and to the author.
+  - *Link to the source* (`src/ui/StatusBar.tsx`,
+    `src/styles/workbench/shell.css`, `src/styles/workbench/narrow.css`): the
+    status bar ends in a link to the repository, outside the live region of the
+    bar. Up to the width of a large phone the measure strip keeps the page and
+    the zoom alone and lies whole before the link, as the proof measures; the
+    warning that nothing is kept gets the whole bar. The help center gains a
+    link to the author; the manifest gains `authorUrl`
+    (`docs/help-manifest.json`), and `hilfe.html` — written by
+    `scripts/sync-wiki.mjs` — gains its canonical address, the tags of the
+    Open Graph and the link to the author.
+  - *Live check* (`scripts/live-smoke.mjs`): the smoke of the live target asks
+    for `robots.txt` and `sitemap.xml` and fails when the target answers
+    either one with the page.
+
 - **Wave P8 Statusbar Spread-Indicator, Windows Visual-Proof Baseline & DE Ribbon Check**
   (`docs/SPEC_WALL.md` §12, `AT-Y12`, `tests/core/spread.test.ts`,
   `tests/ui/workbench.test.tsx`):
@@ -35,6 +62,15 @@ cut on a tree that holds them.
     Windows baseline screenshots via `npm run proof:commit` and the 4 book-view
     screenshots, and verified German ribbon wrap counts (`390–1920 px`) and
     zero status-bar overflow.
+
+### Changed
+
+- **The words of the later tools in a table of their own**
+  (`src/ui/germanWordsTools.ts`, `tests/ui/wordTables.ts`): the German words
+  the workbench gained after the inspector panels moved unchanged out of
+  `src/ui/germanWordsPanels.ts`, which had grown past 700 lines. The merged
+  dictionary is the same; the gate of the words reads the new table beside the
+  others.
 
 ## [0.23.0] - 2026-12-15
 

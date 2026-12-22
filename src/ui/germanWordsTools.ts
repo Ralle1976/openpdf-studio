@@ -187,6 +187,7 @@ export const germanTools: Record<string, string> = {
   'Open standalone online help': 'Eigenständige Online-Hilfe öffnen',
   'Open GitHub Wiki': 'GitHub-Wiki öffnen',
   'Source repository': 'Quellcode-Repository',
+  'Author on GitHub': 'Autor auf GitHub',
   'Watch Orus video walkthroughs': 'Orus-Videoanleitungen ansehen',
   'Studio-voiced walkthroughs using the Orus voice explain every major PDF workflow directly inside the app without leaving your browser.':
     'Mit der Studio-Stimme Orus vertonte Schritt-für-Schritt-Videos erklären jeden wichtigen PDF-Workflow direkt in der App.',

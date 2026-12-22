@@ -532,12 +532,25 @@ function renderHilfeHtml() {
     )
     .join('\n');
 
+  // The tab and the preview of a link read the same words; both escape them whole.
+  const pageTitle = `${manifest.appName} — Online-Hilfe, Handbuch & Video-Anleitungen`;
+  const pageDescription = `${manifest.taglineDe} Online-Hilfe mit Handbuch, Tastenkürzeln, FAQ und Video-Anleitungen — 100 % lokal ohne Konto oder Cloud-Upload.`;
+  const linkDescription = `${manifest.taglineDe} Handbuch, Tastenkürzel, FAQ und Video-Anleitungen.`;
+
   return `<!doctype html>
 <html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>${escHtml(manifest.appName)} — Online-Hilfe, Handbuch & Video-Anleitungen</title>
+  <meta name="description" content="${escHtml(pageDescription)}">
+  <link rel="canonical" href="${escHtml(manifest.liveUrl)}/hilfe.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="${escHtml(manifest.appName)}">
+  <meta property="og:title" content="${escHtml(pageTitle)}">
+  <meta property="og:description" content="${escHtml(linkDescription)}">
+  <meta property="og:url" content="${escHtml(manifest.liveUrl)}/hilfe.html">
+  <meta property="og:locale" content="de_DE">
+  <title>${escHtml(pageTitle)}</title>
   <link rel="stylesheet" href="./hilfe.css">
 </head>
 <body>
@@ -547,6 +560,7 @@ function renderHilfeHtml() {
       <nav class="nav-links" aria-label="Hilfe-Navigation">
         <a class="btn" href="${escHtml(manifest.wikiUrl)}" target="_blank" rel="noopener noreferrer">GitHub Wiki</a>
         <a class="btn" href="${escHtml(manifest.repoUrl)}" target="_blank" rel="noopener noreferrer">GitHub Quellcode</a>
+        <a class="btn" href="${escHtml(manifest.authorUrl)}" target="_blank" rel="noopener noreferrer">Autor auf GitHub</a>
         <a class="btn btn-primary" href="./">Zurück zu ${escHtml(manifest.appName)}</a>
       </nav>
     </div>
