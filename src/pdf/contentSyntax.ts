@@ -40,6 +40,8 @@ export interface ReadLimits {
 /** The bounds of the usual reader: no real page comes near them. */
 export const DEFAULT_LIMITS: ReadLimits = { maxTokens: 200_000, maxDepth: 32 };
 
+const LATIN1 = new TextDecoder('latin1');
+
 const WHITESPACE = new Set([0, 9, 10, 12, 13, 32]);
 const DELIMITER = new Set([40, 41, 60, 62, 91, 93, 123, 125, 47, 37]);
 
@@ -96,7 +98,7 @@ export function skipComment(bytes: Uint8Array, from: number): number {
 export function readNumber(bytes: Uint8Array, from: number): Token {
   let at = from;
   while (at < bytes.length && isRegular(bytes[at]!)) at += 1;
-  const text = new TextDecoder('latin1').decode(bytes.subarray(from, at));
+  const text = LATIN1.decode(bytes.subarray(from, at));
   const value = Number.parseFloat(text);
   if (Number.isNaN(value)) {
     throw new ContentStreamError(`"${text}" is not a number the reader knows`);
@@ -218,7 +220,7 @@ export function readName(bytes: Uint8Array, from: number): Token {
     kind: 'name',
     start: from,
     end: at,
-    name: new TextDecoder('latin1').decode(Uint8Array.from(out)),
+    name: LATIN1.decode(Uint8Array.from(out)),
   };
 }
 
@@ -229,7 +231,7 @@ export function readKeyword(bytes: Uint8Array, from: number): Token {
     kind: 'keyword',
     start: from,
     end: at,
-    name: new TextDecoder('latin1').decode(bytes.subarray(from, at)),
+    name: LATIN1.decode(bytes.subarray(from, at)),
   };
 }
 

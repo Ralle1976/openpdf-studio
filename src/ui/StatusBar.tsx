@@ -8,6 +8,7 @@ import { useRef } from 'react';
 import { ShieldLocalIcon } from './icons';
 import { useWords } from './locale';
 import { fillWords } from './words';
+import { nearestLivePosition } from '../state/selectors';
 import type { DocumentState } from '../state/types';
 import { useStatusBarYield } from './useStatusBarYield';
 
@@ -74,12 +75,14 @@ export function StatusBar({
   const t = useWords();
   const live = useRef<HTMLDivElement>(null);
   useStatusBarYield(live);
-  const sourceIndex = doc ? doc.order[activePosition]?.sourceIndex : undefined;
+  const hasLive = Boolean(doc && totalPages > 0 && doc.order.some((entry) => !entry.deleted));
+  const livePosition = doc && hasLive ? nearestLivePosition(doc.order, activePosition) : activePosition;
+  const sourceIndex = doc && hasLive ? doc.order[livePosition]?.sourceIndex : undefined;
   const size = sourceIndex === undefined ? undefined : doc?.pageSizes[sourceIndex];
   const format = size ? paperName(size.width, size.height) : null;
-  const visibleIndex = visiblePageIndex(doc, activePosition);
+  const visibleIndex = hasLive ? visiblePageIndex(doc, livePosition) : -1;
   const spread = twoPages && doc && visibleIndex >= 0 ? spreadStatus(visibleIndex, totalPages, coverPage) : null;
-  const activeNumber = visibleIndex >= 0 ? visibleIndex + 1 : activePosition + 1;
+  const singlePageText = doc && hasLive ? fillWords(t, 'Page {n} / {m}', { n: livePosition + 1, m: doc.order.length }) : null;
 
   return (
     <footer className="status">
@@ -147,15 +150,19 @@ export function StatusBar({
 
         {doc && (
           <span className="status__measure num" data-testid="measure-strip">
-            <span data-testid="active-page">
-              {spread && spread.pages.length === 2
-                ? fillWords(t, 'Pages {a}–{b} / {m}', {
-                    a: spread.pages[0],
-                    b: spread.pages[1],
-                    m: totalPages,
-                  })
-                : fillWords(t, 'Page {n} / {m}', { n: activeNumber, m: totalPages })}
-            </span>
+            {hasLive && (
+              <span data-testid="active-page">
+                {spread
+                  ? spread.pages.length === 2
+                    ? fillWords(t, 'Pages {a}–{b} / {m}', {
+                        a: spread.pages[0],
+                        b: spread.pages[1],
+                        m: totalPages,
+                      })
+                    : fillWords(t, 'Page {n} / {m}', { n: spread.pages[0], m: totalPages })
+                  : singlePageText}
+              </span>
+            )}
             {spread && (
               <>
                 <span className="status__spread-sep" aria-hidden="true"> · </span>

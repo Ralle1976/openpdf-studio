@@ -48,7 +48,12 @@ export interface PagePaint {
  * A paint that is still running is cancelled when the next one starts and
  * when the sheet goes away.
  */
-export function usePagePaint(doc: DocumentState, page: RailPage, scale: number): PagePaint {
+export function usePagePaint(
+  doc: DocumentState,
+  page: RailPage,
+  scale: number,
+  enabled = true,
+): PagePaint {
   const canvas = useRef<HTMLCanvasElement>(null);
   const proxy = useRef<PDFPageProxy | null>(null);
   const viewport = useRef<PageViewport | null>(null);
@@ -58,6 +63,7 @@ export function usePagePaint(doc: DocumentState, page: RailPage, scale: number):
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     setPainted(false);
     setFailed(false);
@@ -92,7 +98,7 @@ export function usePagePaint(doc: DocumentState, page: RailPage, scale: number):
       cancelled = true;
       render.current?.cancel();
     };
-  }, [doc.viewer, page.sourceIndex, scale, page.rotation]);
+  }, [enabled, doc.viewer, page.sourceIndex, scale, page.rotation]);
 
   return {
     canvas,

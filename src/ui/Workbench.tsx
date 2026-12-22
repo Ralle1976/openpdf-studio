@@ -293,7 +293,8 @@ export function Workbench() {
         clearAll={doc !== null || notice !== null || state.waiting.length > 0}
         onClearAll={clearEverything}
         activePage={doc?.active ?? 0}
-        totalPages={liveTotalPages}
+        totalPages={doc?.order.length ?? 0}
+        deletedPages={deletedPages(doc)}
         onGoToPage={navigation.goTo}
         onSetZoom={(nextZoom) => commands.setZoom(nextZoom, 'fixed')}
         onRotate={commands.rotate}

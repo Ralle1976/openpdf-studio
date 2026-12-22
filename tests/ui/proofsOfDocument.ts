@@ -286,7 +286,8 @@ export const PROOFS_OF_DOCUMENT: readonly CommandProof[] = [
     run: (workbench) => {
       press('Delete');
       expect(workbench.doc().order.map((entry) => entry.deleted)).toEqual([false, true, true]);
-      expect(screen.getByTestId('active-page').textContent).toBe('Page 1 / 1');
+      // Single-page status bar uses the slot-position basis (matching rail, ribbon, Ctrl+G and range dialogs).
+      expect(screen.getByTestId('active-page').textContent).toBe('Page 1 / 3');
 
       press('Ctrl+Z');
       expect(workbench.doc().order.map((entry) => entry.deleted)).toEqual([false, false, false]);

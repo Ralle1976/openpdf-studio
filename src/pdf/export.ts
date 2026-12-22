@@ -163,10 +163,20 @@ export async function exportPdf(
   const sourceDigests = new Map<string, string>();
   const auditOption = options.signatureAuditFooter;
   const auditMeta = typeof auditOption === 'object' && auditOption !== null ? auditOption : {};
+  const canYield = Boolean(options.onProgress || options.pixelProof?.signal);
+  let lastYield = Date.now();
+  const maybeYield = async (force = false): Promise<void> => {
+    if (!canYield) return;
+    if (!force && Date.now() - lastYield < 16) return;
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    lastYield = Date.now();
+    throwIfAborted(options.pixelProof?.signal);
+  };
 
   for (const [index, entry] of pages.entries()) {
     throwIfAborted(options.pixelProof?.signal);
     options.onProgress?.(index + 1, pages.length);
+    await maybeYield(index === 0 && pages.length >= 100);
     const source = byDocId.get(entry.sourceDocId);
     if (!source) {
       throw new PdfError(
@@ -588,11 +598,14 @@ export async function exportPdf(
   }
 
   const optimize = options.optimizeResources ?? true;
+  await maybeYield();
   const resourcesPruned = optimize ? pruneUnusedResources(output) : 0;
+  await maybeYield();
   const streamsDeduped = optimize ? dedupeIdenticalStreams(output) : 0;
 
   // What the export copies and does not use is taken out of the file: the text
   // of a page that was not exported must not be readable out of it.
+  await maybeYield();
   sweepUnreachable(output);
   const hiddenAnnotations = hiddenAnnotationsOf(output);
   const askedHiddenStrip = Boolean(

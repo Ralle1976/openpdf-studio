@@ -43,6 +43,22 @@ describe('the session reducer', () => {
     const selected = reducer(opened(), { type: 'doc/select', selection: [0, 2], anchor: 0 });
     const removed = reducer(selected, { type: 'doc/delete' });
     expect(deleted(removed)).toEqual([true, false, true]);
+    // Deleting the active page (slot 0) advances active to the nearest live page (slot 1).
+    expect(removed.docs['doc-1']?.active).toBe(1);
+  });
+
+  it('AT-Y15 moves active to the previous live page when the last live page is deleted', () => {
+    const atEnd = reducer(opened(), { type: 'doc/active', position: 2 });
+    const removed = reducer(atEnd, { type: 'doc/delete' });
+    expect(deleted(removed)).toEqual([false, false, true]);
+    expect(removed.docs['doc-1']?.active).toBe(1);
+  });
+
+  it('AT-Y15 keeps active untouched when a non-active page is deleted', () => {
+    const selected = reducer(opened(), { type: 'doc/select', selection: [2], anchor: 2 });
+    const removed = reducer(selected, { type: 'doc/delete' });
+    expect(deleted(removed)).toEqual([false, false, true]);
+    expect(removed.docs['doc-1']?.active).toBe(0);
   });
 
   it('restores the deleted pages', () => {

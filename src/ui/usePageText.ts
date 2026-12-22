@@ -20,11 +20,17 @@ export interface PageText {
  * Both follow the page: a page that is turned or zoomed is read again, and
  * the words of the old reading are taken off the page.
  */
-export function usePageText(doc: DocumentState, page: RailPage, scale: number): PageText {
+export function usePageText(
+  doc: DocumentState,
+  page: RailPage,
+  scale: number,
+  enabled = true,
+): PageText {
   const container = useRef<HTMLDivElement>(null);
   const [links, setLinks] = useState<PageLink[]>([]);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     let layer: { cancel: () => void } | null = null;
 
@@ -52,7 +58,7 @@ export function usePageText(doc: DocumentState, page: RailPage, scale: number): 
       layer?.cancel();
       setLinks([]);
     };
-  }, [doc.viewer, page.sourceIndex, page.rotation, scale]);
+  }, [enabled, doc.viewer, page.sourceIndex, page.rotation, scale]);
 
   return { container, links };
 }

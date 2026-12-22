@@ -3,6 +3,7 @@ import { reversePageOrder } from '../core/pageOps';
 import { duplicatePages, movePages, movePagesTo } from '../core/selection';
 import { renameField, withFieldValue, withoutFieldValue } from '../core/acroform';
 import type { BurnLayer, PageEntry, PlacedField } from '../core/types';
+import { nearestLivePosition } from './selectors';
 import type { Action, DocumentState, Snapshot } from './types';
 
 /** A page slot that can be changed without touching the one it came from. */
@@ -107,9 +108,12 @@ export function applyDocument(doc: DocumentState, action: Action): DocumentState
 
     case 'doc/delete': {
       const hit = new Set(targets(doc));
+      const order = doc.order.map((entry, position) => (hit.has(position) ? { ...entry, deleted: true } : entry));
+      const active = order[doc.active]?.deleted ? nearestLivePosition(order, doc.active) : doc.active;
       return {
         ...doc,
-        order: doc.order.map((entry, position) => (hit.has(position) ? { ...entry, deleted: true } : entry)),
+        order,
+        active,
         selection: [],
       };
     }

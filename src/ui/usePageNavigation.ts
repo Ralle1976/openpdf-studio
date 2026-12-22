@@ -32,8 +32,10 @@ export function usePageNavigation(
 
   const goTo = useCallback(
     (position: number) => {
-      if (!doc) return;
+      if (!doc || doc.order.length === 0) return;
       const clamped = Math.min(Math.max(position, 0), doc.order.length - 1);
+      // Never activate a deleted slot; it has no sheet on the canvas.
+      if (doc.order[clamped]?.deleted) return;
       setActivePage(clamped);
     },
     [doc, setActivePage],

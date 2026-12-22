@@ -1708,10 +1708,18 @@ edit, and the kept work of a document does not carry it.
 
 4. **Status Bar Spread Indicator (`src/core/spread.ts`, `src/ui/StatusBar.tsx`,
    `src/styles/workbench/status.css`):**
+   - In single-page view, the status bar, the ribbon page stepper (`Toolbar`), the
+     thumbnail rail, `Ctrl+G` and the range dialogs all share the slot-position
+     basis (`1..doc.order.length`, deleted slots included). Deleting the active page
+     advances the active position to the nearest live page so no deleted page is
+     ever active or named in the status bar, and `Next`/`Previous` (`Ctrl+↓`/`Ctrl+↑`)
+     plus `Ctrl+G` skip or refuse deleted slots (`AT-Y15`).
    - While two pages are shown, the measure strip reports the visible spread pair
      (`Pages {a}–{b} / {m}`, DE `Seiten {a}–{b} von {m}`) when two pages lie beside
      each other, or the lone page (`Page {n} / {m}`, DE `Seite {n} von {m}`) for a
-     cover or trailing page, excluding deleted pages.
+     cover or trailing page, excluding deleted pages (`AT-Y12`). This second,
+     visible-spread basis applies to two-page book view only so deleted slots
+     never shift a spread pair.
    - Alongside it, `spread-indicator` shows `Spread {n} / {m}` (DE `Doppelseite {n} von {m}`)
      while the three columns stand — from `800 px` up in a landscape window —
      and the stacked layout hides it: below `800 px`, in a portrait window up to
