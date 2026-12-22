@@ -214,6 +214,15 @@ describe('the stylesheets of the zones', () => {
     const way = phone.match(/\.toolbar__way \.toolbar__btnlabel\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(way).toContain('display: none');
 
+    // The German words are longer: from 1857 to 1957 px the cover with its name
+    // cost the ribbon a line at a desk, 1920 px among them. There it shows its
+    // icon only as well — from the sheet of the narrow windows, never from the
+    // sheet of the desk.
+    const german = narrow.match(
+      /@media \(min-width: 1857px\) and \(max-width: 1957px\)\s*\{\s*:lang\(de\) \.toolbar__btn--cover \.toolbar__btnlabel\s*\{([^}]*)\}/,
+    )?.[1];
+    expect(german).toContain('display: none');
+
     const wide = sheet('workbench/toolbar.css');
     expect(wide).not.toMatch(/\.toolbar__way|\.toolbar__btn--cover/);
   });

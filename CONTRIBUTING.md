@@ -51,6 +51,7 @@ npm test            # the acceptance suite
 npm run build       # typecheck + the production bundle
 npm run hygiene     # the zero-leak gate over worktree and history
 npm run proof       # the visual proof: the pictures of the tree are the ones of the run
+npm run proof:bands # the bands of the ribbon and the room of the status bar, in both tongues
 npm run veto        # the walk of the buyer veto against the built bundle
 ```
 
@@ -60,6 +61,13 @@ a gate and not only a screenshot script. It writes its pictures into a scratch
 directory and leaves the tree clean; `npm run proof:commit` renews the pictures
 of the directory of its platform under `docs/visual-proof/` and is the only
 thing that does.
+
+`npm run proof:bands` builds the workbench as well and measures in a real
+browser: the lines of the ribbon at every width from 320 to 2560 px, in English
+and in German, against the bands `docs/SPEC_WALL.md` §12 names — and the room
+of the status bar at six windows and while a file is written. The suite runs it
+once (`tests/config/bandsProof.test.ts`); on its own it prints the bands and
+fails when one moved.
 
 `npm run veto` drives the built bundle with real drops, real keys and real
 downloads, and reads every file it wrote back with the engine. It is a gate of

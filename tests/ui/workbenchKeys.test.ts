@@ -140,4 +140,25 @@ describe('the keys of the workbench', () => {
 
     expect(toggleTwoPages).not.toHaveBeenCalled();
   });
+
+  it('AT-Y15 steps view.nextPage and view.previousPage over deleted slots', () => {
+    const base = makeDocState();
+    const withDeleted = {
+      ...base,
+      active: 0,
+      order: base.order.map((entry, index) => (index === 1 ? { ...entry, deleted: true } : entry)),
+    };
+    const nextRun = keys({ doc: withDeleted });
+    handlerOf(nextRun.registry, 'view.nextPage')();
+    expect(nextRun.setPosition).toHaveBeenCalledExactlyOnceWith(2);
+
+    const prevRun = keys({ doc: { ...withDeleted, active: 2 } });
+    handlerOf(prevRun.registry, 'view.previousPage')();
+    expect(prevRun.setPosition).toHaveBeenCalledExactlyOnceWith(0);
+
+    // At the last live slot, view.nextPage does nothing.
+    const edgeRun = keys({ doc: { ...withDeleted, active: 2 } });
+    handlerOf(edgeRun.registry, 'view.nextPage')();
+    expect(edgeRun.setPosition).not.toHaveBeenCalled();
+  });
 });

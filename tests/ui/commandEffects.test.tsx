@@ -8,13 +8,15 @@
  * the wall says it shows. A command nobody proves, and a proof nobody asked
  * for, fail here.
  */
-import { cleanup } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import type { PDFDocument } from '@cantoo/pdf-lib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { exportPages } from '../../src/state/delivery';
 import { SHORTCUTS } from '../../src/ui/shortcuts';
 import { comboFrom } from '../../src/ui/useShortcuts';
-import { eventOfKeys, mountWorkbench, stubBrowser } from './commandHarness';
+import { makeOrder } from '../state/fixture';
+import { eventOfKeys, mountWorkbench, press, stubBrowser } from './commandHarness';
 import type { CommandProof } from './commandProof';
 import { PROOFS_OF_DOCUMENT } from './proofsOfDocument';
 import { PROOFS_OF_RAIL } from './proofsOfRail';
@@ -102,5 +104,56 @@ describe('the effect column of the wall', () => {
       const event = new KeyboardEvent('keydown', eventOfKeys(shortcut.keys));
       expect(comboFrom(event), shortcut.id).toBe(shortcut.keys);
     }
+  });
+
+  it('AT-Y15 keeps status bar, ribbon stepper, rail and Ctrl+G aligned when deleting pages', () => {
+    const order = makeOrder(6);
+    const pdf = {
+      getPages: () =>
+        Array.from({ length: 6 }, () => ({
+          getCropBox: () => ({ x: 0, y: 0, width: 595, height: 842 }),
+        })),
+    } as unknown as PDFDocument;
+    const workbench = mountWorkbench(
+      { twoPages: true, coverPage: false },
+      {
+        pageCount: 6,
+        pageSizes: Array.from({ length: 6 }, () => ({ width: 595, height: 842 })),
+        order,
+        pdf,
+        active: 1,
+        selection: [1],
+      },
+    );
+
+    // #3: Deleting active page 2 in two-page view advances active to slot 3 and keeps the spread indicator.
+    press('Delete');
+    expect(workbench.doc().active).toBe(2);
+    expect(screen.getByTestId('active-page').textContent).toBe('Pages 1–2 / 5');
+    expect(screen.getByTestId('spread-indicator').textContent).toBe('Spread 1 / 3');
+
+    // #1: Switching to single-page view aligns status bar, ribbon field and rail on slot 3 / 6.
+    press('Ctrl+2');
+    expect(screen.getByTestId('active-page').textContent).toBe('Page 3 / 6');
+    const pageInput = screen.getByLabelText('Page jump') as HTMLInputElement;
+    expect(pageInput.value).toBe('3');
+    expect(screen.getByText('/ 6')).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Page 3' }).getAttribute('aria-current')).toBe('true');
+
+    // Ctrl+G on a deleted slot does not activate the deleted page.
+    vi.spyOn(window, 'prompt').mockReturnValue('2');
+    press('Ctrl+G');
+    expect(workbench.doc().active).toBe(2);
+    expect(screen.getByTestId('active-page').textContent).toBe('Page 3 / 6');
+
+    // #2: Choosing page 5 keeps Next page enabled and stepping reaches page 6 / 6.
+    fireEvent.click(screen.getByRole('option', { name: 'Page 5' }));
+    expect(pageInput.value).toBe('5');
+    const nextBtn = screen.getByRole('button', { name: 'Next page' }) as HTMLButtonElement;
+    expect(nextBtn.disabled).toBe(false);
+    fireEvent.click(nextBtn);
+    expect(workbench.doc().active).toBe(5);
+    expect(pageInput.value).toBe('6');
+    expect(nextBtn.disabled).toBe(true);
   });
 });

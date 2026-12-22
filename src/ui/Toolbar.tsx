@@ -11,6 +11,7 @@ import type { SavedSignature } from '../core/signatureVault';
 import type { BurnKind, MarkupKind, QuickMarkTool, Tool } from '../core/types';
 import { ZOOM_MAX, ZOOM_MIN } from '../core/zoom';
 import { signatureVaultStore, useSignatureVault } from '../state/signatureVaultStore';
+import { adjacentLiveIndex } from '../state/selectors';
 import type { SignatureVaultStore } from '../state/signatureVaultStore';
 import type { SignatureDraft, ZoomMode } from '../state/types';
 import { OrganizeBar } from './OrganizeBar';
@@ -204,6 +205,7 @@ interface ToolbarProps {
   onClearAll: () => void;
   activePage?: number;
   totalPages?: number;
+  deletedPages?: readonly number[];
   onGoToPage?: (position: number) => void;
   onSetZoom?: (zoom: number) => void;
   onRotate?: (delta: 90 | -90) => void;
@@ -295,6 +297,7 @@ export function Toolbar({
   onClearAll,
   activePage = 0,
   totalPages = 0,
+  deletedPages = [],
   onGoToPage,
   onSetZoom,
   onRotate,
@@ -369,13 +372,21 @@ export function Toolbar({
   // The operations below need a document; without one they are switched off
   // instead of opening a dialog that has nothing to work on.
   const ready = documentName !== null;
+  const deletedSet = new Set(deletedPages);
+  const hasLivePages = ready && totalPages > 0 && deletedPages.length < totalPages;
+  const prevLive = hasLivePages
+    ? adjacentLiveIndex(totalPages, activePage, -1, (pos) => deletedSet.has(pos + 1))
+    : null;
+  const nextLive = hasLivePages
+    ? adjacentLiveIndex(totalPages, activePage, 1, (pos) => deletedSet.has(pos + 1))
+    : null;
 
-  const [pageDraft, setPageDraft] = useState(ready ? String(activePage + 1) : '—');
+  const [pageDraft, setPageDraft] = useState(hasLivePages ? String(activePage + 1) : '—');
   const [findValue, setFindValue] = useState(searchQuery);
 
   useEffect(() => {
-    setPageDraft(ready && totalPages > 0 ? String(activePage + 1) : '—');
-  }, [ready, activePage, totalPages]);
+    setPageDraft(hasLivePages ? String(activePage + 1) : '—');
+  }, [hasLivePages, activePage]);
 
   useEffect(() => {
     setFindValue(searchQuery);
@@ -420,13 +431,17 @@ export function Toolbar({
   }, [ready]);
 
   const commitPageJump = () => {
-    if (!ready || !onGoToPage || totalPages <= 0) return;
+    if (!hasLivePages || !onGoToPage) return;
     const parsed = Number.parseInt(pageDraft, 10);
     if (Number.isNaN(parsed)) {
       setPageDraft(String(activePage + 1));
       return;
     }
     const clamped = Math.min(Math.max(parsed, 1), totalPages);
+    if (deletedSet.has(clamped)) {
+      setPageDraft(String(activePage + 1));
+      return;
+    }
     setPageDraft(String(clamped));
     onGoToPage(clamped - 1);
   };
@@ -723,8 +738,8 @@ export function Toolbar({
                     className="btn btn--icon"
                     aria-label={t('Previous page')}
                     title={t('Previous page')}
-                    disabled={!ready || activePage <= 0}
-                    onClick={() => onGoToPage(activePage - 1)}
+                    disabled={!hasLivePages || prevLive === null}
+                    onClick={() => prevLive !== null && onGoToPage(prevLive)}
                   >
                     <ChevronUpIcon />
                   </button>
@@ -734,9 +749,9 @@ export function Toolbar({
                       inputMode="numeric"
                       className="input toolbar__page-input num"
                       aria-label={t('Page jump')}
-                      title={!ready || totalPages <= 0 ? t('Open a document to jump to a page') : t('Page jump')}
-                      disabled={!ready || totalPages <= 0}
-                      value={ready && totalPages > 0 ? pageDraft : '—'}
+                      title={!hasLivePages ? t('Open a document to jump to a page') : t('Page jump')}
+                      disabled={!hasLivePages}
+                      value={hasLivePages ? pageDraft : '—'}
                       onChange={(event) => setPageDraft(event.target.value)}
                       onBlur={commitPageJump}
                       onKeyDown={(event) => {
@@ -747,7 +762,7 @@ export function Toolbar({
                       }}
                     />
                     <span className="toolbar__pagetotal num">
-                      {ready && totalPages > 0 ? `/ ${totalPages}` : '/ —'}
+                      {hasLivePages ? `/ ${totalPages}` : '/ —'}
                     </span>
                   </div>
                   <button
@@ -755,8 +770,8 @@ export function Toolbar({
                     className="btn btn--icon"
                     aria-label={t('Next page')}
                     title={t('Next page')}
-                    disabled={!ready || activePage >= totalPages - 1}
-                    onClick={() => onGoToPage(activePage + 1)}
+                    disabled={!hasLivePages || nextLive === null}
+                    onClick={() => nextLive !== null && onGoToPage(nextLive)}
                   >
                     <ChevronDownIcon />
                   </button>

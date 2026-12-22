@@ -436,14 +436,20 @@ What the proof measures and the eye cannot:
   on. The proof of the book view counts the lines at the desk and on the phone:
   with the cover offered, the ribbon needs the two and the four it needed
   without.
-- **German ribbon wrap & status bar fit (P8).** Measured in `de-DE` across 17
-  window widths (`390–1920 px`): with a document open, *Deckblatt* adds 1 line
-  only at `512 px` (`4 -> 5`) and `1920 px` (`1 -> 2`), and leaves every other
-  sampled width (`390, 412, 589, 600, 667, 800, 820, 960, 1023, 1024, 1280,
-  1440, 1600, 1704, 1800 px`) at the same line count as single-page view. The
-  measure strip (`Seiten 1–2 von 6`) stays inside the `390 px` status bar with
-  `10.7 px` to spare, while `Doppelseite 1 von 3` hides below `800 px` and shows
-  at desktop widths with `12 px` to spare.
+- **The lines of the ribbon in both tongues (P8, corrected).** P8 measured
+  `de-DE` at seventeen widths with a script that is not in the tree and wrote
+  the numbers down as prose: *Deckblatt* adds a line only at `512 px` and
+  `1920 px`. That held at the widths it sampled and said nothing about the
+  bands between them — the German band at a desk is `1857–1957 px` wide, and
+  `1920 px` lies in the middle of it. The English bands it quoted (`512–589`,
+  `1484–1700 px`) were measured against the build of `v0.22.0` and had moved
+  since: on the tree of P8 the English desk band was `1593–1700 px`. Since
+  `scripts/bands-proof.mjs` counts the lines at every width in both tongues
+  (§13), the bands of §12 come out of a command, and the proof fails when they
+  move. The sentence on the strip — *stays inside the `390 px` status bar with
+  `10.7 px` to spare* — was measured on the six-page sample alone, against the
+  outer edge of the bar; where the columns stand, the strip ran up to `362 px`
+  past the padding with the warning beside the hint (§13).
 
 `tests/config/bookViewProof.test.ts` runs the proof twice beside the suite
 (AT-Y10): the four pictures come out at the sizes above, two runs show the same
@@ -508,3 +514,56 @@ until then.
 
 A run of `npm run proof` after the renewal compares green: *the pictures of
 the tree are the ones of this run.*
+
+## 13. The bands of the ribbon and the room of the bar
+
+The cross-audit of the QA for `0b70d9c` found four things no proof measured
+(#4, #5, #6, #7): the measure strip ran past the status bar, the progress of an
+export stood over the bar, a rule of one dialog moved every dialog on a phone,
+and the German bands of the ribbon were named nowhere. `scripts/bands-proof.mjs`
+— `npm run proof:bands` — measures the bands and the bar;
+`tests/config/bandsProof.test.ts` runs it once beside the suite.
+
+**What it does.** It builds the workbench and counts the lines of the ribbon at
+every width from `320` to `2560 px`, at `440`, `844` and `900 px` high, in
+`en-US` and in `de-DE`, with one page and with two — `4482` windows in each of
+six sweeps — and names the bands where two pages cost a line. They have to be
+the bands `BANDS` in the script names, the ones §12 names. Then it opens the
+bar at six windows — `360 × 740`, `390 × 844`, `800 × 600`, `960 × 800`,
+`1024 × 768` and `1366 × 768` — in both tongues, with a document of `120`
+pages, with the cover and a tool armed, with nothing kept and with the work
+kept, and asks that nothing lies outside the padding of the bar, that the strip
+lies whole, and that no reading gave way after one that stands. Last it writes a
+document of `600` pages at three of the windows: the progress has to lie in the
+bar, its button has to be reached where it stands, and pressing it has to end
+the export.
+
+**What it found before, on the tree of `b05ec80`, measured the same way:**
+
+- **The strip left the bar where the columns stand.** At `800 × 600` in German,
+  with the cover and a tool armed, the strip stood `95.2 px` past the padding
+  and `83.2 px` out of the window; with the warning beside the hint `362 px`
+  past it, `350 px` out. At `960 × 800` the warning cost `202 px`. On the
+  phones the strip fitted since the link came (§12) — only at `360 px` in
+  German, over kept work, the zoom was cut by `15 px`. Nothing gave way there
+  but the name of the document, and it had nothing to give way to.
+- **The export stood over the bar.** The progress was `44 px` high in the
+  `28 px` bar at `1024 × 768` and `62.6 px` at `800 × 600`; the button is
+  `44 px`, for every button is. #5 measured it at `99.8 px` on a phone, with
+  the button below the edge of the window.
+- **A rule for one dialog moved them all.** The signature dialog got a padding
+  of `16px 12px` up to `560 px` in `650bc29`, under the selector of every
+  dialog. On a phone every dialog moved from `84 px` to `16 px` from the top,
+  and the sheets of the templates and of the OCR, which carry no padding, got
+  `14 px` of it. The rule is the signature dialog's own since (the class
+  `sigdialog` on its frame); every other dialog hangs from `84 px` again, and
+  `kept-sealed-question-phone.png` of Windows was renewed a second time for it.
+- **The German band at a desk was `1857–1957 px` wide.** From `1857` to
+  `1957 px` the cover shows its icon only in German since; the band that is
+  left, `1857–1904 px`, lies under no common width of a screen.
+
+**What it says now:** the bands of §12 in both tongues, *nothing leaves the bar
+at 6 windows in both tongues*, and *the progress lies in the bar, and its button
+is reached and ends the export* at all three sizes. The order the bar gives way
+in is proven a second time in the suite, in a tree that measures by hand
+(`tests/ui/statusYield.test.tsx`).

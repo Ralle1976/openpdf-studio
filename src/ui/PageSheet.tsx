@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { displayedSize } from '../core/frame';
 import type { PageBox } from '../core/frame';
 import { pageFormWidgets } from '../core/formLayout';
@@ -126,11 +127,40 @@ export function PageSheet({
   onAddMeasurement,
 }: PageSheetProps) {
   const t = useWords();
-  const { canvas, proxy, viewport, size, painted, failed } = usePagePaint(doc, page, scale);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  // Render pages near the viewport lazily (like Thumbnail) so long documents do
+  // not decode hundreds of canvases and text layers simultaneously on open.
+  const [nearViewport, setNearViewport] = useState(
+    () => page.position < 6 || page.active || typeof IntersectionObserver === 'undefined',
+  );
+  useEffect(() => {
+    if (page.active) setNearViewport(true);
+  }, [page.active]);
+  useEffect(() => {
+    if (nearViewport) return;
+    const node = sheetRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setNearViewport(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNearViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '600px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [nearViewport]);
+
+  const { canvas, proxy, viewport, size, painted, failed } = usePagePaint(doc, page, scale, nearViewport);
   const reserved = displayedSize(box, page.rotation);
   const reservedWidth = Math.max(1, Math.round(reserved.width * scale));
   const reservedHeight = Math.max(1, Math.round(reserved.height * scale));
-  const { container: words, links } = usePageText(doc, page, scale);
+  const { container: words, links } = usePageText(doc, page, scale, nearViewport);
   const resolvedTabOrder = resolveTabOrder(doc.formTabOrder, doc.formFields, doc.order, doc.pageSizes);
   // The values with every calculation run.
   const form = resolveForm(doc.formFields, doc.formValues);
@@ -184,6 +214,7 @@ export function PageSheet({
 
   return (
       <div
+        ref={sheetRef}
         className="sheet"
         data-page={page.sourceIndex}
         data-tool={tool ?? undefined}

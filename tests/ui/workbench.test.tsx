@@ -210,7 +210,28 @@ describe('the status bar', () => {
     expect(screen.getByTestId('active-page').textContent).toBe('Pages 1–2 / 5');
     expect(screen.getByTestId('spread-indicator').textContent).toBe('Spread 1 / 3');
 
-    // German localization.
+    // AT-Y15: In single-page view, status bar stays on slot-position basis matching rail, ribbon and Ctrl+G.
+    rerender(
+      <StatusBar doc={withDeleted} activePosition={2} totalPages={5} dirty={false} twoPages={false} />,
+    );
+    expect(screen.getByTestId('active-page').textContent).toBe('Page 3 / 6');
+    expect(screen.queryByTestId('spread-indicator')).toBeNull();
+
+    // AT-Y15: Even if a deleted activePosition is passed, two-page view falls back to the nearest live spread.
+    rerender(
+      <StatusBar doc={withDeleted} activePosition={1} totalPages={5} dirty={false} twoPages coverPage={false} />,
+    );
+    expect(screen.getByTestId('active-page').textContent).toBe('Pages 1–2 / 5');
+    expect(screen.getByTestId('spread-indicator').textContent).toBe('Spread 1 / 3');
+
+    // German localization (single-page slot basis and two-page spread basis).
+    rerender(
+      <LocaleProvider storage={{ getItem: () => 'de', setItem: () => undefined }} languages={[]}>
+        <StatusBar doc={withDeleted} activePosition={2} totalPages={5} dirty={false} twoPages={false} />
+      </LocaleProvider>,
+    );
+    expect(screen.getByTestId('active-page').textContent).toBe('Seite 3 von 6');
+
     rerender(
       <LocaleProvider storage={{ getItem: () => 'de', setItem: () => undefined }} languages={[]}>
         <StatusBar doc={doc} activePosition={2} totalPages={6} dirty={false} twoPages coverPage={false} />

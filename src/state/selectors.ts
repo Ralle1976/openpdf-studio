@@ -147,6 +147,46 @@ export function deletedPages(doc: DocumentState | null): number[] {
   }, []);
 }
 
+/**
+ * First non-deleted index stepped from `from` in `direction`, or `null` when none exists.
+ */
+export function adjacentLiveIndex(
+  total: number,
+  from: number,
+  direction: 1 | -1,
+  isDeleted: (position: number) => boolean,
+): number | null {
+  for (let i = from + direction; i >= 0 && i < total; i += direction) {
+    if (!isDeleted(i)) return i;
+  }
+  return null;
+}
+
+/**
+ * Nearest non-deleted slot position to `from` (searching forward first, then backward).
+ * Returns `from` clamped to the order when no live page remains.
+ */
+export function nearestLivePosition(order: readonly PageEntry[], from: number): number {
+  if (order.length === 0) return 0;
+  const clamped = Math.min(Math.max(from, 0), order.length - 1);
+  if (!order[clamped]?.deleted) return clamped;
+  const isDeleted = (position: number) => Boolean(order[position]?.deleted);
+  return (
+    adjacentLiveIndex(order.length, clamped, 1, isDeleted) ??
+    adjacentLiveIndex(order.length, clamped, -1, isDeleted) ??
+    clamped
+  );
+}
+
+/** Next or previous live slot position from `from` in `order`, or `null` at the edge. */
+export function adjacentLivePosition(
+  order: readonly PageEntry[],
+  from: number,
+  direction: 1 | -1,
+): number | null {
+  return adjacentLiveIndex(order.length, from, direction, (position) => Boolean(order[position]?.deleted));
+}
+
 export function canUndo(doc: DocumentState | null): boolean {
   return (doc?.past.length ?? 0) > 0;
 }

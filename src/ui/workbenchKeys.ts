@@ -1,4 +1,5 @@
 import type { Tool } from '../core/types';
+import { adjacentLivePosition } from '../state/selectors';
 import type { DocumentState } from '../state/types';
 import type { Dialog } from './WorkbenchDialogs';
 import type { Words } from './words';
@@ -73,8 +74,16 @@ export function workbenchKeys(deps: WorkbenchKeys): Record<string, () => void> {
       if (Number.isNaN(position)) return;
       setPosition(position - 1);
     },
-    'view.nextPage': () => setPosition((doc?.active ?? 0) + 1),
-    'view.previousPage': () => setPosition((doc?.active ?? 0) - 1),
+    'view.nextPage': () => {
+      if (!doc) return;
+      const next = adjacentLivePosition(doc.order, doc.active, 1);
+      if (next !== null) setPosition(next);
+    },
+    'view.previousPage': () => {
+      if (!doc) return;
+      const prev = adjacentLivePosition(doc.order, doc.active, -1);
+      if (prev !== null) setPosition(prev);
+    },
     'view.zoomIn': () => step(1),
     'view.zoomOut': () => step(-1),
     'view.fitWidth': () => setZoomMode('fit-width'),

@@ -154,4 +154,91 @@ describe('the toolbar', () => {
     fireEvent.click(clear);
     expect(onClearAll).toHaveBeenCalledTimes(1);
   });
+
+  it('AT-Y15 keeps the ribbon page stepper consistent when pages are deleted', () => {
+    const onGoToPage = vi.fn();
+    // 6-page document with page 2 deleted; active on page 5 (index 4).
+    const { rerender } = render(
+      <Toolbar
+        {...props}
+        documentName="report.pdf"
+        activePage={4}
+        totalPages={6}
+        deletedPages={[2]}
+        onGoToPage={onGoToPage}
+      />,
+    );
+
+    const input = screen.getByLabelText('Page jump') as HTMLInputElement;
+    expect(input.value).toBe('5');
+    expect(screen.getByText('/ 6')).toBeTruthy();
+    expect(button('Next page').disabled).toBe(false);
+    fireEvent.click(button('Next page'));
+    expect(onGoToPage).toHaveBeenCalledWith(5);
+
+    // Stepping backward from page 3 (index 2) skips deleted page 2 and lands on page 1 (index 0).
+    onGoToPage.mockClear();
+    rerender(
+      <Toolbar
+        {...props}
+        documentName="report.pdf"
+        activePage={2}
+        totalPages={6}
+        deletedPages={[2]}
+        onGoToPage={onGoToPage}
+      />,
+    );
+    fireEvent.click(button('Previous page'));
+    expect(onGoToPage).toHaveBeenCalledWith(0);
+
+    // Typing a deleted page number resets to the current active page without jumping.
+    onGoToPage.mockClear();
+    fireEvent.change(input, { target: { value: '2' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onGoToPage).not.toHaveBeenCalled();
+    expect(input.value).toBe('3');
+
+    // Typing 6 reaches page 6; on page 6 Next is disabled.
+    fireEvent.change(input, { target: { value: '6' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onGoToPage).toHaveBeenCalledWith(5);
+
+    rerender(
+      <Toolbar
+        {...props}
+        documentName="report.pdf"
+        activePage={5}
+        totalPages={6}
+        deletedPages={[2]}
+        onGoToPage={onGoToPage}
+      />,
+    );
+    expect(input.value).toBe('6');
+    expect(button('Next page').disabled).toBe(true);
+
+    // Deleting the first or last slot disables Previous / Next at the remaining edge.
+    rerender(
+      <Toolbar
+        {...props}
+        documentName="report.pdf"
+        activePage={1}
+        totalPages={6}
+        deletedPages={[1]}
+        onGoToPage={onGoToPage}
+      />,
+    );
+    expect(button('Previous page').disabled).toBe(true);
+
+    rerender(
+      <Toolbar
+        {...props}
+        documentName="report.pdf"
+        activePage={4}
+        totalPages={6}
+        deletedPages={[6]}
+        onGoToPage={onGoToPage}
+      />,
+    );
+    expect(button('Next page').disabled).toBe(true);
+  });
 });
