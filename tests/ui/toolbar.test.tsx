@@ -60,6 +60,14 @@ describe('the toolbar', () => {
     expect(button('Help').disabled).toBe(false);
   });
 
+  it('keeps the Help button named "Help" even where .toolbar__btnlabel is hidden', () => {
+    render(<Toolbar {...props} documentName={null} />);
+
+    const help = screen.getByRole('button', { name: 'Help' });
+    expect(help.getAttribute('aria-label')).toBe('Help');
+    expect(help.getAttribute('title')).toBe('Help & Keyboard Shortcuts');
+  });
+
   it('AT-U55 reads no zoom while no document is open', () => {
     render(<Toolbar {...props} documentName={null} />);
 

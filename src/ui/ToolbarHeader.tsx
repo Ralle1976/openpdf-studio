@@ -162,6 +162,7 @@ export function ToolbarHeader({
         <button
           type="button"
           className="btn btn--ghost toolbar__btn"
+          aria-label={t('Help')}
           title={t('Help & Keyboard Shortcuts')}
           onClick={onShortcuts}
         >
