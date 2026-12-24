@@ -54,19 +54,30 @@ export function useActivePage(
       return;
     }
     aimed.current = activePosition;
-    stack.current?.querySelector(`[data-position="${activePosition}"]`)?.scrollIntoView({
-      block: 'center',
-      behavior: 'smooth',
-    });
+    scrollToPage(activePosition, true);
   }, [activePosition, stack]);
 
   const lastWay = useRef(way);
+
+  /** Brings the named page into view: page 0 at the top edge of the room, any other under the middle. */
+  const scrollToPage = (position: number, smooth: boolean) => {
+    const portEl = port.current;
+    const stackEl = stack.current;
+    const slot = stackEl?.querySelector<HTMLElement>(`[data-position="${position}"]`);
+    if (!portEl || !stackEl || !slot) return;
+    const padding = Number.parseFloat(getComputedStyle(stackEl).paddingTop) || 0;
+    slot.scrollIntoView({ block: position === 0 ? 'start' : 'center', behavior: smooth ? 'smooth' : 'auto' });
+    // Page 0 stands at the top edge of the room: the stack's padding-top lifts it
+    // above the port top, so scroll back up by the padding after aligning the start.
+    if (position === 0) portEl.scrollTop = Math.max(0, portEl.scrollTop - padding);
+  };
+
   useEffect(() => {
     if (way === lastWay.current) return;
     lastWay.current = way;
     aimed.current = activePosition;
     reached.current = null;
-    stack.current?.querySelector(`[data-position="${activePosition}"]`)?.scrollIntoView({ block: 'center' });
+    scrollToPage(activePosition, false);
   }, [way, activePosition, stack]);
 
   // The page under the middle of the port becomes the active one once the

@@ -16,6 +16,7 @@
   .toolbar__document {
     flex: 1 1 0;
     order: 1;
+    max-width: 60%;
   }
 
   .toolbar__brand {
@@ -29,6 +30,7 @@
   .toolbar__export {
     order: 2;
     margin-left: auto;
+    flex-shrink: 0;
   }
 
   .toolbar__qa {
@@ -92,6 +94,12 @@
   .toolbar__fit {
     border: none;
     padding-right: 0;
+  }
+
+  /* On narrow viewports the way-the-pages-lie pair stays on one line so the
+   * cover button does not cost the ribbon an extra line. */
+  .toolbar__pair {
+    flex-wrap: nowrap;
   }
 
   .toolbar .btn--danger {

@@ -215,6 +215,13 @@ export function ToolbarHomeOps({
         </button>
       </div>
 
+      <ToolbarCompareGroup
+        ready={ready}
+        onCompare={onCompare}
+        onOcr={onOcr}
+        onTemplates={undefined}
+      />
+
       <ToolbarLayoutGroup
         ready={ready}
         zoomMode={zoomMode}
@@ -286,13 +293,6 @@ export function ToolbarHomeOps({
           <span className="toolbar__btnlabel">{t('Merge')}</span>
         </button>
       </div>
-
-      <ToolbarCompareGroup
-        ready={ready}
-        onCompare={onCompare}
-        onOcr={onOcr}
-        onTemplates={undefined}
-      />
     </>
   );
 }

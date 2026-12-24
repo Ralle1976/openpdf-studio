@@ -27,8 +27,6 @@ interface ToolbarHeaderProps extends Pick<
   | 'onToggleRibbon'
   | 'ribbonOpen'
   | 'onShortcuts'
-  | 'documentName'
-  | 'dirty'
 > {
   ready: boolean;
 }
@@ -46,15 +44,13 @@ export function ToolbarHeader({
   onToggleRibbon,
   ribbonOpen,
   onShortcuts,
-  documentName,
-  dirty,
   ready,
 }: ToolbarHeaderProps): JSX.Element {
   const t = useWords();
   const pickerRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="toolbar__header">
+    <>
       <div className="toolbar__brand">
         <span className="toolbar__mark" aria-hidden="true" />
         <span className="toolbar__title">OpenPDF Studio</span>
@@ -170,15 +166,6 @@ export function ToolbarHeader({
           <span className="toolbar__btnlabel">{t('Help')}</span>
         </button>
       </div>
-
-      <div className="toolbar__document">
-        <span className="toolbar__name">{documentName ?? t('No document')}</span>
-        {dirty && (
-          <span className="toolbar__dirty" data-testid="toolbar-dirty">
-            {t('Unsaved')}
-          </span>
-        )}
-      </div>
-    </div>
+    </>
   );
 }
