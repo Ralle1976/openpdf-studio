@@ -265,46 +265,46 @@ export function Toolbar(props: ToolbarProps) {
 
   return (
     <header className="toolbar">
-      <ToolbarHeader
-        onOpen={onOpen}
-        onTemplates={onTemplates}
-        onUndo={onUndo}
-        onRedo={onRedo}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        onTogglePanel={onTogglePanel}
-        railOpen={railOpen}
-        inspectorOpen={inspectorOpen}
-        onToggleRibbon={onToggleRibbon}
-        ribbonOpen={ribbonOpen}
-        onShortcuts={onShortcuts}
-        documentName={documentName}
-        dirty={dirty}
-        ready={ready}
-      />
+      <div className="toolbar__header">
+        <ToolbarHeader
+          onOpen={onOpen}
+          onTemplates={onTemplates}
+          onUndo={onUndo}
+          onRedo={onRedo}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onTogglePanel={onTogglePanel}
+          railOpen={railOpen}
+          inspectorOpen={inspectorOpen}
+          onToggleRibbon={onToggleRibbon}
+          ribbonOpen={ribbonOpen}
+          onShortcuts={onShortcuts}
+          ready={ready}
+        />
 
-      <div className="toolbar__document">
-        <span className="toolbar__name">{documentName ?? t('No document')}</span>
-        {dirty && (
-          <span className="toolbar__dirty" data-testid="toolbar-dirty">
-            {t('Unsaved')}
-          </span>
-        )}
+        <div className="toolbar__document">
+          <span className="toolbar__name">{documentName ?? t('No document')}</span>
+          {dirty && (
+            <span className="toolbar__dirty" data-testid="toolbar-dirty">
+              {t('Unsaved')}
+            </span>
+          )}
+        </div>
+
+        <ToolbarActions
+          onSearch={onSearch}
+          onMoveSearch={onMoveSearch}
+          searchQuery={searchQuery}
+          searchMatchesCount={searchMatchesCount}
+          clearAll={clearAll}
+          onClearAll={onClearAll}
+          onPrint={onPrint}
+          onExport={onExport}
+          ready={ready}
+          searched={searched}
+          shownHit={shownHit}
+        />
       </div>
-
-      <ToolbarActions
-        onSearch={onSearch}
-        onMoveSearch={onMoveSearch}
-        searchQuery={searchQuery}
-        searchMatchesCount={searchMatchesCount}
-        clearAll={clearAll}
-        onClearAll={onClearAll}
-        onPrint={onPrint}
-        onExport={onExport}
-        ready={ready}
-        searched={searched}
-        shownHit={shownHit}
-      />
 
       {ribbonOpen && <ToolbarRibbon activeTab={activeTab} onTabChange={setTab}>{ribbonChildren}</ToolbarRibbon>}
     </header>

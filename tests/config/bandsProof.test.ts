@@ -40,13 +40,13 @@ describe('the bands of the ribbon and the room of the status bar', () => {
     // The bands are the ones §12 names: in English the desk band lies under
     // the common widths, in German it moved off 1920 px.
     expect(printed).toMatch(
-      /en-US, 440 px high: two pages cost the ribbon a line in 396–397 \(3 -> 4\), 546–575 \(2 -> 3\), 1016–1023 \(1 -> 2\), 1593–1700 \(1 -> 2\)\./,
+      /en-US, 440 px high: two pages cost the ribbon a line in 500–525 \(2 -> 3\), 970–1017 \(1 -> 2\), 1489–1596 \(1 -> 2\)\./,
     );
     expect(printed).toMatch(
-      /en-US, 900 px high: two pages cost the ribbon a line in 408–409 \(3 -> 4\), 547–591 \(3 -> 4\), 1593–1700 \(1 -> 2\)\./,
+      /en-US, 900 px high: two pages cost the ribbon a line in 709–756 \(2 -> 3\), 1489–1596 \(1 -> 2\)\./,
     );
     expect(printed).toMatch(
-      /de-DE, 900 px high: two pages cost the ribbon a line in 408–409 \(3 -> 4\), 492–539 \(4 -> 5\), 1857–1904 \(1 -> 2\)\./,
+      /de-DE, 900 px high: two pages cost the ribbon a line in 838–871 \(2 -> 3\), 1751–1850 \(1 -> 2\)\./,
     );
 
     // The bar fits at every window the proof opens, and the way out of an

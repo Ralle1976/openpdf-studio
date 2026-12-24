@@ -49,32 +49,35 @@ const HEIGHTS = [440, 844, 900];
 const BANDS = {
   'en-US': {
     440: [
-      [396, 397, 3, 4],
-      [546, 575, 2, 3],
-      [1016, 1023, 1, 2],
-      [1593, 1700, 1, 2],
+      [500, 525, 2, 3],
+      [970, 1017, 1, 2],
+      [1489, 1596, 1, 2],
     ],
     844: [
-      [408, 409, 3, 4],
-      [547, 591, 3, 4],
-      [1593, 1700, 1, 2],
+      [709, 756, 2, 3],
+      [1489, 1596, 1, 2],
     ],
   },
   'de-DE': {
     440: [
-      [396, 397, 3, 4],
-      [546, 575, 2, 3],
-      [1016, 1023, 1, 2],
-      [1857, 1904, 1, 2],
+      [500, 525, 2, 3],
+      [970, 1017, 1, 2],
+      [1751, 1850, 1, 2],
     ],
     844: [
-      [408, 409, 3, 4],
-      [492, 539, 4, 5],
-      [1857, 1904, 1, 2],
+      [838, 844, 2, 3],
+      [854, 895, 2, 3],
+      [1751, 1850, 1, 2],
     ],
   },
 };
+/** The 900 px high window reads the ribbon like the 844 px high one — except in German,
+ * where the band at 900 px runs wider than at 844 px. */
 for (const bands of Object.values(BANDS)) bands[900] = bands[844];
+BANDS['de-DE'][900] = [
+  [838, 871, 2, 3],
+  [1751, 1850, 1, 2],
+];
 
 /** The windows the bar is measured in: the phones, the three columns and two desks. */
 const WINDOWS = [

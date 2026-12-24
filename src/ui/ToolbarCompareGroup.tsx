@@ -27,7 +27,7 @@ export function ToolbarCompareGroup({
   if (!onCompare && !onOcr && !onTemplates) return null;
 
   return (
-    <div className="toolbar__group">
+    <>
       {onCompare && (
         <button
           type="button"
@@ -65,6 +65,6 @@ export function ToolbarCompareGroup({
           <span className="toolbar__btnlabel">{t('Demo PDFs')}</span>
         </button>
       )}
-    </div>
+    </>
   );
 }

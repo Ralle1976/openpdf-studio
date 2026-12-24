@@ -163,7 +163,7 @@ function measureLayout({ width, height, stacked, empty }) {
   // On desktop & narrow viewports, the export actions stay inside the header
   // aligned with the document name row when width < 1024, or inside the header actions.
   const exportBox = rect('.toolbar__export');
-  const partner = width < 1024 ? rect('.toolbar__document') : rect('.toolbar__header .toolbar__locale');
+  const partner = width < 1024 ? rect('.toolbar__document') : rect('.toolbar__locale');
   if (Math.abs(middle(exportBox) - middle(partner)) > 2) {
     problems.push(`the export left the row of the ${width < 1024 ? 'document name' : 'header actions'}`);
   }
