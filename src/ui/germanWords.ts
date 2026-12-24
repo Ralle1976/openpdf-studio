@@ -90,6 +90,7 @@ export const german: Record<string, string> = {
   'Zero uploads · Browser-only': 'Kein Upload · Nur im Browser',
   'Drop a PDF here or choose a file': 'PDF hier ablegen oder Datei wählen',
   'Open a PDF': 'PDF öffnen',
+  'Choose a file': 'Datei wählen',
   'The file never leaves this machine — every page is read, edited and written in the browser. Nothing is stored in this browser unless you turn the keeping on below.':
     'Die Datei verlässt diesen Rechner nie — jede Seite wird im Browser gelesen, bearbeitet und geschrieben. In diesem Browser wird nichts gespeichert, solange Sie das Aufbewahren unten nicht einschalten.',
   Press: 'Drücken Sie',

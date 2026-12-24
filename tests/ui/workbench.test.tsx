@@ -278,7 +278,7 @@ describe('the empty state', () => {
 
     // jsdom opens no chooser; the picker behind the drop area is asked to.
     expect(click).toHaveBeenCalledTimes(1);
-    expect(click.mock.instances[0]).toBe(screen.getByLabelText('Open a PDF'));
+    expect(click.mock.instances[0]).toBe(screen.getByLabelText('Choose a file'));
   });
 
   it('AT-U106 hands on the chosen files, every one, as the toolbar does', () => {
@@ -286,7 +286,7 @@ describe('the empty state', () => {
     const pdf = new File(['%PDF-1.7'], 'report.pdf', { type: 'application/pdf' });
     const notes = new File(['notes'], 'notes.txt', { type: 'text/plain' });
     render(<EmptyState onOpen={onOpen} onDocument={() => undefined} onError={() => undefined} off={false} onKeeping={() => undefined} />);
-    const picker = screen.getByLabelText('Open a PDF');
+    const picker = screen.getByLabelText('Choose a file');
 
     fireEvent.change(picker, { target: { files: [notes, pdf] } });
 

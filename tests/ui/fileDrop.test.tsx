@@ -132,7 +132,7 @@ describe('a file that is not a PDF on the first screen', () => {
 
   it('AT-U130 is reported when it is chosen through the button, and no document is opened for it', async () => {
     const { getByTestId } = render(<Workbench />);
-    const picker = within(getByTestId('empty-state')).getByLabelText('Open a PDF');
+    const picker = within(getByTestId('empty-state')).getByLabelText('Choose a file');
     // The picker asks for .pdf, but the chooser of a desktop offers every file.
     fireEvent.change(picker, { target: { files: [notes()] } });
 

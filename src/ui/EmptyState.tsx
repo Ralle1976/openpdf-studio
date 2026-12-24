@@ -72,7 +72,7 @@ export function EmptyState({
         type="file"
         accept="application/pdf,.pdf,.opsession"
         className="visually-hidden"
-        aria-label={t('Open a PDF')}
+        aria-label={t('Choose a file')}
         tabIndex={-1}
         onChange={(event) => {
           onOpen([...(event.target.files ?? [])]);
