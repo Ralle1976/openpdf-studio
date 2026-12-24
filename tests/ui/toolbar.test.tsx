@@ -57,7 +57,15 @@ describe('the toolbar', () => {
       expect(button(name).disabled, name).toBe(true);
     }
     expect(button('Open document').disabled).toBe(false);
-    expect(button('Keyboard shortcuts').disabled).toBe(false);
+    expect(button('Help').disabled).toBe(false);
+  });
+
+  it('keeps the Help button named "Help" even where .toolbar__btnlabel is hidden', () => {
+    render(<Toolbar {...props} documentName={null} />);
+
+    const help = screen.getByRole('button', { name: 'Help' });
+    expect(help.getAttribute('aria-label')).toBe('Help');
+    expect(help.getAttribute('title')).toBe('Help & Keyboard Shortcuts');
   });
 
   it('AT-U55 reads no zoom while no document is open', () => {
@@ -129,7 +137,7 @@ describe('the toolbar', () => {
       button('Extract pages'),
       button('Merge documents'),
     ]);
-    expect(button('Keyboard shortcuts').closest('.toolbar__qa')).not.toBeNull();
+    expect(button('Help').closest('.toolbar__qa')).not.toBeNull();
   });
 
   it('stands the way out of everything out of the bar while there is nothing to throw away', () => {
