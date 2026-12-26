@@ -32,6 +32,13 @@ const SELF_REL_PATHS = new Set([
   '.github/workflows/zero-leak-hygiene.yml',
 ]);
 
+// Recorded published-history exceptions (issue #24 / #49): PR #13 merge commit
+// on main carries a historical Co-authored-by trailer that cannot be rewritten
+// without force-pushing main. New commits remain strictly gated.
+const KNOWN_HISTORY_MSG_EXCEPTIONS = new Map([
+  ['2afc755addf34c80328a3030b577fcfe8b346680', new Set(['private-host-name', 'ai-coauthor'])],
+]);
+
 const FORBIDDEN_FILENAMES = [
   { id: 'env-file', re: /(^|\/)\.env(\.(?!example$).+)?$/i, msg: 'Forbidden .env* file (only .env.example is allowed)' },
   { id: 'ai-artifact', re: /(^|\/)(AGENTS\.md|CLAUDE\.md|\.clauderc|\.cursorrules|\.zcode(\/|$)|\.antigravity(\/|$))/i, msg: 'Forbidden AI/agent workspace artifact' },
@@ -166,9 +173,23 @@ if (args.has('--history')) {
     hasCommits = false;
   }
   if (hasCommits) {
-    // Check commit messages & trailers
-    const logMsgs = git(['log', '--all', '--format=%H %s%n%b%n---END---']);
-    checkContent('history-msg', 'git-log-messages', logMsgs);
+    // Check commit messages & trailers per commit so recorded published-history
+    // exceptions (e.g. #24 / #49) apply only to their exact commit SHA.
+    const logOut = git(['log', '--all', '--format=%H%n%s%n%b%x00']);
+    for (const record of logOut.split('\0')) {
+      const trimmed = record.replace(/^\r?\n+/, '');
+      if (!trimmed) continue;
+      const firstNl = trimmed.indexOf('\n');
+      const sha = (firstNl === -1 ? trimmed : trimmed.slice(0, firstNl)).trim();
+      const body = firstNl === -1 ? '' : trimmed.slice(firstNl + 1);
+      const exempt = KNOWN_HISTORY_MSG_EXCEPTIONS.get(sha);
+      const beforeCount = findings.length;
+      checkContent('history-msg', `${sha.slice(0, 8)}:commit-msg`, body);
+      if (exempt && findings.length > beforeCount) {
+        const kept = findings.splice(beforeCount).filter((f) => !exempt.has(f.rule));
+        findings.push(...kept);
+      }
+    }
 
     // Check added lines across full history (excluding self guard files)
     const diffOut = git(['log', '--all', '-p', '--unified=0', '--', '.', ':!scripts/zero-leak-guard.mjs', ':!.github/workflows/zero-leak-hygiene.yml']);

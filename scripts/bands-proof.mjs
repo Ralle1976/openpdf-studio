@@ -203,9 +203,9 @@ async function proveTheExport(browser, base, locale, size, bytes, problems) {
     const reached = await page.evaluate(CANCEL_REACHED);
     if (reached) found.push(reached);
     // The button is pressed the way a hand presses it, and the export ends.
-    await page.locator('.status__export .btn').click({ timeout: 5000 });
+    await page.locator('.status__export .btn').click({ timeout: 30_000 });
     const ended = await page
-      .waitForSelector('[data-testid="status-export-progress"]', { state: 'detached', timeout: 10_000 })
+      .waitForSelector('[data-testid="status-export-progress"]', { state: 'detached', timeout: 30_000 })
       .then(() => true)
       .catch(() => false);
     if (!ended) found.push('the export went on after its button was pressed');

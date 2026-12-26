@@ -49,6 +49,11 @@ export function OcrDialog({ doc, settings, onOpenSearchable, onClose }: OcrDialo
         settings: { ...settings, signal: controller.signal },
         onProgress: (done, total) => setProgress({ done, total }),
       });
+      if (!next.bytes.length) {
+        setScan(null);
+        setError(t('There is no page to write.'));
+        return;
+      }
       setScan(next);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
