@@ -207,14 +207,7 @@
   /* The warning gets the whole bar of a narrow screen: the measure strip and
    * the link to the source step aside. */
   .status:has(.status__warning) .status__measure,
-  .status:has(.status__warning) .status__version {
-  flex: none;
-  color: var(--text-3);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.status__link {
+  .status:has(.status__warning) .status__link {
     display: none;
   }
 

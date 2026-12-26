@@ -80,24 +80,46 @@ describe('the thumbnail rail', () => {
   });
 
   it('AT-U85 keeps the active page in view', () => {
-    const moved: Element[] = [];
-    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
-      moved.push(this);
-      return undefined;
+    const scrollIntoViewSpy = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const scrolled: Array<{ top?: number; left?: number; behavior?: ScrollBehavior }> = [];
+    const scrollToSpy = vi.fn((arg?: ScrollToOptions | number) => {
+      if (typeof arg === 'object' && arg) scrolled.push(arg);
     });
+    const rect = (top: number, height: number): DOMRect =>
+      ({
+        top,
+        bottom: top + height,
+        left: 0,
+        right: 120,
+        width: 120,
+        height,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('rail__list')) return rect(0, 120);
+      if (this.getAttribute('aria-label') === 'Page 3') return rect(260, 80);
+      if (this.getAttribute('aria-label') === 'Page 1') return rect(-90, 80);
+      return rect(0, 80);
+    });
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
+      configurable: true,
+      writable: true,
+      value: scrollToSpy,
+    });
+
     const doc = makeDocState();
     const view = render(rail(makeDocState({ active: 2 })));
 
-    // A document can open on a page far down the list; the list has to follow it.
-    expect(moved.at(-1)).toBe(screen.getByRole('option', { name: 'Page 3' }));
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({
-      block: 'nearest',
-      inline: 'nearest',
-      behavior: 'smooth',
-    });
+    // A document can open on a page far down the list; the rail scrolls its own
+    // container without invoking scrollIntoView on the outer workbench viewport.
+    expect(scrollIntoViewSpy).not.toHaveBeenCalled();
+    expect(scrolled.at(-1)).toEqual({ top: 220, left: 0, behavior: 'smooth' });
 
     view.rerender(rail(doc));
-    expect(moved.at(-1)).toBe(screen.getByRole('option', { name: 'Page 1' }));
+    expect(scrolled.at(-1)).toEqual({ top: -90, left: 0, behavior: 'smooth' });
   });
 
   it('AT-U86 keeps the shape of a page before the page is painted', () => {
@@ -199,7 +221,7 @@ describe('the status bar', () => {
     expect(screen.getByTestId('active-page').textContent).toBe('Page 6 / 6');
     expect(screen.getByTestId('spread-indicator').textContent).toBe('Spread 4 / 4');
 
-    // Deleted page 2 shifts active position 2 (page 3) to visible index 1 -> Pages 1–2 / 5, Spread 1 / 3.
+    // Deleted page 2 leaves live slots 1 and 3 on Spread 1 / 3 -> Pages 1, 3 / 6 (consistent with ribbon/rail).
     const withDeleted = {
       ...doc,
       order: doc.order.map((entry, i) => (i === 1 ? { ...entry, deleted: true } : entry)),
@@ -207,7 +229,7 @@ describe('the status bar', () => {
     rerender(
       <StatusBar doc={withDeleted} activePosition={2} totalPages={5} dirty={false} twoPages coverPage={false} />,
     );
-    expect(screen.getByTestId('active-page').textContent).toBe('Pages 1–2 / 5');
+    expect(screen.getByTestId('active-page').textContent).toBe('Pages 1, 3 / 6');
     expect(screen.getByTestId('spread-indicator').textContent).toBe('Spread 1 / 3');
 
     // AT-Y15: In single-page view, status bar stays on slot-position basis matching rail, ribbon and Ctrl+G.
@@ -221,7 +243,7 @@ describe('the status bar', () => {
     rerender(
       <StatusBar doc={withDeleted} activePosition={1} totalPages={5} dirty={false} twoPages coverPage={false} />,
     );
-    expect(screen.getByTestId('active-page').textContent).toBe('Pages 1–2 / 5');
+    expect(screen.getByTestId('active-page').textContent).toBe('Pages 1, 3 / 6');
     expect(screen.getByTestId('spread-indicator').textContent).toBe('Spread 1 / 3');
 
     // German localization (single-page slot basis and two-page spread basis).

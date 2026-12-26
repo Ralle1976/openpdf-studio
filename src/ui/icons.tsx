@@ -320,8 +320,8 @@ export function CropIcon(): JSX.Element {
 export function WatermarkIcon(): JSX.Element {
   return (
     <Svg>
-      <rect x="3" y="2" width="10" height="12" rx="1" />
-      <path d="M5 10.5 11 5.5" />
+      <rect x="2.5" y="2" width="11" height="12" rx="1" />
+      <path d="M4.5 10.5 6 5.5 8 9l2-3.5 1.5 5" />
     </Svg>
   );
 }

@@ -93,11 +93,14 @@ function resolveBuildInfo(): { version: string; sha: string } {
   } catch {
     // ignore missing package.json
   }
-  let sha = 'unknown';
-  try {
-    sha = execSync('git rev-parse --short HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || 'unknown';
-  } catch {
-    // ignore outside git repo
+  const envSha = process.env.OPENPDF_BUILD_SHA?.trim();
+  let sha = envSha || 'unknown';
+  if (!envSha) {
+    try {
+      sha = execSync('git rev-parse --short HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || 'unknown';
+    } catch {
+      // ignore outside git repo
+    }
   }
   return { version, sha };
 }

@@ -104,9 +104,9 @@ async function main() {
       await visitor.getByRole('button', { name: 'Rotate page clockwise' }).click();
       // Place a typed signature while Keeping is OFF — must never persist to localStorage or IDB.
       await visitor.getByRole('tab', { name: 'Fill & Sign' }).click();
-      await visitor.getByRole('button', { name: 'Signature (draw or type)' }).click();
+      await visitor.getByRole('button', { name: 'Signature (draw or type)' }).first().click();
       await visitor.waitForSelector('.sigdialog');
-      await visitor.getByRole('button', { name: 'Type' }).click();
+      await visitor.getByRole('button', { name: 'Type', exact: true }).click();
       await visitor.getByLabel('Typed signature').fill('Dr. Privacy Probe');
       await visitor.getByRole('button', { name: 'Place the signature' }).click();
       await visitor.close();

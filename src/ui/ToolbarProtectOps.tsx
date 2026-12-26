@@ -128,6 +128,7 @@ export function ToolbarProtectOps({
             onClick={onOpenHeaderFooter}
           >
             <HeaderFooterIcon />
+            <span className="toolbar__formatbadge" aria-hidden="true">H/F</span>
             <span className="toolbar__btnlabel">{t('Header & Footer')}</span>
           </button>
         )}

@@ -118,6 +118,9 @@ export function OrganizeBar({
         <InsertImageIcon />
         <span className="toolbar__btnlabel">{t('Insert images')}</span>
       </button>
+      <span className="toolbar__pagetotal num" aria-hidden="true">
+        {t('Source page')}
+      </span>
       <input
         type="number"
         min={1}

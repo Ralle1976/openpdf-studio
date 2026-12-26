@@ -262,6 +262,16 @@ export function ToolbarSignOps({
         <div className="toolbar__group" role="group" aria-label={t('Stamp presets')}>
           {STAMP_PRESETS.map((preset) => {
             const label = stampPresetLabel(preset, locale);
+            const glyph =
+              preset.id === 'approved'
+                ? '✓'
+                : preset.id === 'available'
+                  ? '●'
+                  : preset.id === 'draft'
+                    ? '✎'
+                    : preset.id === 'confidential'
+                      ? '■'
+                      : '!';
             return (
               <button
                 key={preset.id}
@@ -276,6 +286,9 @@ export function ToolbarSignOps({
                   style={{ background: preset.color }}
                   aria-hidden="true"
                 />
+                <span className="stamppresets__glyph" aria-hidden="true">
+                  {glyph}
+                </span>
                 <span className="stamppresets__label">{label}</span>
               </button>
             );
