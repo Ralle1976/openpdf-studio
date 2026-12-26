@@ -1,3 +1,4 @@
+import { BUILD_LABEL } from '../core/buildInfo';
 import { formatBytes } from '../core/format';
 import { KEPT_TEXT } from '../core/keep';
 import { paperName } from '../core/paper';
@@ -217,6 +218,10 @@ export function StatusBar({
           </span>
         )}
       </div>
+
+      <span className="status__version num" data-testid="status-version">
+        {BUILD_LABEL}
+      </span>
 
       <a className="status__link" href={manifest.repoUrl} target="_blank" rel="noopener noreferrer">
         GitHub

@@ -65,8 +65,8 @@ checked*, with its reason beside the word.
 
 | Version | Supported |
 | :--- | :--- |
-| 0.22.x | yes |
-| < 0.22 | no |
+| 0.23.x | yes |
+| < 0.23 | no |
 
 Only the current minor release receives fixes. A report against an older
 version is still welcome, but it will not be patched.

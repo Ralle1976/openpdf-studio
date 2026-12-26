@@ -31,6 +31,13 @@
   flex: 1 1 auto;
 }
 
+.status__version {
+  flex: none;
+  color: var(--text-3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .status__link {
   flex: none;
   position: relative;
@@ -159,6 +166,12 @@
  * page rail as well (§13). While a file is written the export gets the whole
  * bar, as the warning does: the way out of the export stays in reach, and the
  * strip, the link and the warning step aside until the file is written. */
+@media (max-width: 1023px) {
+  .status__version {
+    display: none;
+  }
+}
+
 @media (max-width: 599px) {
   .status__geometry,
   .status__weight {
@@ -194,7 +207,14 @@
   /* The warning gets the whole bar of a narrow screen: the measure strip and
    * the link to the source step aside. */
   .status:has(.status__warning) .status__measure,
-  .status:has(.status__warning) .status__link {
+  .status:has(.status__warning) .status__version {
+  flex: none;
+  color: var(--text-3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.status__link {
     display: none;
   }
 

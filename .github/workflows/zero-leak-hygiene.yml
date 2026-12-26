@@ -14,5 +14,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify DCO Signed-off-by trailer
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            node scripts/check-dco.mjs --range "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          else
+            node scripts/check-dco.mjs --range "HEAD~1..HEAD"
+          fi
       - name: Run Zero-Leak Hygiene Guard (worktree + full git history)
         run: node scripts/zero-leak-guard.mjs --worktree --history

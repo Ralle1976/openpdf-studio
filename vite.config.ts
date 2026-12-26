@@ -85,6 +85,23 @@ export function gzipFaces(): Plugin {
   };
 }
 
+function resolveBuildInfo(): { version: string; sha: string } {
+  let version = '0.0.0';
+  try {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version?: string };
+    if (pkg.version) version = pkg.version;
+  } catch {
+    // ignore missing package.json
+  }
+  let sha = 'unknown';
+  try {
+    sha = execSync('git rev-parse --short HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || 'unknown';
+  } catch {
+    // ignore outside git repo
+  }
+  return { version, sha };
+}
+
 function buildMeta(): Plugin {
   let outDir = 'dist';
   return {
@@ -93,19 +110,7 @@ function buildMeta(): Plugin {
       outDir = config.build.outDir;
     },
     closeBundle() {
-      let version = '0.0.0';
-      try {
-        const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version?: string };
-        if (pkg.version) version = pkg.version;
-      } catch {
-        // ignore missing package.json
-      }
-      let sha = 'unknown';
-      try {
-        sha = execSync('git rev-parse --short HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || 'unknown';
-      } catch {
-        // ignore outside git repo
-      }
+      const { version, sha } = resolveBuildInfo();
       mkdirSync(outDir, { recursive: true });
       writeFileSync(
         join(outDir, 'build-meta.json'),
@@ -116,7 +121,13 @@ function buildMeta(): Plugin {
   };
 }
 
+const initialBuildInfo = resolveBuildInfo();
+
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(initialBuildInfo.version),
+    __GIT_SHA__: JSON.stringify(initialBuildInfo.sha),
+  },
   plugins: [react(), standardFonts(), gzipFaces(), buildMeta()],
   build: {
     target: 'es2022',

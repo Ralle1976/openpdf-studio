@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 
+import { BUILD_LABEL } from '../core/buildInfo';
 import type { HelpCenterTab } from './HelpCenterModal';
 import { DropPdfIcon, ShieldLocalIcon } from './icons';
 import { KeepSwitch } from './KeepSwitch';
@@ -85,6 +86,9 @@ export function EmptyState({
             <div className="stage__sheettitle">
               <span className="toolbar__mark" aria-hidden="true" />
               <span>{t('Local PDF Workbench')}</span>
+              <span className="stage__version num" data-testid="app-version">
+                {BUILD_LABEL}
+              </span>
             </div>
             <span className="stage__badge">
               <ShieldLocalIcon />
