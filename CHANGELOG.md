@@ -82,6 +82,69 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **The Document as it is Shown, the Jump to the First Page, the Version in
+  the Bar, the Video Guides and the Lines of the Help** (#37, #38, #39, #40,
+  #41; `docs/qa/shown-document-audit.md`, `tests/config/shownDocumentProof.test.ts`):
+  - *The OCR reads the pages that are shown* (`src/state/ocr.ts`,
+    `src/ui/OcrDialog.tsx`, `src/ui/WorkbenchDialogs.tsx`,
+    `src/pdf/ocr/recognizePage.ts`, `src/core/textFrame.ts`,
+    `tests/state/ocr.test.ts`, `tests/ui/ocrDialog.test.tsx`,
+    `tests/pdf/ocrTextLayer.test.ts`): the pages are
+    written first — turned, marked up, in the order of the rail, without the
+    deleted ones and without the words under a redaction — and the reader opens
+    the written file. The searchable file is built on the same bytes, and its
+    invisible text follows the words of a page that stands turned or cut: the
+    words are carried into the frame of the page, and the line of a word is
+    found there. Before, the OCR read the file as it was opened, and a deleted
+    page and a covered word came back in the recognized text and in the
+    searchable PDF.
+  - *The merge carries what one export carries* (`src/state/delivery.ts`,
+    `src/pdf/exportTypes.ts`, `src/pdf/writeOutlines.ts`,
+    `tests/state/mergeSettings.test.ts`): the header and the footer, the name
+    of the file, the date and the bookmarks of every document in the file. The
+    marks a written file carries are assembled in one place. Before, the
+    options of the merge were built by hand and named none of them.
+  - *The jump to the first page arrives* (`src/ui/useActivePage.ts`,
+    `src/ui/usePageNavigation.ts`, `src/state/selectors.ts`,
+    `src/core/scroll.ts`, `tests/ui/canvasScroll.test.tsx`,
+    `tests/ui/navigation.test.tsx`): the canvas sends its own port to the page
+    — the first page to the top edge, any other under the middle — and writes
+    nothing to the scroll position after the call; before, that write cut the
+    smooth scroll off, and `scrollIntoView` took the workbench along where the
+    zones stack. A page the pointer worked on while it was the active one is
+    jumped to again; the mark that kept the canvas still outlived the click and
+    swallowed the jump back. A bookmark whose page was deleted goes to a live
+    copy of it, or nowhere. A page wider than the port that hangs over its left
+    edge comes back by its right edge, as the wording of the helper had always
+    said.
+  - *The version of the build stands in the bar*
+    (`src/styles/workbench/status.css`, `src/styles/workbench/narrow.css`,
+    `tests/ui/zoneStyles.test.ts`): on the start screen at every width and with
+    a document wherever the zones lie beside each other; where they stack, a
+    bar with a document gives its room to the reading that the work is kept.
+    Before, the bar hid the version under `1024 px`, and a start screen under
+    `540 px` high hid its chip as well: a phone lying on its side named no
+    version at all. The padding of the header of the toolbar keeps the safe
+    area in a short window too.
+  - *The video guides speak the language of the session*
+    (`src/ui/VideoGuidesTab.tsx`, `docs/help-manifest.json`): the category, the
+    length and the summary of every video are named in English on an English
+    page, which says that the narration is German. The online help gives its
+    folded sections a target of `44 px`, and its sheet is the one the sync
+    writes.
+  - *The lines of the help are as tall as a finger*
+    (`src/styles/panels/helpCenter.css`, `tests/ui/zoneStyles.test.ts`): the
+    line that opens the narration of a video and the question that opens an
+    answer, in the help of the workbench, were `25.8 px` and the height of a
+    line of text. Each is `44 px` tall at the least, and the question takes
+    the padding of its entry with it, so the entry barely grows.
+  - *The walk of the shown document* (`scripts/shown-document-proof.mjs`,
+    `scripts/shown-document/`, `npm test`): in a real browser a page is deleted
+    and a word covered, a bookmark set and a header configured, and the file,
+    the merge and what the OCR read are read back; then the jump to the first
+    page at the desk and on a phone, the version in nine windows, and the
+    lines of the help in three windows and two languages. The walk
+    found the mark that outlived the click of the pointer on its way.
 - **QA Batch 5: The Room of the Status Bar, the Export Progress, the Dialogs on
   a Phone and the German Band of the Ribbon** (#4, #5, #6, #7, #8;
   `docs/SPEC_WALL.md` §12, `docs/VISUAL_PROOF.md` §13, `AT-Y13`, `AT-Y14`,

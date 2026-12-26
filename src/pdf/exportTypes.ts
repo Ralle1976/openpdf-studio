@@ -94,6 +94,12 @@ export interface ExportOptions {
   dateText?: string;
   /** Document bookmarks tree written into `/Outlines` on export. */
   outlines?: readonly OutlineEntry[];
+  /**
+   * The bookmarks of a file made of several sources, as a merge writes it:
+   * `pageIndex` names a page of the file itself, not of the source. Stands in
+   * for `outlines`.
+   */
+  fileOutlines?: readonly OutlineEntry[];
   /** Optional flattened audit metadata footer with deterministic SHA-256 digest preview on signed pages. */
   signatureAuditFooter?: boolean | { signer?: string; signedAt?: string };
   /** Live export progress callback. */

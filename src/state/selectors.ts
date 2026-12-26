@@ -127,10 +127,11 @@ export function fieldEntries(doc: DocumentState): FieldEntry[] {
 /**
  * The position of a page in the current order, found by its source index.
  *
- * A duplicated page appears twice; the first slot wins.
+ * A deleted page has no sheet on the canvas. A duplicated page appears twice;
+ * the first slot that is alive wins.
  */
 export function positionOfSource(doc: DocumentState, sourceIndex: number): number {
-  return doc.order.findIndex((entry) => entry.sourceIndex === sourceIndex);
+  return doc.order.findIndex((entry) => !entry.deleted && entry.sourceIndex === sourceIndex);
 }
 
 /**

@@ -166,12 +166,6 @@
  * page rail as well (§13). While a file is written the export gets the whole
  * bar, as the warning does: the way out of the export stays in reach, and the
  * strip, the link and the warning step aside until the file is written. */
-@media (max-width: 1023px) {
-  .status__version {
-    display: none;
-  }
-}
-
 @media (max-width: 599px) {
   .status__geometry,
   .status__weight {
@@ -208,6 +202,17 @@
    * the link to the source step aside. */
   .status:has(.status__warning) .status__measure,
   .status:has(.status__warning) .status__link {
+    display: none;
+  }
+
+  /* The version of the build stands in the bar wherever the zones lie beside
+   * each other, and on the first screen at every width. Where the zones stack,
+   * a bar with a document has no room for it beside the reading that the work
+   * is kept, which gives way last; the warning and the export get the whole
+   * bar there, as they take it from the strip and the link. */
+  .workbench:not(.workbench--empty) .status__version,
+  .status:has(.status__warning) .status__version,
+  .status:has(.status__export) .status__version {
     display: none;
   }
 

@@ -12,6 +12,7 @@ import { Canvas } from '../../src/ui/Canvas';
 import { LocaleProvider } from '../../src/ui/locale';
 import { ToolbarLayoutGroup } from '../../src/ui/ToolbarLayoutGroup';
 import { makeDocState, makeOrder } from '../state/fixture';
+import { traceCanvasScrolls } from './canvasScrollTrace';
 import { FROM, TO, drag, stubSheetEnvironment } from './sheetFixture';
 
 const noop = (): void => undefined;
@@ -153,25 +154,19 @@ describe('the pages on the canvas', () => {
 
   it('AT-Y06 brings the active page back under the middle when the way of lying changes, and scrolls nothing on opening', () => {
     // jsdom scrolls nothing into view; the page that is asked for is what matters here.
-    const sent: string[] = [];
-    Object.defineProperty(Element.prototype, 'scrollIntoView', {
-      configurable: true,
-      value(this: Element) {
-        sent.push(this.closest('.canvas__slot')?.getAttribute('data-position') ?? '');
-      },
-    });
+    const sent = traceCanvasScrolls();
     const { relayout } = mountCanvas({}, 3);
     expect(sent).toEqual([]);
 
     relayout({ twoPages: true });
-    expect(sent).toEqual(['3']);
+    expect(sent).toEqual([3]);
 
     // The same way again moves nothing.
     relayout({ twoPages: true });
-    expect(sent).toEqual(['3']);
+    expect(sent).toEqual([3]);
 
     relayout({ twoPages: true, coverPage: true });
-    expect(sent).toEqual(['3', '3']);
+    expect(sent).toEqual([3, 3]);
   });
 
   it('AT-Y06 lets a page take the size of the new zoom the moment the zoom changes, and not the size of a paint that is over', async () => {

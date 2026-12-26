@@ -1,6 +1,6 @@
 import { formatPageRange } from '../core/extract';
 import type { SessionState, SignatureDraft } from '../state/types';
-import { activeDocument, deletedPages as deletedSlots } from '../state/selectors';
+import { activeDocument, deletedPages as deletedSlots, exportSettings } from '../state/selectors';
 import { CompareDialog } from './CompareDialog';
 import { ExtractDialog } from './ExtractDialog';
 import { HeaderFooterDialog } from './HeaderFooterDialog';
@@ -223,7 +223,14 @@ export function WorkbenchDialogs({
   if (dialog === 'ocr') {
     const active = activeDocument(state);
     if (!active) return null;
-    return <OcrDialog doc={active} onOpenSearchable={onLoadSingleTemplate} onClose={onClose} />;
+    return (
+      <OcrDialog
+        doc={active}
+        settings={exportSettings(state)}
+        onOpenSearchable={onLoadSingleTemplate}
+        onClose={onClose}
+      />
+    );
   }
 
   return null;

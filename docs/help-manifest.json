@@ -49,12 +49,14 @@
       "stepsDe": [
         "Wählen Sie eine oder mehrere Miniaturen per Klick, Shift-Klick oder Strg-Klick aus und ziehen Sie den gesamten Block an die gewünschte Position.",
         "Fügen Sie über die Organize-Leiste leere A4-/Letter-Seiten, lokale PNG/JPG-Bilder als neue Seiten oder einzelne Seiten aus einer zweiten PDF-Datei ein.",
-        "Drehen Sie die Seitenreihenfolge komplett um oder teilen Sie lange Dokumente in gleichmäßige Pakete (z. B. je 2 Seiten)."
+        "Drehen Sie die Seitenreihenfolge komplett um oder teilen Sie lange Dokumente in gleichmäßige Pakete (z. B. je 2 Seiten).",
+        "Führen Sie mehrere Dokumente unter 'Dokumente zusammenführen' in eine Datei zusammen: Kopf- und Fußzeile, Dateiname, Datum und Lesezeichen jedes Dokuments kommen mit, so wie der Export eines einzelnen sie schreibt; ein Lesezeichen öffnet die Seite, auf der sie in der Zusammenführung liegt."
       ],
       "stepsEn": [
         "Select one or more thumbnails via click, Shift-click, or Ctrl-click and drag the whole selection to a new position.",
         "Use the Organize toolbar to insert blank A4/Letter sheets, insert local PNG/JPG images as pages, or replace a page from another PDF.",
-        "Reverse the entire page order in one click or split large documents into equal page chunks."
+        "Reverse the entire page order in one click or split large documents into equal page chunks.",
+        "Combine several documents into one file with 'Merge documents': the header and footer, the file name, the date and the bookmarks of every document come along the way the export of a single document writes them; a bookmark opens the page it landed on in the merge."
       ]
     },
     {
@@ -121,13 +123,13 @@
       "summaryDe": "Komplett netzwerkfreie Dokumentprüfung von gescannten Rechnungen bis zur gerichtsfesten Schwärzung.",
       "summaryEn": "Fully offline document inspection from scanned invoices to zero-hit redaction and archival PDF/A.",
       "stepsDe": [
-        "Starten Sie 'OCR' für gescannte Seiten: Die eingebauten Deutsch/Englisch-Sprachpakete erzeugen eine durchsuchbare PDF ohne Serverkontakt.",
+        "Starten Sie 'OCR' für gescannte Seiten: Die eingebauten Deutsch/Englisch-Sprachpakete erzeugen eine durchsuchbare PDF ohne Serverkontakt. Gelesen werden nur die Seiten, die die Werkbank zeigt: Eine gelöschte Seite kommt nicht vor, und was unter einer Schwärzungsbox liegt, ist geschwärzt, bevor es gelesen wird.",
         "Vergleichen Sie zwei PDF-Versionen im Modus 'PDFs vergleichen' nebeneinander, als Pixel-Überlagerung oder 'Wort für Wort': Jede Seite zeigt ihre Ähnlichkeit, jeder Absatz ist als hinzugefügt, entfernt oder geändert markiert.",
         "Exportieren Sie den Wortvergleich mit 'Markdown exportieren', 'JSON exportieren' oder 'PDF exportieren' als lokalen Diff-Bericht; ein angeklickter Absatz wird auf der Seite markiert.",
         "Ziehen Sie Schwärzungsboxen über sensible Daten: OpenPDF Studio schneidet Text aus dem Content-Stream und verifiziert gescannte Bildseiten per Pixel-OCR vor dem Export."
       ],
       "stepsEn": [
-        "Run 'OCR' on scanned pages: bundled German/English language packs create a searchable PDF with zero network traffic.",
+        "Run 'OCR' on scanned pages: bundled German/English language packs create a searchable PDF with zero network traffic. Only the pages the workbench shows are read: a deleted page is left out, and whatever lies under a redaction box is blacked out before it is read.",
         "Compare two PDF revisions side by side, as a pixel overlay, or 'Word by word' with per-page similarity and added/removed/changed passages.",
         "Export the word diff locally as Markdown, JSON, or PDF; clicking any passage highlights its location on the page.",
         "Draw redaction boxes over sensitive data: OpenPDF Studio cuts underlying text from content streams and verifies rasterized pages via pixel OCR before export."
@@ -190,10 +192,13 @@
       "slug": "einstieg-seiten-organisieren",
       "category": "einstieg",
       "categoryLabelDe": "1. Einstieg & Seiten",
+      "categoryLabelEn": "1. Start & pages",
       "titleDe": "Schnellstart: Dokumente öffnen & Seiten Pro organisieren",
       "titleEn": "Quickstart: Open PDFs & Organize Pages Pro",
       "summaryDe": "Startbildschirm mit Beispiel-Dokumenten, Miniaturleiste, Mehrfachauswahl, Leerseiten/Bilder einfügen, Reihenfolge umkehren und Zuschnitt mit C.",
+      "summaryEn": "Start screen with sample documents, thumbnail rail, multi-selection, inserting blank pages and images, reversing the order and cropping with C.",
       "durationLabel": "ca. 50 Sek.",
+      "durationLabelEn": "about 50 sec",
       "targetAction": "open-sample",
       "watchedSourcePaths": [
         "src/ui/StartActions.tsx",
@@ -209,10 +214,13 @@
       "slug": "text-editieren-und-stempel",
       "category": "bearbeitung",
       "categoryLabelDe": "2. Bearbeiten & Kopfzeilen",
+      "categoryLabelEn": "2. Editing & headers",
       "titleDe": "Inline-Textbearbeitung, 6-Feld Kopf-/Fußzeilen & Stempel",
       "titleEn": "Inline Text Editing, 6-Slot Headers/Footers & Stamps",
       "summaryDe": "Bestehenden PDF-Text direkt korrigieren, 6-Slot Kopf-/Fußzeile mit Platzhaltern setzen und lokalisierte Workflow-Stempel platzieren.",
+      "summaryEn": "Correct existing PDF text in place, set a 6-slot header/footer with placeholders and place localized workflow stamps.",
       "durationLabel": "ca. 50 Sek.",
+      "durationLabelEn": "about 50 sec",
       "targetAction": "open-help",
       "watchedSourcePaths": [
         "src/ui/PageTextEditLayer.tsx",
@@ -228,10 +236,13 @@
       "slug": "acroform-und-lesezeichen",
       "category": "formulare",
       "categoryLabelDe": "3. Formulare & Lesezeichen",
+      "categoryLabelEn": "3. Forms & bookmarks",
       "titleDe": "AcroForm-Builder, Tab-Reihenfolge & Lesezeichen-Editor",
       "titleEn": "AcroForm Builder, Tab Order & Bookmarks Authoring",
       "summaryDe": "Formularfelder direkt auf dem Blatt ausfüllen, eigene Felder zeichnen, 1..N Tab-Reihenfolge festlegen und verschachtelte PDF-Lesezeichen schreiben.",
+      "summaryEn": "Fill form fields right on the sheet, draw your own fields, set the 1..N tab order and write nested PDF bookmarks.",
       "durationLabel": "ca. 50 Sek.",
+      "durationLabelEn": "about 50 sec",
       "targetAction": "open-form-demo",
       "watchedSourcePaths": [
         "src/ui/PageFormLayer.tsx",
@@ -247,10 +258,13 @@
       "slug": "zeichnen-messen-und-vergleich",
       "category": "pruefung",
       "categoryLabelDe": "4. Zeichnen & Vergleich",
+      "categoryLabelEn": "4. Drawing & compare",
       "titleDe": "Zeichenwerkzeuge, kalibriertes Messen & PDF-Vergleich",
       "titleEn": "Drawing Markup, Calibrated Measure & PDF Compare",
       "summaryDe": "Pfeile, Ellipsen und Freihand-Skizzen zeichnen, Baupläne mit eigenem Maßstab vermessen und zwei PDF-Revisionen visuell vergleichen. Der Textvergleich 'Wort für Wort' markiert hinzugefügte, entfernte und geänderte Stellen und exportiert das Ergebnis als Diff-Bericht in Markdown, JSON oder PDF.",
+      "summaryEn": "Draw arrows, ellipses and freehand sketches, measure blueprints with your own scale and compare two PDF revisions visually. The word-for-word text comparison marks added, removed and changed passages and exports the result as a diff report in Markdown, JSON or PDF.",
       "durationLabel": "ca. 60 Sek.",
+      "durationLabelEn": "about 60 sec",
       "targetAction": "open-compare-demo",
       "watchedSourcePaths": [
         "src/core/drawing.ts",
@@ -265,10 +279,13 @@
       "slug": "ocr-und-echte-schwaerzung",
       "category": "sicherheit",
       "categoryLabelDe": "5. OCR & Schwärzung",
+      "categoryLabelEn": "5. OCR & redaction",
       "titleDe": "Lokales Offline-OCR & geprüfte Null-Treffer-Schwärzung",
       "titleEn": "Local Offline OCR & Zero-Hit Redaction",
       "summaryDe": "Gescannte PDFs ohne Internet in durchsuchbare PDFs verwandeln und sensible Stellen mit doppelter Text- und Bild-OCR-Prüfung entfernen.",
+      "summaryEn": "Turn scanned PDFs into searchable PDFs offline, without the internet, and remove sensitive passages with a double text and image OCR check.",
       "durationLabel": "ca. 50 Sek.",
+      "durationLabelEn": "about 50 sec",
       "targetAction": "open-ocr-demo",
       "watchedSourcePaths": [
         "src/pdf/ocrVerify.ts",
@@ -283,10 +300,13 @@
       "slug": "export-pdfa-und-datenschutz",
       "category": "sicherheit",
       "categoryLabelDe": "6. PDF/A & Export",
+      "categoryLabelEn": "6. PDF/A & export",
       "titleDe": "PDF/A-Preflight, Verschlüsselung, Bilder & sicherer Export",
       "titleEn": "PDF/A Preflight, Encryption, Image Bundle & Safe Export",
       "summaryDe": "Echtzeit-PDF/A-1b/2b-Prüfung, Dokument-Bereinigung, Passwortschutz, Speicher-Audit, PNG/Text-Export, laufender Abbruch-Schalter und lokale Sitzung.",
+      "summaryEn": "Live PDF/A-1b/2b checks, document cleanup, password protection, storage audit, PNG and text export, a cancel switch that works while a file is written, and a local session.",
       "durationLabel": "ca. 50 Sek.",
+      "durationLabelEn": "about 50 sec",
       "targetAction": "open-help",
       "watchedSourcePaths": [
         "src/ui/ExportPanel.tsx",
@@ -361,6 +381,10 @@
       {
         "headingDe": "Null-Treffer-Schwärzung mit doppeltem Nachweis",
         "bodyDe": "Auf Vektor-Seiten entfernt OpenPDF Studio die unter einer Schwärzungsbox liegenden Zeichen-Operatoren direkt aus dem Content-Stream und prüft das Ergebnis anschließend mit pdfjs-dist getTextContent() auf 0 Resttreffer. Auf Bildseiten wird die Seite gerastert und per lokalem tesseract.js-Worker Box für Box verifiziert."
+      },
+      {
+        "headingDe": "Offline-OCR: Gelesen wird, was das Blatt zeigt",
+        "bodyDe": "Der OCR-Lauf liest nicht die geöffnete Datei, sondern die, die die Werkbank zeigt: Er schreibt sie zuerst — ohne die gelöschten Seiten, mit den Schwärzungsboxen auf dem Blatt — und liest dann jede Seite dieser Datei mit den eingebauten Deutsch/Englisch-Sprachpaketen, ohne Serverkontakt. Der erkannte Text und die durchsuchbare PDF führen damit nur die Seiten und Wörter, die auf dem Blatt zu sehen sind."
       },
       {
         "headingDe": "PDF/A-1b & PDF/A-2b Preflight",

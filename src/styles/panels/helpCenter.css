@@ -154,7 +154,9 @@
 .helpcenter__transcript summary {
   cursor: pointer;
   color: var(--accent-bright);
-  padding: 4px 0;
+  /* A line of text alone is shorter than a finger that taps it. */
+  min-height: var(--target);
+  padding: 13px 0;
 }
 
 .helpcenter__faqlist {
@@ -165,17 +167,22 @@
 }
 
 .helpcenter__faqitem {
-  padding: 10px 12px;
+  padding: 0 12px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--surface-raised);
 }
 
+/* The question is the row a finger taps: it takes the padding of the item
+ * with it, and the item grows by what the row needs and no more. */
 .helpcenter__faqitem summary {
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;
   color: var(--text-1);
+  min-height: var(--target);
+  margin: 0 -12px;
+  padding: 12.5px 12px;
 }
 
 .stage__help {

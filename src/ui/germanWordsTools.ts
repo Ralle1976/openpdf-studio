@@ -194,6 +194,7 @@ export const germanTools: Record<string, string> = {
   'Filter video categories': 'Video-Kategorien filtern',
   'All videos': 'Alle Videos',
   'Read narration transcript': 'Sprechertext lesen',
+  'The narration is in German.': 'Die Vertonung ist auf Deutsch.',
   'Launch workflow demo': 'Live-Demo starten',
   'Help & Orus Video Academy': 'Hilfe & Orus-Videoakademie',
   'Interactive online guide, German wiki and 6 studio-voiced video walkthroughs.':

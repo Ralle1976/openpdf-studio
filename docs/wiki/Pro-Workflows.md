@@ -9,6 +9,7 @@ Komplette Dokumentstrukturierung per Miniaturleiste und Organize-Leiste mit voll
 1. Wählen Sie eine oder mehrere Miniaturen per Klick, Shift-Klick oder Strg-Klick aus und ziehen Sie den gesamten Block an die gewünschte Position.
 2. Fügen Sie über die Organize-Leiste leere A4-/Letter-Seiten, lokale PNG/JPG-Bilder als neue Seiten oder einzelne Seiten aus einer zweiten PDF-Datei ein.
 3. Drehen Sie die Seitenreihenfolge komplett um oder teilen Sie lange Dokumente in gleichmäßige Pakete (z. B. je 2 Seiten).
+4. Führen Sie mehrere Dokumente unter 'Dokumente zusammenführen' in eine Datei zusammen: Kopf- und Fußzeile, Dateiname, Datum und Lesezeichen jedes Dokuments kommen mit, so wie der Export eines einzelnen sie schreibt; ein Lesezeichen öffnet die Seite, auf der sie in der Zusammenführung liegt.
 
 ## Inline-Textbearbeitung & 6-Feld Kopf-/Fußzeilen
 
@@ -43,7 +44,7 @@ Formulare direkt auf dem Blatt ausfüllen oder eigene Text-, Kontroll-, Auswahl-
 
 Komplett netzwerkfreie Dokumentprüfung von gescannten Rechnungen bis zur gerichtsfesten Schwärzung.
 
-1. Starten Sie 'OCR' für gescannte Seiten: Die eingebauten Deutsch/Englisch-Sprachpakete erzeugen eine durchsuchbare PDF ohne Serverkontakt.
+1. Starten Sie 'OCR' für gescannte Seiten: Die eingebauten Deutsch/Englisch-Sprachpakete erzeugen eine durchsuchbare PDF ohne Serverkontakt. Gelesen werden nur die Seiten, die die Werkbank zeigt: Eine gelöschte Seite kommt nicht vor, und was unter einer Schwärzungsbox liegt, ist geschwärzt, bevor es gelesen wird.
 2. Vergleichen Sie zwei PDF-Versionen im Modus 'PDFs vergleichen' nebeneinander, als Pixel-Überlagerung oder 'Wort für Wort': Jede Seite zeigt ihre Ähnlichkeit, jeder Absatz ist als hinzugefügt, entfernt oder geändert markiert.
 3. Exportieren Sie den Wortvergleich mit 'Markdown exportieren', 'JSON exportieren' oder 'PDF exportieren' als lokalen Diff-Bericht; ein angeklickter Absatz wird auf der Seite markiert.
 4. Ziehen Sie Schwärzungsboxen über sensible Daten: OpenPDF Studio schneidet Text aus dem Content-Stream und verifiziert gescannte Bildseiten per Pixel-OCR vor dem Export.

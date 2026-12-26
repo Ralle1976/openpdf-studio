@@ -7,7 +7,7 @@ import { expect, vi } from 'vitest';
 
 import { mountWorkbench, press, scrolled } from './commandHarness';
 import type { CommandProof } from './commandProof';
-import { rail, rotations, sheet, thumb, turned } from './commandProof';
+import { rail, rotations, thumb, turned } from './commandProof';
 
 export const PROOFS_OF_DOCUMENT: readonly CommandProof[] = [
   // ------------------------------------------------------------- documents
@@ -51,7 +51,7 @@ export const PROOFS_OF_DOCUMENT: readonly CommandProof[] = [
       expect(asked).toHaveBeenCalledWith('Page number');
       expect(workbench.doc().active).toBe(2);
       // The canvas is sent to the page the number names.
-      expect(scrolled).toContain(sheet(workbench, 2));
+      expect(scrolled).toContain(2);
     },
   },
   {
@@ -85,7 +85,7 @@ export const PROOFS_OF_DOCUMENT: readonly CommandProof[] = [
     run: (workbench) => {
       press('Ctrl+↓');
       expect(workbench.doc().active).toBe(1);
-      expect(scrolled).toContain(sheet(workbench, 1));
+      expect(scrolled).toContain(1);
       expect(screen.getByTestId('active-page').textContent).toBe('Page 2 / 3');
     },
   },
@@ -96,7 +96,7 @@ export const PROOFS_OF_DOCUMENT: readonly CommandProof[] = [
     run: (workbench) => {
       press('Ctrl+↑');
       expect(workbench.doc().active).toBe(0);
-      expect(scrolled).toContain(sheet(workbench, 0));
+      expect(scrolled).toContain(0);
       expect(screen.getByTestId('active-page').textContent).toBe('Page 1 / 3');
     },
   },

@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
-import { pageUnderMiddle, visibleHeight, type PageSpan } from '../core/scroll';
+import { nearestScrollLeft, pageUnderMiddle, visibleHeight, type PageSpan } from '../core/scroll';
 
 /**
  * The page the canvas shows.
@@ -65,11 +65,27 @@ export function useActivePage(
     const stackEl = stack.current;
     const slot = stackEl?.querySelector<HTMLElement>(`[data-position="${position}"]`);
     if (!portEl || !stackEl || !slot) return;
-    const padding = Number.parseFloat(getComputedStyle(stackEl).paddingTop) || 0;
-    slot.scrollIntoView({ block: position === 0 ? 'start' : 'center', behavior: smooth ? 'smooth' : 'auto' });
-    // Page 0 stands at the top edge of the room: the stack's padding-top lifts it
-    // above the port top, so scroll back up by the padding after aligning the start.
-    if (position === 0) portEl.scrollTop = Math.max(0, portEl.scrollTop - padding);
+    // The port scrolls and nothing above it: `scrollIntoView` takes the
+    // workbench along where the layout is stacked. And page 0 is the top of
+    // the port itself — a write to `scrollTop` after the call cut the smooth
+    // scroll off, and the jump to the first page came to nothing.
+    const box = slot.getBoundingClientRect();
+    const edge = portEl.getBoundingClientRect();
+    const behavior = smooth ? 'smooth' : 'auto';
+    const scroll: ScrollToOptions = {
+      top: position === 0 ? 0 : box.top - edge.top + portEl.scrollTop - (portEl.clientHeight - box.height) / 2,
+      behavior,
+    };
+    const sideways = nearestScrollLeft(
+      { left: box.left - edge.left + portEl.scrollLeft, right: box.right - edge.left + portEl.scrollLeft },
+      { left: portEl.scrollLeft, right: portEl.scrollLeft + portEl.clientWidth },
+    );
+    if (sideways !== portEl.scrollLeft) scroll.left = sideways;
+    if (typeof portEl.scrollTo === 'function') portEl.scrollTo(scroll);
+    else {
+      portEl.scrollTop = scroll.top ?? portEl.scrollTop;
+      portEl.scrollLeft = scroll.left ?? portEl.scrollLeft;
+    }
   };
 
   useEffect(() => {
@@ -111,7 +127,10 @@ export function useActivePage(
   // pointer works on it.
   return (position: number) => {
     aimed.current = null;
-    reached.current = position;
+    // A page the pointer works on while it is the active one stays where it
+    // is, and nothing is to be skipped when it is named later: the mark would
+    // outlive the click and swallow the next jump back to the page.
+    reached.current = position === lastPosition.current ? null : position;
     onActivate(position);
   };
 }
