@@ -5,11 +5,11 @@ import type { RefObject } from 'react';
 const TABBABLE = ['a[href]', 'button', 'input', 'select', 'textarea', '[tabindex]'].join(',');
 
 /**
- * What takes an element out of the order the Tab key walks, wherever it stands
- * in the tree: the browser skips an element that is hidden, inert, hidden from
- * readers or out of sight, and one the script alone is to reach.
+ * Ancestors that take every descendant out of the Tab order.
+ * `[tabindex="-1"]` only removes the element itself from Tab order, not its
+ * focusable descendants, so it is checked on `node` directly.
  */
-const UNREACHABLE = '[inert], [hidden], [aria-hidden="true"], .visually-hidden, [tabindex="-1"]';
+const HIDDEN_ANCESTOR = '[inert], [hidden], [aria-hidden="true"], .visually-hidden';
 
 /** Whether the browser paints an element and every box it stands in. */
 function shown(node: HTMLElement): boolean {
@@ -29,7 +29,11 @@ function shown(node: HTMLElement): boolean {
  */
 function tabbables(panel: HTMLElement): HTMLElement[] {
   return [...panel.querySelectorAll<HTMLElement>(TABBABLE)].filter(
-    (node) => !node.closest(UNREACHABLE) && !node.matches(':disabled') && shown(node),
+    (node) =>
+      !node.matches('[tabindex="-1"]') &&
+      !node.closest(HIDDEN_ANCESTOR) &&
+      !node.matches(':disabled') &&
+      shown(node),
   );
 }
 

@@ -11,7 +11,11 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 0 12px;
+  padding:
+    0
+    max(12px, env(safe-area-inset-right))
+    env(safe-area-inset-bottom)
+    max(12px, env(safe-area-inset-left));
   border-top: 1px solid var(--border);
   background: var(--surface-sunken);
   color: var(--text-2);

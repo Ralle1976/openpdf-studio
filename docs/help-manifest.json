@@ -43,82 +43,144 @@
   "handbook": [
     {
       "titleDe": "Seiten-Organisation Pro & PDF-Zusammenführung",
+      "titleEn": "Organize Pages Pro & PDF Merging",
       "summaryDe": "Komplette Dokumentstrukturierung per Miniaturleiste und Organize-Leiste mit voller Rückgängig-Funktion.",
+      "summaryEn": "Complete page restructuring via the thumbnail rail and Organize toolbar with full undo support.",
       "stepsDe": [
         "Wählen Sie eine oder mehrere Miniaturen per Klick, Shift-Klick oder Strg-Klick aus und ziehen Sie den gesamten Block an die gewünschte Position.",
         "Fügen Sie über die Organize-Leiste leere A4-/Letter-Seiten, lokale PNG/JPG-Bilder als neue Seiten oder einzelne Seiten aus einer zweiten PDF-Datei ein.",
         "Drehen Sie die Seitenreihenfolge komplett um oder teilen Sie lange Dokumente in gleichmäßige Pakete (z. B. je 2 Seiten)."
+      ],
+      "stepsEn": [
+        "Select one or more thumbnails via click, Shift-click, or Ctrl-click and drag the whole selection to a new position.",
+        "Use the Organize toolbar to insert blank A4/Letter sheets, insert local PNG/JPG images as pages, or replace a page from another PDF.",
+        "Reverse the entire page order in one click or split large documents into equal page chunks."
       ]
     },
     {
       "titleDe": "Inline-Textbearbeitung & 6-Feld Kopf-/Fußzeilen",
+      "titleEn": "Inline Text Editing & 6-Slot Headers/Footers",
       "summaryDe": "Vorhandene PDF-Texte direkt auf dem Blatt korrigieren und einheitliche Kopf- oder Fußzeilen einbrennen.",
+      "summaryEn": "Correct existing PDF text directly on the sheet and bake consistent headers and footers on export.",
       "stepsDe": [
         "Aktivieren Sie 'Text bearbeiten' im Tab 'Start', klicken Sie einen Textblock an und ändern Sie Wortlaut, Schriftgröße, Fett oder Kursiv direkt im Blatt.",
         "Öffnen Sie den Dialog 'Kopf- & Fußzeile' für alle 6 Positionen (Oben/Unten × Links/Mitte/Rechts) mit dynamischen Platzhaltern wie <<Page>>, <<Total>>, <<Date>> und <<Filename>>."
+      ],
+      "stepsEn": [
+        "Activate 'Edit Text' on the Home tab, click any text block, and adjust wording, font size, bold, or italic directly on the sheet.",
+        "Open the 'Header & Footer' dialog to configure all 6 positions (Top/Bottom × Left/Center/Right) with dynamic tokens like <<Page>>, <<Total>>, <<Date>>, and <<Filename>>."
       ]
     },
     {
       "titleDe": "Lesezeichen-Editor (/Outlines) & Seitennavigation",
+      "titleEn": "Bookmarks Editor (/Outlines) & Page Navigation",
       "summaryDe": "Interaktives Inhaltsverzeichnis ansehen, neu aufbauen, verschachteln und in den PDF-Export übernehmen.",
+      "summaryEn": "Inspect, build, nest, and export an interactive PDF table of contents.",
       "stepsDe": [
         "Öffnen Sie die Lesezeichen-Seitenleiste, legen Sie neue Einträge für die aktuelle Seite an und benennen Sie diese um.",
         "Verschieben oder verschachteln Sie Unterpunkte per Einrücken/Ausrücken; beim Export wird der vollständige /Outlines-Baum normgerecht mitgeschrieben."
+      ],
+      "stepsEn": [
+        "Open the Bookmarks sidebar tab, add entries pointing to the current page, and rename them inline.",
+        "Reorder or nest sub-entries with indent/outdent; the full /Outlines tree is written cleanly into the exported PDF."
       ]
     },
     {
       "titleDe": "Zeichnen, Messen, Stempel & Wasserzeichen",
+      "titleEn": "Drawing, Calibrated Measurement, Stamps & Watermarks",
       "summaryDe": "Vektor-Markierungen, Freihand-Unterschriften, kalibrierte Längenmessung und lokalisierte Prüfstempel.",
+      "summaryEn": "Vector annotations, freehand ink, calibrated distance measurement, and localized workflow stamps.",
       "stepsDe": [
         "Wählen Sie Linie, Pfeil, Ellipse oder Freihand-Stift mit eigener Farbe und Linienstärke für technische Skizzen oder Korrekturen.",
         "Nutzen Sie das kalibrierte Messwerkzeug (z. B. 1 cm = 1 m auf Bauplänen), um Abstände direkt auf der PDF-Seite in pt, mm, cm oder Zoll abzulesen.",
         "Platzieren Sie Stempel wie GEPRÜFT, ENTWURF oder VERTRAULICH optional mit Datums- und Prüferzeile."
+      ],
+      "stepsEn": [
+        "Choose Line, Arrow, Ellipse, or Freehand ink with custom color and stroke width for markups and callouts.",
+        "Use the calibrated Measure tool (e.g. 1 cm = 1 m on floor plans) to measure distances in pt, mm, cm, or inches.",
+        "Place workflow stamps such as APPROVED, DRAFT, or CONFIDENTIAL with an optional date and reviewer subline."
       ]
     },
     {
       "titleDe": "AcroForm-Felder ausfüllen, bauen & Tab-Reihenfolge steuern",
+      "titleEn": "Fill, Author & Reorder AcroForm Fields",
       "summaryDe": "Formulare direkt auf dem Blatt ausfüllen oder eigene Text-, Kontroll-, Auswahl-, Options- und Signaturfelder zeichnen.",
+      "summaryEn": "Fill interactive forms directly on the page or draw new text, checkbox, dropdown, radio, and signature fields.",
       "stepsDe": [
         "Klicken Sie in ein vorhandenes Formularfeld direkt auf der Seite oder springen Sie per Tab-Taste in Lesereihenfolge weiter.",
         "Wechseln Sie in 'Ausfüllen & Signieren', ziehen Sie neue Felder auf die Seite und legen Sie im Formular-Inspektor die exakte 1..N Tab-Reihenfolge fest."
+      ],
+      "stepsEn": [
+        "Click any existing form field on the sheet or press Tab to step through fields in reading order.",
+        "Switch to 'Fill & Sign', drag to place new fields on the page, and set the exact 1..N tab order in the Form inspector."
       ]
     },
     {
       "titleDe": "Lokales OCR, PDF-Vergleich, Schwärzung & PDF/A-Archivierung",
+      "titleEn": "Local OCR, PDF Compare, Verified Redaction & PDF/A",
       "summaryDe": "Komplett netzwerkfreie Dokumentprüfung von gescannten Rechnungen bis zur gerichtsfesten Schwärzung.",
+      "summaryEn": "Fully offline document inspection from scanned invoices to zero-hit redaction and archival PDF/A.",
       "stepsDe": [
         "Starten Sie 'OCR' für gescannte Seiten: Die eingebauten Deutsch/Englisch-Sprachpakete erzeugen eine durchsuchbare PDF ohne Serverkontakt.",
         "Vergleichen Sie zwei PDF-Versionen im Modus 'PDFs vergleichen' nebeneinander, als Pixel-Überlagerung oder 'Wort für Wort': Jede Seite zeigt ihre Ähnlichkeit, jeder Absatz ist als hinzugefügt, entfernt oder geändert markiert.",
         "Exportieren Sie den Wortvergleich mit 'Markdown exportieren', 'JSON exportieren' oder 'PDF exportieren' als lokalen Diff-Bericht; ein angeklickter Absatz wird auf der Seite markiert.",
         "Ziehen Sie Schwärzungsboxen über sensible Daten: OpenPDF Studio schneidet Text aus dem Content-Stream und verifiziert gescannte Bildseiten per Pixel-OCR vor dem Export."
+      ],
+      "stepsEn": [
+        "Run 'OCR' on scanned pages: bundled German/English language packs create a searchable PDF with zero network traffic.",
+        "Compare two PDF revisions side by side, as a pixel overlay, or 'Word by word' with per-page similarity and added/removed/changed passages.",
+        "Export the word diff locally as Markdown, JSON, or PDF; clicking any passage highlights its location on the page.",
+        "Draw redaction boxes over sensitive data: OpenPDF Studio cuts underlying text from content streams and verifies rasterized pages via pixel OCR before export."
       ]
     },
     {
       "titleDe": "Formulare, die rechnen: Berechnungs- & Prüfskripte",
+      "titleEn": "Calculating Forms: Calculation & Validation Scripts",
       "summaryDe": "Die Berechnungs- und Prüfskripte eines AcroForm laufen beim Ausfüllen und im Export — in einem eigenen Sandbox-Interpreter ohne eval und ohne Netzwerkzugriff.",
+      "summaryEn": "AcroForm calculation and validation scripts run during editing and export inside an isolated sandbox interpreter without eval or network access.",
       "stepsDe": [
         "Öffnen Sie ein Formular mit Rechenregeln (z. B. Summe, Durchschnitt oder Preis × Menge über AFSimple_Calculate): Berechnete Felder aktualisieren sich beim Ausfüllen und lassen sich nicht von Hand überschreiben.",
         "Lesen Sie die Gruppe 'Formularregeln' im Inspektor: Sie nennt Pflichtfelder, Werte außerhalb ihres Bereichs, Skripte, die nicht laufen, und Felder, die im Kreis rechnen; 'Zeigen' springt zum Feld.",
         "Ein Skript mit Befehlen, die der Sandbox fehlen, oder ein Lauf ohne Ende wird als 'Nicht gelaufen' benannt, und die Gruppe sagt mit einem Satz, warum — das Feld behält seinen Wert, die Werkbank hängt nicht."
+      ],
+      "stepsEn": [
+        "Open a form containing calculation rules (e.g. sum, average, or product via AFSimple_Calculate): computed fields update automatically and cannot be overwritten manually.",
+        "Check the 'Form rules' section in the inspector for required fields, out-of-range values, skipped scripts, or circular references, and click 'Show' to jump directly to a field.",
+        "Unsupported commands or scripts exceeding the step budget are reported honestly as 'Not run' with a clear reason while keeping the field value intact."
       ]
     },
     {
       "titleDe": "Signaturen & Zeitstempel prüfen (PKCS#7)",
+      "titleEn": "Inspecting Signatures & Timestamps (PKCS#7)",
       "summaryDe": "Integrität, Signatur, Zertifikatskette und Zeitstempel einer PDF-Signatur lokal per WebCrypto geprüft — ehrlich als 'Intakt', 'Verletzt' oder 'Nicht geprüft', nie als vertrauenswürdig.",
+      "summaryEn": "ByteRange integrity, signature crypto, certificate chain, and timestamps verified locally via WebCrypto — reported honestly as 'Intact', 'Broken', or 'Not checked'.",
       "stepsDe": [
         "Öffnen Sie eine signierte PDF: Die Gruppe 'Signaturen' im Inspektor listet jede Signatur mit Integrität (Hash des ByteRange-Bereichs), Signatur (Prüfung der signierten Attribute), Hash-Verfahren, Unterzeichner, Zertifikat und Gültigkeit.",
         "Lesen Sie, wo das Zertifikat steht: 'Selbstsigniert' oder eine Kette mit ihren Ausstellern; fehlt ein Aussteller, wird er benannt. Es wird keine Vertrauens- und keine Sperrliste gefragt — kein Request verlässt den Rechner.",
         "Stimmt der Hash, aber die Signatur darüber hält nicht, bleibt die Integrität 'Nicht geprüft' mit diesem Grund — ebenso die Prägung eines Zeitstempels, dessen Token niemand signiert hat."
+      ],
+      "stepsEn": [
+        "Open a signed PDF: the 'Signatures' inspector lists each signature with ByteRange integrity, cryptographic signature verification, digest algorithm, signer, certificate, and validity dates.",
+        "See whether the certificate is self-signed or chained to issuers; missing issuers are named explicitly, and no remote trust or revocation list is ever queried.",
+        "If the hash matches but the signature over it fails, integrity stays 'Not checked' with the exact reason — the same applies to unsigned timestamps."
       ]
     },
     {
       "titleDe": "Zwei-Seiten-Ansicht (Buchansicht) & Deckblatt",
+      "titleEn": "Two-Page Book View & Cover Page",
       "summaryDe": "Seiten wie in einem aufgeschlagenen Buch nebeneinander lesen: zwei Seiten mit oder ohne allein stehendem Deckblatt, Zoom und Seitenwahl im Gleichtakt — und jedes Werkzeug arbeitet auf der Seite, auf die Sie klicken.",
+      "summaryEn": "Read pages side by side like an open book with an optional standalone cover page, synchronized zoom and navigation, and full editing on either sheet.",
       "stepsDe": [
         "Öffnen Sie eine PDF und klicken Sie im Menüband auf 'Zwei Seiten' (oder drücken Sie Strg+2): Die Seiten liegen nun paarweise nebeneinander, jede Doppelseite mittig und mit demselben Abstand wie untereinander. In einem schmalen Fenster zeigt 'Deckblatt' nur sein Symbol (unter 1024 px Breite) und 'Zwei Seiten' ebenso (unter 600 px Breite); der Name erscheint, wenn Sie mit dem Zeiger darauf zeigen. Die Ansicht ändert nur die Anzeige, nie die Datei.",
         "Klicken Sie daneben auf 'Deckblatt', damit die erste Seite allein steht und die Seiten danach Paare bilden — wie bei einem Buch mit Umschlag. Eine am Ende übrig bleibende Seite steht ebenfalls allein in der Mitte.",
         "Blättern und zoomen Sie wie gewohnt: 'Breite einpassen' und 'Seite einpassen' nehmen jede Doppelseite des Dokuments — die breiteste gibt die Breite, egal welche Seite aktiv ist —, die Bildlaufleiste und die Seitenzahl folgen im Gleichtakt, und aktiv ist die Seite unter der Bildmitte.",
         "Arbeiten Sie auf beiden Seiten weiter: Markierung, Schwärzung, Formularfelder, Textkorrektur und Unterschrift landen auf der Seite, auf die Sie klicken — die Nachbarseite bleibt unberührt. Ein weiterer Klick auf 'Zwei Seiten' oder Strg+2 stellt die Ansicht mit einer Seite unter der anderen wieder her."
+      ],
+      "stepsEn": [
+        "Open a PDF and click 'Two pages' on the ribbon (or press Ctrl+2) to view paired spreads centered on the desk without modifying the file.",
+        "Toggle 'Cover page' so page 1 stands alone while subsequent pages form left/right pairs.",
+        "Scroll and zoom as usual: 'Fit width' and 'Fit page' measure full spreads so page navigation and scroll stay synchronized.",
+        "Keep editing on either sheet: markups, redactions, form fields, inline text edits, and signatures apply cleanly to whichever page you click."
       ]
     }
   ],
@@ -249,31 +311,45 @@
   "faqs": [
     {
       "questionDe": "Werden meine PDF-Dateien auf einen Server hochgeladen?",
-      "answerDe": "Nein. OpenPDF Studio lädt alle PDF-Engines, Schriften und OCR-Sprachpakete (eng/deu) vom eigenen Ursprung und verarbeitet jede Seite ausschließlich im Arbeitsspeicher Ihres Browsers."
+      "questionEn": "Are my PDF files ever uploaded to a server?",
+      "answerDe": "Nein. OpenPDF Studio lädt alle PDF-Engines, Schriften und OCR-Sprachpakete (eng/deu) vom eigenen Ursprung und verarbeitet jede Seite ausschließlich im Arbeitsspeicher Ihres Browsers.",
+      "answerEn": "No. OpenPDF Studio loads all PDF engines, fonts, and OCR language packs (eng/deu) from its own origin and processes every page exclusively in your browser's memory."
     },
     {
       "questionDe": "Ist geschwärzter Text wirklich endgültig aus der PDF entfernt?",
-      "answerDe": "Ja. Text unter Schwärzungsboxen wird aus den PDF-Content-Streams geschnitten; bei Bild- oder Scan-Seiten prüft eine automatische Pixel-OCR-Schleife jede einzelne Box vor dem Download."
+      "questionEn": "Is redacted text permanently removed from the exported PDF?",
+      "answerDe": "Ja. Text unter Schwärzungsboxen wird aus den PDF-Content-Streams geschnitten; bei Bild- oder Scan-Seiten prüft eine automatische Pixel-OCR-Schleife jede einzelne Box vor dem Download.",
+      "answerEn": "Yes. Text beneath redaction boxes is cut out of PDF content streams; on scanned image pages, an automated pixel-OCR verification loop checks every box before download."
     },
     {
       "questionDe": "Kann ich ausfüllbare Formulare auch direkt fest einbrennen (Flatten)?",
-      "answerDe": "Ja. Im Export-Panel wählen Sie frei, ob Formulare bearbeitbar bleiben oder mit ihren eingetragenen Werten fest in die Seite gebacken werden."
+      "questionEn": "Can I flatten filled forms permanently into the pages?",
+      "answerDe": "Ja. Im Export-Panel wählen Sie frei, ob Formulare bearbeitbar bleiben oder mit ihren eingetragenen Werten fest in die Seite gebacken werden.",
+      "answerEn": "Yes. In the Export panel you can choose whether form fields stay interactive or are flattened permanently into the page content."
     },
     {
       "questionDe": "Führt OpenPDF Studio das JavaScript aus PDF-Formularen aus?",
-      "answerDe": "Nur in einem eigenen Sandbox-Interpreter, nie im Browser selbst. Die Berechnungs- und Prüfskripte eines AcroForm (z. B. AFSimple_Calculate oder AFNumber_Format) laufen in einer Teilmenge der Sprache: eval, Function und Zugriffe auf Seite, Netzwerk oder Dateisystem gibt es dort nicht. Unbekannte Befehle werden abgelehnt, bevor ein Statement läuft, jeder Lauf stoppt an einem Budget von Schritten, Tiefe und Textgröße — das Feld behält in dem Fall seinen Wert."
+      "questionEn": "Does OpenPDF Studio execute JavaScript embedded in PDF forms?",
+      "answerDe": "Nur in einem eigenen Sandbox-Interpreter, nie im Browser selbst. Die Berechnungs- und Prüfskripte eines AcroForm (z. B. AFSimple_Calculate oder AFNumber_Format) laufen in einer Teilmenge der Sprache: eval, Function und Zugriffe auf Seite, Netzwerk oder Dateisystem gibt es dort nicht. Unbekannte Befehle werden abgelehnt, bevor ein Statement läuft, jeder Lauf stoppt an einem Budget von Schritten, Tiefe und Textgröße — das Feld behält in dem Fall seinen Wert.",
+      "answerEn": "Only inside an isolated sandbox interpreter, never via browser eval or Function. AcroForm calculation and validation scripts run in a strict subset with step, depth, and size budgets and zero access to the DOM, network, or file system."
     },
     {
       "questionDe": "Bedeutet 'Intakt' bei einer Signatur, dass der Unterzeichner vertrauenswürdig ist?",
-      "answerDe": "Nein. 'Intakt' sagt nur: Der Hash der signierten Bytes stimmt mit dem Hash in der Signatur überein, und die Signatur darüber ist mit dem öffentlichen Schlüssel des Zertifikats in der Datei verifiziert. Wer das Zertifikat ausgestellt hat, ob es gesperrt wurde und ob der Unterzeichner der ist, den es nennt, prüft die Werkbank nicht: Es wird keine Vertrauens- und keine Sperrliste gefragt, sondern der Stand als 'Selbstsigniert' oder als Kette mit benanntem Aussteller angezeigt."
+      "questionEn": "Does an 'Intact' signature status mean the signer is trusted?",
+      "answerDe": "Nein. 'Intakt' sagt nur: Der Hash der signierten Bytes stimmt mit dem Hash in der Signatur überein, und die Signatur darüber ist mit dem öffentlichen Schlüssel des Zertifikats in der Datei verifiziert. Wer das Zertifikat ausgestellt hat, ob es gesperrt wurde und ob der Unterzeichner der ist, den es nennt, prüft die Werkbank nicht: Es wird keine Vertrauens- und keine Sperrliste gefragt, sondern der Stand als 'Selbstsigniert' oder als Kette mit benanntem Aussteller angezeigt.",
+      "answerEn": "No. 'Intact' only proves that the ByteRange hash matches and verifies against the embedded certificate's public key. No remote trust store or revocation list is queried, so signer trust is never claimed."
     },
     {
       "questionDe": "Kann ich zwei Seiten nebeneinander lesen, wie in einem aufgeschlagenen Buch?",
-      "answerDe": "Ja. Klicken Sie im Menüband auf 'Zwei Seiten' oder drücken Sie Strg+2: Die Seiten liegen dann paarweise nebeneinander, und mit 'Deckblatt' steht die erste Seite allein wie ein Buchumschlag. Zoom und Seitenzahl folgen im Gleichtakt, und Markierung, Schwärzung und Formularfelder arbeiten auf der Seite, auf die Sie klicken. Die Ansicht ändert nur die Anzeige, nie die Datei."
+      "questionEn": "Can I view two pages side by side like an open book?",
+      "answerDe": "Ja. Klicken Sie im Menüband auf 'Zwei Seiten' oder drücken Sie Strg+2: Die Seiten liegen dann paarweise nebeneinander, und mit 'Deckblatt' steht die erste Seite allein wie ein Buchumschlag. Zoom und Seitenzahl folgen im Gleichtakt, und Markierung, Schwärzung und Formularfelder arbeiten auf der Seite, auf die Sie klicken. Die Ansicht ändert nur die Anzeige, nie die Datei.",
+      "answerEn": "Yes. Click 'Two pages' on the ribbon or press Ctrl+2 to display spreads side by side, with an optional standalone 'Cover page'. Zoom, scroll, and all editing tools work seamlessly on both pages."
     },
     {
       "questionDe": "Wie bleiben Hilfe und Video-Anleitungen bei neuen Funktionen aktuell?",
-      "answerDe": "Jede Video-Anleitung ist über docs/help-manifest.json an die zugehörigen Quellmodule gekoppelt. Der Drift-Check (npm run docs:check-drift) erkennt Änderungen automatisch und löst bei Bedarf die Neuvertonung und Wiki-Aktualisierung aus."
+      "questionEn": "How are the help guide and video walkthroughs kept in sync with new features?",
+      "answerDe": "Jede Video-Anleitung ist über docs/help-manifest.json an die zugehörigen Quellmodule gekoppelt. Der Drift-Check (npm run docs:check-drift) erkennt Änderungen automatisch und löst bei Bedarf die Neuvertonung und Wiki-Aktualisierung aus.",
+      "answerEn": "Each video guide is linked to its source modules in docs/help-manifest.json. The drift check (npm run docs:check-drift) detects changes automatically so narration and docs stay up to date."
     }
   ],
   "specialWikiPage": {

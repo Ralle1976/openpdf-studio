@@ -72,6 +72,7 @@ export const german: Record<string, string> = {
   'Unsaved changes': 'Ungespeicherte Änderungen',
   'Page {n} / {m}': 'Seite {n} von {m}',
   'Pages {a}–{b} / {m}': 'Seiten {a}–{b} von {m}',
+  'Pages {a}, {b} / {m}': 'Seiten {a}, {b} von {m}',
   'Spread {n} / {m}': 'Doppelseite {n} von {m}',
   'Kept in this browser': 'Im Browser aufbewahrt',
   'Not kept — export to save': 'Nicht aufbewahrt — zum Speichern exportieren',

@@ -72,14 +72,14 @@ export function HeaderFooterDialog({
   return (
     <div className="dialog" role="dialog" aria-modal="true" aria-label={t('Header and footer')}>
       <div className="dialog__panel dialog__panel--wide" ref={panel}>
-        <div className="dialog__head">
+        <div className="hf__head">
           <h2 className="dialog__title">{t('Header and footer')}</h2>
           <p className="dialog__lead">
             {t('Configure six header and footer slots with dynamic page tokens baked cleanly into exported PDFs.')}
           </p>
         </div>
 
-        <label className="exportpanel__toggle" style={{ marginBottom: 10 }}>
+        <label className="exportpanel__toggle hf__toggle">
           <input
             type="checkbox"
             checked={draft.enabled}
@@ -88,9 +88,9 @@ export function HeaderFooterDialog({
           <span>{t('Include header and footer on export')}</span>
         </label>
 
-        <div className="dialog__group" style={{ marginBottom: 10 }}>
+        <div className="dialog__group hf__group">
           <span className="label">{t('Insert token')}</span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+          <div className="hf__tokens">
             {HEADER_FOOTER_TOKENS.map((token) => (
               <button
                 key={token}
@@ -104,14 +104,7 @@ export function HeaderFooterDialog({
           </div>
         </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-            gap: 8,
-            marginBottom: 12,
-          }}
-        >
+        <div className="hf__slots">
           {HEADER_FOOTER_SLOTS.map((slot) => (
             <label key={slot} className="inspector__field">
               <span className="label">{t(SLOT_LABELS[slot])}</span>
@@ -131,14 +124,7 @@ export function HeaderFooterDialog({
           ))}
         </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-            gap: 8,
-            marginBottom: 12,
-          }}
-        >
+        <div className="hf__settings">
           <label className="inspector__field">
             <span className="label">{t('Font size (pt)')}</span>
             <input
@@ -185,27 +171,22 @@ export function HeaderFooterDialog({
         </div>
 
         <div
-          className="dialog__preview"
+          className="dialog__preview hf__preview"
           data-testid="hf-live-preview"
           style={{
-            background: '#ffffff',
             color: draft.color,
-            padding: 12,
-            borderRadius: 6,
-            border: '1px solid #cbd5e1',
             fontSize: Math.min(16, Math.max(9, draft.fontSize)),
-            marginBottom: 14,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', minHeight: 18 }}>
+          <div className="hf__preview-row">
             <span>{previewResolve('topLeft')}</span>
             <span>{previewResolve('topCenter')}</span>
             <span>{previewResolve('topRight')}</span>
           </div>
-          <div style={{ textAlign: 'center', color: '#94a3b8', padding: '16px 0', fontSize: 11 }}>
+          <div className="hf__preview-body">
             {t('Page preview')}
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', minHeight: 18 }}>
+          <div className="hf__preview-row">
             <span>{previewResolve('bottomLeft')}</span>
             <span>{previewResolve('bottomCenter')}</span>
             <span>{previewResolve('bottomRight')}</span>
@@ -240,7 +221,7 @@ export function HeaderFooterDialog({
             type="button"
             className="btn btn--primary"
             onClick={() => {
-              onApply({ ...draft, enabled: true });
+              onApply({ ...draft });
               onClose();
             }}
           >

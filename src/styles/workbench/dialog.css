@@ -16,7 +16,11 @@
    * downwards and never moves the field that is being typed in. */
   align-items: flex-start;
   justify-content: center;
-  padding: 10vh 24px 24px;
+  padding:
+    max(10vh, env(safe-area-inset-top))
+    max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom))
+    max(24px, env(safe-area-inset-left));
   background: rgba(6, 8, 11, 0.72);
 }
 
@@ -262,19 +266,6 @@
   padding: 12px 20px 16px;
   border-top: 1px solid var(--border);
   background: var(--surface);
-}
-
-@media (max-width: 720px) {
-  .dialog__columns {
-    columns: 1;
-  }
-  .templates__grid,
-  .compare__controls,
-  .compare__sidegrid,
-  .ocr__controls,
-  .guide__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Templates gallery */
@@ -617,4 +608,85 @@
   font-size: 12px;
   line-height: 1.4;
   color: var(--text-2);
+}
+
+/* Header & Footer dialog */
+.hf__head {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.hf__toggle {
+  margin-bottom: 10px;
+}
+
+.hf__group {
+  margin-bottom: 10px;
+}
+
+.hf__tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.hf__slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.hf__settings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.hf__preview {
+  background: #ffffff;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  margin-bottom: 14px;
+}
+
+.hf__preview-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 18px;
+}
+
+.hf__preview-body {
+  text-align: center;
+  color: #475569;
+  padding: 16px 0;
+  font-size: 11px;
+}
+
+@media (max-width: 720px) {
+  .dialog {
+    padding:
+      max(16px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+  .dialog__columns {
+    columns: 1;
+  }
+  .templates__grid,
+  .compare__controls,
+  .compare__sidegrid,
+  .ocr__controls,
+  .guide__grid,
+  .hf__slots,
+  .hf__settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

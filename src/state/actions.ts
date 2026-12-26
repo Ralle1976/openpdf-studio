@@ -466,7 +466,13 @@ export function useActions() {
         return;
       }
       const text = await pageText(doc.viewer, doc.pageCount);
-      dispatch({ type: 'search/set', query: trimmed, matches: searchDocument(text, trimmed) });
+      const liveSourceIndexes = new Set(
+        doc.order.filter((entry) => !entry.deleted).map((entry) => entry.sourceIndex),
+      );
+      const matches = searchDocument(text, trimmed).filter((match) =>
+        liveSourceIndexes.has(match.pageIndex),
+      );
+      dispatch({ type: 'search/set', query: trimmed, matches });
     },
     [dispatch, state],
   );

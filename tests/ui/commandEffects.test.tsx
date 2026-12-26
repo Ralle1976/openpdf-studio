@@ -126,10 +126,10 @@ describe('the effect column of the wall', () => {
       },
     );
 
-    // #3: Deleting active page 2 in two-page view advances active to slot 3 and keeps the spread indicator.
+    // #3 / #32: Deleting active page 2 in two-page view advances active to slot 3 and keeps slot numbering aligned.
     press('Delete');
     expect(workbench.doc().active).toBe(2);
-    expect(screen.getByTestId('active-page').textContent).toBe('Pages 1–2 / 5');
+    expect(screen.getByTestId('active-page').textContent).toBe('Pages 1, 3 / 6');
     expect(screen.getByTestId('spread-indicator').textContent).toBe('Spread 1 / 3');
 
     // #1: Switching to single-page view aligns status bar, ribbon field and rail on slot 3 / 6.

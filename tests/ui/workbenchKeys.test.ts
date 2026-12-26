@@ -90,7 +90,7 @@ describe('the keys of the workbench', () => {
   });
 
   it('AT-U145 goes to the page the number names', () => {
-    const { registry, setPosition } = keys({});
+    const { registry, setPosition } = keys({ doc: makeDocState() });
     vi.spyOn(window, 'prompt').mockReturnValue('3');
 
     handlerOf(registry, 'doc.goto')();
@@ -99,7 +99,7 @@ describe('the keys of the workbench', () => {
   });
 
   it('AT-U145 refuses a goto whose answer is no number', () => {
-    const { registry, setPosition } = keys({});
+    const { registry, setPosition } = keys({ doc: makeDocState() });
     vi.spyOn(window, 'prompt').mockReturnValue('page three');
 
     handlerOf(registry, 'doc.goto')();
@@ -108,7 +108,7 @@ describe('the keys of the workbench', () => {
   });
 
   it('AT-U145 keeps the page when the goto is cancelled', () => {
-    const { registry, setPosition } = keys({});
+    const { registry, setPosition } = keys({ doc: makeDocState() });
     vi.spyOn(window, 'prompt').mockReturnValue(null);
 
     handlerOf(registry, 'doc.goto')();

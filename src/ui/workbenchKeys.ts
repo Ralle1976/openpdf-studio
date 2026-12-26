@@ -67,6 +67,7 @@ export function workbenchKeys(deps: WorkbenchKeys): Record<string, () => void> {
       if (doc) actions.closeDocument(doc.id);
     },
     'doc.goto': () => {
+      if (!doc) return;
       const value = window.prompt(words('Page number'));
       // A word is not a page: the entry that carries no number is dropped,
       // the number that is out of range is clamped where it is shown.

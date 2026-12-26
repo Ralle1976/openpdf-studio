@@ -100,14 +100,41 @@ export function PageRail({
   const at = walked ?? active ?? pages[0]?.position;
 
   // The rail follows the page on the canvas and the page the keys stand on:
-  // neither must leave the list while the canvas is scrolled or the keys walk.
+  // scroll only the rail's own list container — never Element.scrollIntoView,
+  // which would also scroll the outer .workbench viewport on stacked phone and
+  // tablet portrait layouts and push the toolbar header off-screen.
   useEffect(() => {
     if (tab !== 'thumbnails') return;
-    list.current?.querySelector('.rail__item--at')?.scrollIntoView({
-      block: 'nearest',
-      inline: 'nearest',
-      behavior: 'smooth',
-    });
+    const container = list.current;
+    const item = container?.querySelector<HTMLElement>('.rail__item--at');
+    if (!container || !item) return;
+
+    const cRect = container.getBoundingClientRect();
+    const iRect = item.getBoundingClientRect();
+    if (cRect.width === 0 && cRect.height === 0) return;
+
+    let nextTop = container.scrollTop;
+    let nextLeft = container.scrollLeft;
+
+    if (iRect.top < cRect.top) {
+      nextTop += iRect.top - cRect.top;
+    } else if (iRect.bottom > cRect.bottom) {
+      nextTop += iRect.bottom - cRect.bottom;
+    }
+    if (iRect.left < cRect.left) {
+      nextLeft += iRect.left - cRect.left;
+    } else if (iRect.right > cRect.right) {
+      nextLeft += iRect.right - cRect.right;
+    }
+
+    if (nextTop !== container.scrollTop || nextLeft !== container.scrollLeft) {
+      if (typeof container.scrollTo === 'function') {
+        container.scrollTo({ top: nextTop, left: nextLeft, behavior: 'smooth' });
+      } else {
+        container.scrollTop = nextTop;
+        container.scrollLeft = nextLeft;
+      }
+    }
   }, [at, tab]);
 
   const walk = (event: KeyboardEvent<HTMLUListElement>) => {

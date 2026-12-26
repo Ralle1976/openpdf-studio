@@ -67,6 +67,32 @@ export function useShortcuts(handlers: Record<string, () => void>, held = false)
     const onKeyDown = (event: KeyboardEvent) => {
       if (heldByModal.current) return;
 
+      // Support `?` for Help Center and `Ctrl+Y` as a familiar Redo alias
+      // documented in public/hilfe.html without changing the core SHORTCUTS table.
+      if (!isTypingTarget(event.target)) {
+        if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          const openHelp = latest.current['help.open'];
+          if (openHelp) {
+            event.preventDefault();
+            openHelp();
+            return;
+          }
+        }
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          !event.shiftKey &&
+          event.key.toLowerCase() === 'y'
+        ) {
+          const redo = latest.current['edit.redo'];
+          if (redo) {
+            event.preventDefault();
+            redo();
+            return;
+          }
+        }
+      }
+
       const shortcut = shortcutByKeys(comboFrom(event));
       if (!shortcut) return;
       if (isTypingTarget(event.target) && !KEYS_OF_A_FIELD.has(shortcut.id)) return;

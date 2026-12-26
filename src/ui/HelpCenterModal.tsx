@@ -48,7 +48,6 @@ export function HelpCenterModal({
       <div
         className="dialog__panel dialog__panel--sheet helpcenter__panel"
         ref={panel}
-        tabIndex={-1}
       >
         <div className="dialog__head">
           <div className="helpcenter__head">
@@ -155,23 +154,28 @@ export function HelpCenterModal({
           {tab === 'handbook' && (
             <div>
               <div className="helpcenter__cards">
-                {manifest.handbook.map((topic, idx) => (
-                  <article key={idx} className="helpcenter__card">
-                    <h3 className="helpcenter__cardtitle">{topic.titleDe}</h3>
-                    <p className="helpcenter__cardbody">{topic.summaryDe}</p>
-                    <ul className="helpcenter__steplist">
-                      {topic.stepsDe.map((step, sIdx) => (
-                        <li key={sIdx}>{step}</li>
-                      ))}
-                    </ul>
-                  </article>
-                ))}
+                {manifest.handbook.map((topic, idx) => {
+                  const title = locale === 'de' ? topic.titleDe : topic.titleEn;
+                  const summary = locale === 'de' ? topic.summaryDe : topic.summaryEn;
+                  const steps = locale === 'de' ? topic.stepsDe : topic.stepsEn;
+                  return (
+                    <article key={idx} className="helpcenter__card">
+                      <h3 className="helpcenter__cardtitle">{title}</h3>
+                      <p className="helpcenter__cardbody">{summary}</p>
+                      <ul className="helpcenter__steplist">
+                        {steps.map((step, sIdx) => (
+                          <li key={sIdx}>{step}</li>
+                        ))}
+                      </ul>
+                    </article>
+                  );
+                })}
               </div>
               <div className="helpcenter__faqlist">
                 {manifest.faqs.map((faq, idx) => (
                   <details key={idx} className="helpcenter__faqitem">
-                    <summary>{faq.questionDe}</summary>
-                    <p className="helpcenter__cardbody">{faq.answerDe}</p>
+                    <summary>{locale === 'de' ? faq.questionDe : faq.questionEn}</summary>
+                    <p className="helpcenter__cardbody">{locale === 'de' ? faq.answerDe : faq.answerEn}</p>
                   </details>
                 ))}
               </div>
@@ -179,21 +183,23 @@ export function HelpCenterModal({
           )}
 
           {tab === 'shortcuts' && (
-            <div>
+            <div className="dialog__columns">
               {SHORTCUT_GROUPS.map((group) => {
                 const items = SHORTCUTS.filter((entry) => entry.group === group.id);
                 if (items.length === 0) return null;
                 return (
                   <section key={group.id} className="sheetgroup">
-                    <h3 className="sheetgroup__title">{t(group.label)}</h3>
-                    <ul className="sheet">
+                    <h3 className="label">{t(group.label)}</h3>
+                    <dl className="sheetgroup__list">
                       {items.map((shortcut) => (
-                        <li key={shortcut.id} className="sheet__row">
-                          <span className="sheet__label">{t(shortcut.label)}</span>
-                          <kbd>{shortcut.keys}</kbd>
-                        </li>
+                        <div key={shortcut.id} className="sheetgroup__row">
+                          <dt>{t(shortcut.label)}</dt>
+                          <dd>
+                            <kbd>{shortcut.keys}</kbd>
+                          </dd>
+                        </div>
                       ))}
-                    </ul>
+                    </dl>
                   </section>
                 );
               })}
