@@ -1,4 +1,4 @@
-import { useRef, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
 
 import {
   ChevronDownIcon,
@@ -23,12 +23,14 @@ interface ToolbarActionsProps extends Pick<
   | 'onPrint'
   | 'onExport'
 > {
+  findInputRef?: RefObject<HTMLInputElement | null>;
   ready: boolean;
   searched: boolean;
   shownHit: number;
 }
 
 export function ToolbarActions({
+  findInputRef,
   onSearch,
   onMoveSearch,
   searchQuery,
@@ -42,10 +44,23 @@ export function ToolbarActions({
   shownHit,
 }: ToolbarActionsProps): JSX.Element {
   const t = useWords();
-  const findInputRef = useRef<HTMLInputElement>(null);
+  const localFindRef = useRef<HTMLInputElement>(null);
+  const inputRef = findInputRef ?? localFindRef;
   const findTimer = useRef<number | null>(null);
+  const [findValue, setFindValue] = useState(searchQuery ?? '');
+
+  useEffect(() => {
+    setFindValue(searchQuery ?? '');
+  }, [searchQuery]);
+
+  useEffect(() => {
+    return () => {
+      if (findTimer.current !== null) window.clearTimeout(findTimer.current);
+    };
+  }, []);
 
   const scheduleFind = (next: string): void => {
+    setFindValue(next);
     if (!onSearch) return;
     if (findTimer.current !== null) window.clearTimeout(findTimer.current);
     findTimer.current = window.setTimeout(() => onSearch(next), 220);
@@ -57,19 +72,19 @@ export function ToolbarActions({
         <div className="toolbar__find">
           <SearchIcon />
           <input
-            ref={findInputRef}
+            ref={inputRef}
             type="search"
             className="input toolbar__find-input"
             aria-label={t('Quick find')}
             placeholder={t('Find (Ctrl+F)')}
             disabled={!ready}
-            value={searchQuery ?? ''}
+            value={findValue}
             onChange={(event) => scheduleFind(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault();
                 if (findTimer.current !== null) window.clearTimeout(findTimer.current);
-                onSearch(searchQuery ?? '');
+                onSearch(findValue);
               }
             }}
           />

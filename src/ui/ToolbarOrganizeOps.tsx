@@ -16,8 +16,10 @@ import {
 } from './railIcons';
 import { fillWords } from './words';
 import { useWords } from './locale';
-import { ToolbarCompareGroup } from './ToolbarCompareGroup';
+import type { PageSizePreset } from '../core/pageOps';
 import type { Tool } from '../core/types';
+import { OrganizeBar } from './OrganizeBar';
+import { ToolbarCompareGroup } from './ToolbarCompareGroup';
 
 interface ToolbarOrganizeOpsProps {
   onRotate?: (delta: 90 | -90) => void;
@@ -35,6 +37,14 @@ interface ToolbarOrganizeOpsProps {
   onMerge: () => void;
   onCompare?: () => void;
   onOcr?: () => void;
+  onTemplates?: () => void;
+  insertPagePreset?: PageSizePreset;
+  onInsertPagePreset?: (preset: PageSizePreset) => void;
+  onInsertBlankPage?: (where: 'before' | 'after') => void;
+  onInsertImages?: (files: File[], where: 'after') => void;
+  onReplacePageFromPdf?: (file: File, pageNumber1Based: number) => void;
+  onReversePages?: () => void;
+  onOpenHeaderFooter?: () => void;
   ready: boolean;
   selectionCount: number;
   deletedCount: number;
@@ -56,6 +66,14 @@ export function ToolbarOrganizeOps({
   onMerge,
   onCompare,
   onOcr,
+  onTemplates,
+  insertPagePreset = 'match',
+  onInsertPagePreset,
+  onInsertBlankPage,
+  onInsertImages,
+  onReplacePageFromPdf,
+  onReversePages,
+  onOpenHeaderFooter,
   ready,
   selectionCount,
   deletedCount,
@@ -120,6 +138,7 @@ export function ToolbarOrganizeOps({
           type="button"
           className="btn toolbar__btn"
           aria-label={t('Crop page')}
+          aria-pressed={tool === 'crop'}
           disabled={!ready || !onTool}
           onClick={() => onTool?.(tool === 'crop' ? null : 'crop')}
         >
@@ -227,8 +246,26 @@ export function ToolbarOrganizeOps({
         ready={ready}
         onCompare={onCompare}
         onOcr={onOcr}
-        onTemplates={undefined}
+        onTemplates={onTemplates}
       />
+
+      {onInsertPagePreset &&
+        onInsertBlankPage &&
+        onInsertImages &&
+        onReplacePageFromPdf &&
+        onReversePages &&
+        onOpenHeaderFooter && (
+          <OrganizeBar
+            ready={ready}
+            preset={insertPagePreset}
+            onPresetChange={onInsertPagePreset}
+            onInsertBlank={onInsertBlankPage}
+            onInsertImages={onInsertImages}
+            onReplacePageFromPdf={onReplacePageFromPdf}
+            onReverseOrder={onReversePages}
+            onOpenHeaderFooter={onOpenHeaderFooter}
+          />
+        )}
     </>
   );
 }

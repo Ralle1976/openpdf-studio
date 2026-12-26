@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 
 import {
+  CheckboxFieldIcon,
   ChevronDownIcon,
+  CursorHandIcon,
+  DropdownFieldIcon,
   InitialsIcon,
+  RadioFieldIcon,
+  SigFieldIcon,
   SignaturePenIcon,
+  TextFieldIcon,
+  VaultListIcon,
 } from './icons';
 import {
   VaultThumb,
@@ -11,8 +18,8 @@ import {
   QuickMarkIcon,
 } from './ToolbarParts';
 import { fillWords } from './words';
-import { useWords } from './locale';
-import { stampPresetLabel, STAMP_PRESETS } from '../core/stamps';
+import { useLocale, useWords } from './locale';
+import { defaultStampDate, stampPresetLabel, STAMP_PRESETS } from '../core/stamps';
 import { useSignatureVault } from '../state/signatureVaultStore';
 import type { SignatureVaultStore } from '../state/signatureVaultStore';
 import type { SignatureDraft } from '../state/types';
@@ -28,6 +35,11 @@ interface ToolbarSignOpsProps {
   onPlaceSavedSignature?: (draft: SignatureDraft) => void;
   vaultStore?: SignatureVaultStore;
   onSelectStampPreset?: (text: string, color: string, subline: string) => void;
+  highlightFields?: boolean;
+  onHighlightFields?: (highlight: boolean) => void;
+  showFormTabOrder?: boolean;
+  onToggleFormTabOrder?: (show: boolean) => void;
+  onOpenSection?: (heading: string) => void;
   ready: boolean;
 }
 
@@ -39,9 +51,15 @@ export function ToolbarSignOps({
   onPlaceSavedSignature,
   vaultStore,
   onSelectStampPreset,
+  highlightFields,
+  onHighlightFields,
+  showFormTabOrder,
+  onToggleFormTabOrder,
+  onOpenSection,
   ready,
 }: ToolbarSignOpsProps): JSX.Element {
   const t = useWords();
+  const locale = useLocale();
   const vault = useSignatureVault(vaultStore);
   const [vaultOpen, setVaultOpen] = useState(false);
   const vaultWrapRef = useRef<HTMLDivElement>(null);
@@ -76,6 +94,7 @@ export function ToolbarSignOps({
             disabled={!ready}
             onClick={() => onTool(null)}
           >
+            <CursorHandIcon />
             <span className="toolbar__btnlabel">{t('Select / Pan')}</span>
           </button>
         </div>
@@ -111,6 +130,7 @@ export function ToolbarSignOps({
             disabled={!ready}
             onClick={() => setVaultOpen((open) => !open)}
           >
+            <VaultListIcon />
             <span className="toolbar__btnlabel">{t('Saved signatures')}</span>
             {vault.items.length > 0 && (
               <span className="toolbar__vaultcount num">{vault.items.length}</span>
@@ -241,7 +261,7 @@ export function ToolbarSignOps({
       {onSelectStampPreset && (
         <div className="toolbar__group" role="group" aria-label={t('Stamp presets')}>
           {STAMP_PRESETS.map((preset) => {
-            const label = stampPresetLabel(preset, 'en');
+            const label = stampPresetLabel(preset, locale);
             return (
               <button
                 key={preset.id}
@@ -249,48 +269,130 @@ export function ToolbarSignOps({
                 className="btn toolbar__btn"
                 aria-label={fillWords(t, 'Stamp {label}', { label })}
                 disabled={!ready}
-                onClick={() => onSelectStampPreset(label, preset.color, new Date().toISOString())}
+                onClick={() => onSelectStampPreset(label, preset.color, defaultStampDate())}
               >
                 <span
                   className="stamppresets__dot"
                   style={{ background: preset.color }}
                   aria-hidden="true"
                 />
-                <span className="toolbar__btnlabel">{label}</span>
+                <span className="stamppresets__label">{label}</span>
               </button>
             );
           })}
         </div>
       )}
-      <div className="toolbar__group">
+      <div className="toolbar__group" role="group" aria-label={t('Create fields')}>
         <button
           type="button"
           className="btn toolbar__btn"
-          aria-label={t('Highlight form fields')}
-          disabled={!ready}
-          onClick={() => {}}
+          aria-label={fillWords(t, '{label} ({hint})', {
+            label: t('Text field'),
+            hint: t('Drag on the page'),
+          })}
+          aria-pressed={tool === 'text-field'}
+          disabled={!ready || !onTool}
+          onClick={() => onTool?.(tool === 'text-field' ? null : 'text-field')}
         >
-          <span>{t('Highlight fields')}</span>
+          <TextFieldIcon />
+          <span className="toolbar__btnlabel">{t('Text field')}</span>
         </button>
         <button
           type="button"
           className="btn toolbar__btn"
-          aria-label={t('Show tab order badges')}
-          disabled={!ready}
-          onClick={() => {}}
+          aria-label={fillWords(t, '{label} ({hint})', {
+            label: t('Checkbox'),
+            hint: t('Drag on the page'),
+          })}
+          aria-pressed={tool === 'checkbox-field'}
+          disabled={!ready || !onTool}
+          onClick={() => onTool?.(tool === 'checkbox-field' ? null : 'checkbox-field')}
         >
-          <span>{t('Tab order')}</span>
+          <CheckboxFieldIcon />
+          <span className="toolbar__btnlabel">{t('Checkbox')}</span>
         </button>
         <button
           type="button"
           className="btn toolbar__btn"
-          aria-label={t('Form fields')}
-          disabled={!ready}
-          onClick={() => {}}
+          aria-label={fillWords(t, '{label} ({hint})', {
+            label: t('Dropdown'),
+            hint: t('Drag on the page'),
+          })}
+          aria-pressed={tool === 'dropdown-field'}
+          disabled={!ready || !onTool}
+          onClick={() => onTool?.(tool === 'dropdown-field' ? null : 'dropdown-field')}
         >
-          <span>{t('Form')}</span>
+          <DropdownFieldIcon />
+          <span className="toolbar__btnlabel">{t('Dropdown')}</span>
+        </button>
+        <button
+          type="button"
+          className="btn toolbar__btn"
+          aria-label={fillWords(t, '{label} ({hint})', {
+            label: t('Radio group'),
+            hint: t('Drag on the page'),
+          })}
+          aria-pressed={tool === 'radio-group'}
+          disabled={!ready || !onTool}
+          onClick={() => onTool?.(tool === 'radio-group' ? null : 'radio-group')}
+        >
+          <RadioFieldIcon />
+          <span className="toolbar__btnlabel">{t('Radio group')}</span>
+        </button>
+        <button
+          type="button"
+          className="btn toolbar__btn"
+          aria-label={fillWords(t, '{label} ({hint})', {
+            label: t('Signature field'),
+            hint: t('Drag on the page'),
+          })}
+          aria-pressed={tool === 'signature-field'}
+          disabled={!ready || !onTool}
+          onClick={() => onTool?.(tool === 'signature-field' ? null : 'signature-field')}
+        >
+          <SigFieldIcon />
+          <span className="toolbar__btnlabel">{t('Signature field')}</span>
         </button>
       </div>
+      {(onHighlightFields || onToggleFormTabOrder || onOpenSection) && (
+        <div className="toolbar__group">
+          {onHighlightFields && (
+            <button
+              type="button"
+              className="btn toolbar__btn"
+              aria-label={t('Highlight form fields')}
+              aria-pressed={Boolean(highlightFields)}
+              disabled={!ready}
+              onClick={() => onHighlightFields(!highlightFields)}
+            >
+              <span>{t('Highlight fields')}</span>
+            </button>
+          )}
+          {onToggleFormTabOrder && (
+            <button
+              type="button"
+              className="btn toolbar__btn"
+              aria-label={t('Show tab order badges')}
+              aria-pressed={Boolean(showFormTabOrder)}
+              disabled={!ready}
+              onClick={() => onToggleFormTabOrder(!showFormTabOrder)}
+            >
+              <span>{t('Tab order')}</span>
+            </button>
+          )}
+          {onOpenSection && (
+            <button
+              type="button"
+              className="btn toolbar__btn"
+              aria-label={t('Form fields')}
+              disabled={!ready}
+              onClick={() => onOpenSection('Form')}
+            >
+              <span>{t('Form')}</span>
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 }

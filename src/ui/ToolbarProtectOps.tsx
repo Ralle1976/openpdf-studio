@@ -3,7 +3,10 @@ import type { JSX } from 'react';
 import {
   BatesIcon,
   ExportSaveIcon,
+  FileTextIcon,
+  HeaderFooterIcon,
   InfoTabIcon,
+  RedactIcon,
   WatermarkIcon,
 } from './icons';
 import { fillWords } from './words';
@@ -38,9 +41,11 @@ export function ToolbarProtectOps({
             type="button"
             className="btn toolbar__btn"
             aria-label={t('Redact all search hits')}
+            title={t('Redact all search hits')}
             disabled={!ready || searchMatchesCount === 0}
             onClick={onRedactAllHits}
           >
+            <RedactIcon />
             <span className="toolbar__btnlabel">
               {searchMatchesCount !== undefined && searchMatchesCount > 0
                 ? fillWords(t, 'Redact all ({n})', { n: searchMatchesCount })
@@ -93,20 +98,24 @@ export function ToolbarProtectOps({
           type="button"
           className="btn toolbar__btn"
           aria-label={t('Export the pages as PNG')}
+          title={t('Export the pages as PNG')}
           disabled={!ready || !onExportImages}
           onClick={() => onExportImages?.('png')}
         >
           <ExportSaveIcon />
+          <span className="toolbar__formatbadge" aria-hidden="true">PNG</span>
           <span className="toolbar__btnlabel">{t('Export as PNG')}</span>
         </button>
         <button
           type="button"
           className="btn toolbar__btn"
           aria-label={t('Export the pages as JPG')}
+          title={t('Export the pages as JPG')}
           disabled={!ready || !onExportImages}
           onClick={() => onExportImages?.('jpeg')}
         >
           <ExportSaveIcon />
+          <span className="toolbar__formatbadge" aria-hidden="true">JPG</span>
           <span className="toolbar__btnlabel">{t('Export as JPG')}</span>
         </button>
         {onOpenHeaderFooter && (
@@ -114,9 +123,11 @@ export function ToolbarProtectOps({
             type="button"
             className="btn toolbar__btn"
             aria-label={t('Header and footer')}
+            title={t('Header and footer')}
             disabled={!ready}
             onClick={onOpenHeaderFooter}
           >
+            <HeaderFooterIcon />
             <span className="toolbar__btnlabel">{t('Header & Footer')}</span>
           </button>
         )}
@@ -126,18 +137,24 @@ export function ToolbarProtectOps({
               type="button"
               className="btn toolbar__btn"
               aria-label={t('Extract text (.txt)')}
+              title={t('Extract text (.txt)')}
               disabled={!ready}
               onClick={() => onExportText('txt')}
             >
+              <FileTextIcon />
+              <span className="toolbar__formatbadge" aria-hidden="true">TXT</span>
               <span className="toolbar__btnlabel">{t('Extract TXT')}</span>
             </button>
             <button
               type="button"
               className="btn toolbar__btn"
               aria-label={t('Extract text (.md)')}
+              title={t('Extract text (.md)')}
               disabled={!ready}
               onClick={() => onExportText('md')}
             >
+              <FileTextIcon />
+              <span className="toolbar__formatbadge" aria-hidden="true">MD</span>
               <span className="toolbar__btnlabel">{t('Extract Markdown')}</span>
             </button>
           </>
