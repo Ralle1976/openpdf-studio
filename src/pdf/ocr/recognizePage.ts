@@ -1,16 +1,20 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
-import { PDFDocument, StandardFonts, rgb } from '@cantoo/pdf-lib';
+import { PDFDocument, StandardFonts, degrees, rgb } from '@cantoo/pdf-lib';
 
 import { fitCanvas } from '../canvasBudget';
+import { displayedRectToUser } from '../../core/frame';
+import type { PageBox } from '../../core/frame';
+import { textFrameOf } from '../../core/textFrame';
 import type { OcrEngine, OcrEngineFactory, OcrWord } from './engine';
 import { tesseractEngineFactory } from './tesseract';
 
 export interface OcrPageResult {
   pageIndex: number;
+  /** The size of the picture the page was read from: the page as a reader sees it. */
   width: number;
   height: number;
   text: string;
-  /** Words mapped into PDF page coordinates (`left`, `top` from bottom, `width`, `height`). */
+  /** Words in the frame of the page (`left`, `top` from bottom, `width`, `height`). */
   words: OcrWord[];
   averageConfidence: number;
 }
@@ -71,15 +75,34 @@ export async function recognizePdfPage(
     const sx = baseViewport.width / Math.max(1, canvas.width);
     const sy = baseViewport.height / Math.max(1, canvas.height);
 
+    // The picture is the page as a reader sees it; the page itself is written
+    // in its own frame. The words are carried over, so a page that stands
+    // turned or cut keeps its words where they belong.
+    const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = page.view;
+    const box: PageBox = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+    const rotation = page.rotate;
+
     // Convert pixel bbox into PDF bottom-left coordinates while matching OcrWord shape.
-    const mappedWords: OcrWord[] = words.map((word) => ({
-      text: word.text,
-      confidence: word.confidence,
-      left: word.left * sx,
-      top: baseViewport.height - word.top * sy,
-      width: Math.max(2, word.width * sx),
-      height: Math.max(4, word.height * sy),
-    }));
+    const mappedWords: OcrWord[] = words.map((word) => {
+      const left = word.left * sx;
+      const width = Math.max(2, word.width * sx);
+      const top = baseViewport.height - word.top * sy;
+      const height = Math.max(4, word.height * sy);
+      const user = displayedRectToUser(box, rotation, {
+        x: left,
+        y: top - height,
+        width,
+        height,
+      });
+      return {
+        text: word.text,
+        confidence: word.confidence,
+        left: user.x,
+        top: user.y + user.height,
+        width: user.width,
+        height: user.height,
+      };
+    });
 
     return {
       pageIndex,
@@ -143,22 +166,26 @@ export async function createSearchablePdfFromOcr(
   for (const ocr of ocrPages) {
     if (ocr.pageIndex < 0 || ocr.pageIndex >= doc.getPageCount()) continue;
     const page = doc.getPage(ocr.pageIndex);
+    // A page may stand turned: its words run the way the turn carries them.
+    const rotation = page.getRotation().angle;
     for (const word of ocr.words) {
       const text = winAnsiSafe(word.text.trim());
       if (!text) continue;
-      const boxWidth = Math.max(4, word.width);
-      const boxHeight = Math.max(6, word.height);
-      const size = Math.min(36, Math.max(6, boxHeight * 0.85));
+      const frame = textFrameOf(
+        { x: word.left, y: word.top - word.height, width: word.width, height: word.height },
+        rotation,
+      );
+      const size = Math.min(36, Math.max(6, frame.size * 0.85));
       const measured = font.widthOfTextAtSize(text, size);
-      const scale = measured > 0 ? Math.min(size, size * (boxWidth / measured)) : size;
-      const baselineY = Math.max(2, word.top - word.height);
+      const scale = measured > 0 ? Math.min(size, size * (frame.length / measured)) : size;
       page.drawText(text, {
-        x: word.left,
-        y: baselineY,
+        x: frame.x,
+        y: frame.y,
         size: Math.max(5, Math.min(size, scale * 1.15)),
         font,
         color: rgb(0, 0, 0),
         opacity: 0,
+        rotate: degrees(frame.angle),
       });
     }
   }

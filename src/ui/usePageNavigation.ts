@@ -56,14 +56,15 @@ export function usePageNavigation(
     [actions, goTo],
   );
 
-  // A bookmark brings its page into view.
+  // A bookmark brings its page into view the way a click in the rail does: a
+  // page that was deleted has nothing to show, and a live copy of it is gone to.
   const openOutline = useCallback(
     (entry: { pageIndex: number | null }) => {
       if (!doc || entry.pageIndex === null) return;
       const position = positionOfSource(doc, entry.pageIndex);
-      if (position >= 0) setActivePage(position);
+      if (position >= 0) goTo(position);
     },
-    [doc, setActivePage],
+    [doc, goTo],
   );
 
   // A hit of the search brings its page into view.
@@ -78,9 +79,7 @@ export function usePageNavigation(
     const match = search.matches[search.cursor];
     if (!match || !doc) return;
     answered.current = search;
-    const position = doc.order.findIndex(
-      (entry) => !entry.deleted && entry.sourceIndex === match.pageIndex,
-    );
+    const position = positionOfSource(doc, match.pageIndex);
     if (position >= 0 && position !== doc.active) setActivePage(position);
   }, [search, doc, setActivePage]);
 

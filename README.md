@@ -83,9 +83,10 @@ with 6 studio-voiced walkthrough videos in `Help & Videos` (monitored by
   the digest of the signed bytes is computed and the signature is verified with the key
   of the certificate in the file, through WebCrypto and without a request — reported as
   *intact*, *broken* or *not checked* with its reason, and never as *trusted*
-- **Local offline OCR**: recognize text on scanned PDFs client-side via bundled
-  same-origin `tesseract.js` language packs (`eng` + `deu`) and download or open a
-  searchable PDF without uploading any page
+- **Local offline OCR**: recognize text on the pages the workbench shows — a deleted
+  page is left out and a word under a redaction box is not read — client-side via
+  bundled same-origin `tesseract.js` language packs (`eng` + `deu`) and download or
+  open a searchable PDF without uploading any page
 - **Examples & Demo Documents**: quick-load multi-page contracts, fillable AcroForm
   certificates, revision pairs and scanned invoices from the start screen or *Templates*
 - **Archival PDF/A-1b & PDF/A-2b preflight & export**: check encryption, metadata,
@@ -101,7 +102,9 @@ with 6 studio-voiced walkthrough videos in `Help & Videos` (monitored by
   request and a page without a page beside it in the middle; a fit takes the spread,
   the active page stays under the middle, and markup, redaction, form fields and
   corrections land on the page they are drawn on — the left as on the right
-- **Merge** pages of several documents and **split** a document into parts
+- **Merge** pages of several documents and **split** a document into parts; a merge
+  carries the header and footer, the file name, the date line and the bookmarks of
+  every document the way the export of one document does
 - **Watermark** the exported pages: free text, size, opacity, angle, colour and the pages
   that carry the mark — all of them, a range of them, only the even or only the odd ones
 - **Write ink beyond the Latin alphabet**: burned words, watermarks, Bates prefixes and

@@ -34,9 +34,21 @@ function fourPages() {
   return { ...doc, pageCount: 4, order, initial: { ...doc.initial, order } };
 }
 
+/** What the canvas asked the port to scroll to, since the last mount. */
+const scrolls: ScrollToOptions[] = [];
+
+// jsdom scrolls nothing; the call is what matters here.
+Object.defineProperty(Element.prototype, 'scrollTo', {
+  configurable: true,
+  value: vi.fn((options?: ScrollToOptions) => {
+    if (options) scrolls.push(options);
+  }),
+});
+
 /** A canvas whose pages lie as the layout says, counted from the top edge of the port. */
 function mount(activePosition = 0, spread = SPREAD, doc = makeDocState()) {
   stubSheetEnvironment();
+  scrolls.length = 0;
   const laid = { ...spread };
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     // The port itself lies at the top edge: 0..240.
@@ -44,9 +56,6 @@ function mount(activePosition = 0, spread = SPREAD, doc = makeDocState()) {
     return { top, bottom, left: 0, right: 0, width: 0, height: bottom - top } as DOMRect;
   });
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(240);
-  // jsdom scrolls nothing into view; the call is what matters here.
-  const intoView = vi.fn();
-  Object.defineProperty(Element.prototype, 'scrollIntoView', { value: intoView, configurable: true });
   const onActivate = vi.fn();
   const props: Fixed = {
     doc,
@@ -74,7 +83,7 @@ function mount(activePosition = 0, spread = SPREAD, doc = makeDocState()) {
     port: view.container.querySelector('.canvas')!,
     props,
     onActivate,
-    intoView,
+    scrolls,
     activate: (next: number) => view.rerender(<Canvas {...props} activePosition={next} />),
   };
 }
@@ -118,20 +127,41 @@ describe('the active page of the canvas', () => {
 
   it('AT-U83 does not scroll to a page that came under the middle by scrolling', () => {
     // The canvas rests with the second page under the middle, and the session follows it.
-    const { port, intoView, activate } = mount();
+    const { port, scrolls, activate } = mount();
 
     scroll(port, 150);
     activate(1);
-    expect(intoView).not.toHaveBeenCalled();
+    expect(scrolls).toEqual([]);
   });
 
   it('AT-U83 stays the page the canvas was sent to when that page cannot reach the middle', () => {
-    const { port, intoView, onActivate, activate } = mount(0, AT_THE_END);
+    // Laid 160 px into the port, a page of 100 px comes under the middle of
+    // 240 px with a scroll of 90 px.
+    const { port, scrolls, onActivate, activate } = mount(0, AT_THE_END);
 
     activate(2);
-    expect(intoView).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
+    expect(scrolls).toEqual([{ top: 90, behavior: 'smooth' }]);
     scroll(port, 150);
     // The middle of the port lies on the second page; the third one was asked for.
+    expect(onActivate).not.toHaveBeenCalled();
+  });
+
+  it('brings the first page into view with one scroll of the port, and writes nothing after it', () => {
+    // The jump to page 1 ended with a write to `scrollTop`: in the browser
+    // that cut the smooth scroll off, and the first page never came into view.
+    const { port, scrolls, laid, onActivate, activate } = mount(2, AT_THE_END);
+    const written = vi.spyOn(Element.prototype, 'scrollTop', 'set');
+
+    activate(0);
+    expect(scrolls).toEqual([{ top: 0, behavior: 'smooth' }]);
+    expect(written).not.toHaveBeenCalled();
+
+    // The port stands at the top of the document: the first page lies under
+    // the middle and stays the active one.
+    laid['0'] = [30, 130];
+    laid['1'] = [146, 246];
+    laid['2'] = [262, 362];
+    scroll(port, 150);
     expect(onActivate).not.toHaveBeenCalled();
   });
 
@@ -149,12 +179,12 @@ describe('the active page of the canvas', () => {
   });
 
   it('AT-Y11 keeps the right page of a spread active while the spread lies under the middle', () => {
-    const { port, intoView, onActivate, activate } = mount(0, BOOK, fourPages());
+    const { port, scrolls, onActivate, activate } = mount(0, BOOK, fourPages());
 
     // The canvas was sent to the right page of the spread: the row is centred
     // already, so nothing moves.
     activate(2);
-    expect(intoView).toHaveBeenCalledTimes(1);
+    expect(scrolls).toHaveLength(1);
     scroll(port, 150);
     // The user scrolls on a little; the spread still lies under the middle.
     scroll(port, 150);
@@ -170,13 +200,32 @@ describe('the active page of the canvas', () => {
 
   it('AT-U84 stays where it is when a page is activated by pointing at it', () => {
     // The page lies under the pointer: a scroll to it would move it away from there.
-    const { container, intoView, onActivate, activate } = mount();
+    const { container, scrolls, onActivate, activate } = mount();
 
     fireEvent.pointerDown(container.querySelector('.canvas__slot[data-position="2"] canvas')!, {
       pointerId: 7,
     });
     expect(onActivate).toHaveBeenCalledWith(2);
     activate(2);
-    expect(intoView).not.toHaveBeenCalled();
+    expect(scrolls).toEqual([]);
+  });
+
+  it('goes back to a page the pointer worked on while it was the active one', () => {
+    // The mark that says a page is in view outlived the click of the pointer on
+    // the page that was active already, and swallowed the jump back to it.
+    const { container, scrolls, onActivate, activate } = mount(1);
+
+    fireEvent.pointerDown(container.querySelector('.canvas__slot[data-position="1"] canvas')!, {
+      pointerId: 7,
+    });
+    expect(onActivate).toHaveBeenCalledWith(1);
+    activate(0);
+    expect(scrolls).toEqual([{ top: 0, behavior: 'smooth' }]);
+    // Laid 76 px into the port, a page of 100 px comes under the middle of 240 px with a scroll of 6 px.
+    activate(1);
+    expect(scrolls).toEqual([
+      { top: 0, behavior: 'smooth' },
+      { top: 6, behavior: 'smooth' },
+    ]);
   });
 });

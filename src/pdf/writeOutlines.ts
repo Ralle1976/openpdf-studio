@@ -4,6 +4,7 @@
 import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFPage, PDFRef } from '@cantoo/pdf-lib';
 
 import type { OutlineEntry } from '../core/outline';
+import type { ExportOptions } from './exportTypes';
 
 interface BuiltItem {
   ref: PDFRef;
@@ -56,6 +57,32 @@ function buildBranch(
     }
   }
   return built;
+}
+
+/**
+ * Writes the outline an export names into the file it wrote.
+ *
+ * The outline of one document names pages of the source that comes first,
+ * and the file finds them through the pages it copied from it. The outline
+ * of a merge names pages of the file itself. A sanitized file carries none.
+ */
+export function writeFileOutline(
+  output: PDFDocument,
+  options: Pick<ExportOptions, 'outlines' | 'fileOutlines' | 'sanitize'>,
+  sources: readonly { docId: string }[],
+  outputPages: ReadonlyMap<string, PDFPage[]>,
+): number {
+  const outline = options.fileOutlines ?? options.outlines;
+  if (!outline || outline.length === 0 || options.sanitize) return 0;
+  const primaryDocId = sources[0]?.docId;
+  const pageOf =
+    options.fileOutlines
+      ? (index: number) => output.getPages()[index]
+      : (index: number) =>
+          primaryDocId !== undefined
+            ? outputPages.get(`${primaryDocId}:${index}`)?.[0]
+            : output.getPages()[index];
+  return writePdfOutlines(output, outline, pageOf);
 }
 
 /**

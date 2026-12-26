@@ -5,12 +5,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { SessionProvider, useSession } from '../../src/state/context';
 import { activeDocument } from '../../src/state/selectors';
 import { usePageNavigation } from '../../src/ui/usePageNavigation';
-import { makeDocState } from '../state/fixture';
+import { makeDocState, makeOrder } from '../state/fixture';
 
 afterEach(cleanup);
 
 /** A session with a document of three pages, the first one shown. */
-function openDocument() {
+function openDocument(doc = makeDocState()) {
   const view = renderHook(
     () => {
       const { state, dispatch } = useSession();
@@ -18,8 +18,16 @@ function openDocument() {
     },
     { wrapper: SessionProvider },
   );
-  act(() => view.result.current.dispatch({ type: 'doc/open', doc: makeDocState() }));
+  act(() => view.result.current.dispatch({ type: 'doc/open', doc }));
   return view;
+}
+
+/** A document whose pages lie in `order`; a slot marked deleted has no sheet on the canvas. */
+function documentLaid(sourceIndexes: readonly number[], ...deleted: number[]) {
+  const order = makeOrder(3, sourceIndexes).map((entry, position) =>
+    deleted.includes(position) ? { ...entry, deleted: true } : entry,
+  );
+  return makeDocState({ order, initial: { ...makeDocState().initial, order } });
 }
 
 describe('the navigation of the pages', () => {
@@ -61,6 +69,24 @@ describe('the navigation of the pages', () => {
     // The user clicks another thumbnail: the page of the hit does not come
     // back, or the workbench would hold the user on the page of the find.
     act(() => result.current.navigation.select(0, 'replace'));
+    expect(result.current.state.docs['doc-1']?.active).toBe(0);
+  });
+
+  it('shows the copy of a page a bookmark names when the page itself was deleted', () => {
+    // The second page was deleted; a copy of it stands at the end.
+    const { result } = openDocument(documentLaid([0, 1, 1], 1));
+
+    act(() => result.current.navigation.openOutline({ pageIndex: 1 }));
+
+    expect(result.current.state.docs['doc-1']?.active).toBe(2);
+  });
+
+  it('goes nowhere for a bookmark whose page was deleted', () => {
+    const { result } = openDocument(documentLaid([0, 1, 2], 1));
+
+    act(() => result.current.navigation.openOutline({ pageIndex: 1 }));
+
+    // A deleted slot has no sheet: the page the user reads stays where it is.
     expect(result.current.state.docs['doc-1']?.active).toBe(0);
   });
 });

@@ -567,3 +567,77 @@ at 6 windows in both tongues*, and *the progress lies in the bar, and its button
 is reached and ends the export* at all three sizes. The order the bar gives way
 in is proven a second time in the suite, in a tree that measures by hand
 (`tests/ui/statusYield.test.tsx`).
+
+## 14. The document as it is shown
+
+The proofs above look at the page. Whether the file the workbench writes is the
+page it shows was read from single steps, in a tree that lays nothing out. The
+proof of the shown document (`scripts/shown-document-proof.mjs`) walks one piece
+of work in a real browser and reads back every file the workbench writes on the
+way: a page is deleted and a word of another page is covered; a bookmark is set
+and a header configured; then the document is exported, merged with a second one
+and read by the OCR. The three files have to carry the two pages that are shown,
+and neither the covered word nor the deleted page. From there the walk turns to
+the view: the jump to the first page, at the desk and on a phone; the version
+of the build in the bar of a short or narrow window; and the lines of the help
+that open a narration and an answer, which a finger taps.
+
+Run it with `node scripts/shown-document-proof.mjs`; `--out <dir>` names where
+the pictures go, and without it they go to a directory outside the tree. Nobody
+compares them: they show what this run saw, and the tree carries none of them.
+
+| Picture | Window | What it shows |
+| :--- | :--- | :--- |
+| `desk-covered.png` | 1440 × 900 | three pages in the rail and the third crossed out; the second active, the box of the redaction over the word in the middle of the sheet |
+| `desk-ocr.png` | 1440 × 900 | the dialog of the OCR after its run — `2 of 2 pages processed` — and the words of the two pages that are shown in its text area |
+| `phone-first-page.png` | 390 × 844 | the first of six pages after a tap on it in the rail, the rail as a strip under the canvas, and the bar reading `Page 1 / 6` |
+| `version-852x393.png` | 852 × 393 | the first screen of a phone lying on its side, the version in the bar |
+| `version-393x852.png` | 393 × 852 | the first screen of a phone standing up, the version in the bar |
+| `version-800x600-document.png` | 800 × 600 | a document open in the narrowest window whose bar names the version |
+| `version-1024x768-document.png` | 1024 × 768 | a document open at the width from which the bar always named it |
+| `help-desk.png` | 1440 × 900 | the help opened from the first screen in English, the narration of the first video opened under its player and saying that it is in German |
+| `help-phone.png` | 393 × 852 | the help in German on a phone after a tap on the first screen, the narration of the first video opened |
+| `help-landscape.png` | 852 × 393 | the help on a phone lying on its side: the tabs in a row, the cards in two columns, a narration opened |
+
+What the proof measures and the eye cannot:
+
+- **What the files carry.** The words of every page of the export, of the merge
+  and of the searchable file are read back out of the files themselves: the names
+  of the two pages that are shown stand in each of them, and the covered word and
+  the name of the deleted page in none — in the text area of the dialog of the
+  OCR either. The header stands on each of the four pages of the merge, and its
+  outline is one bookmark that opens the page its document begins with.
+- **The jump to the first page.** Where the canvas stands is read before and
+  after the click in the rail, and where the workbench stands with it. In the run
+  of this tree the canvas came from `1582 px` to `0 px` at the desk and from
+  `2706 px` to `0 px` on the phone, and the workbench stood where it stood
+  (`436 px` on the phone). On its way the walk found a second cause of #40: a
+  page the pointer had worked on while it was the active one was marked as in
+  view, the mark outlived the click, and the next jump to that page was
+  swallowed.
+- **The version of the build.** The badge is read by its box and by
+  `elementFromPoint` in six windows on the first screen and in three with a
+  document open, from `800 px` up. In the stacked bar of a phone with a document
+  it is hidden on purpose, and the proof demands that it is: the bar has no room
+  for it there beside the reading that the work is kept.
+- **The lines of the help.** The line that opens the narration of a video and
+  the questions of the handbook are measured at the desk, on a phone and on a
+  phone lying on its side, in English and in German. Each is `44 px` tall at the
+  least — a question that wraps on the phone is taller — where the line of the
+  narration was `25.8 px`. The help speaks the language of the session and no
+  other, and an open narration says in English, and only there, that it is German.
+
+`tests/config/shownDocumentProof.test.ts` runs the proof once beside the suite
+and reads what the walk said: nine of nine checks green, the two jumps arrived,
+the version read in the nine windows, the lines of the help as tall as a finger,
+and the ten pictures at the sizes above.
+
+The ring in a player of the help pictures is the browser's own sign in the first
+moment after the help opens. Six seconds later it is gone, and no video was
+asked for: every player waits with `preload="none"`.
+
+What the pictures showed and the proof does not demand: the thumbnail of the rail
+paints the page of the source and says by a badge what was done to it, so the
+word under the redaction box stays to be read there at the size of the rail. The
+sheet covers it and every file leaves it out; whether the rail is to cover it as
+well is an open finding (`docs/qa/shown-document-audit.md`).

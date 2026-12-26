@@ -5,6 +5,7 @@
  * the browser, which writes them wherever the user wants them.
  */
 import { parseRange } from '../core/range';
+import type { OutlineEntry } from '../core/outline';
 import type { ExportPage, PageRaster } from '../core/types';
 import { shrinksImages } from '../core/compression';
 import { watermarkPages } from '../core/watermark';
@@ -207,25 +208,18 @@ function pictureOf(
 }
 
 /**
- * The options an export of one document uses.
+ * The marks every written file carries, whether one document wrote it or a
+ * merge did: the stamps, the seal, the header and the footer, the date. A
+ * writer that assembles them by hand drops one.
  */
-function optionsOf(
-  doc: DocumentState,
-  pages: readonly { sourceIndex: number }[],
-  settings?: ExportSettings,
-): ExportOptions {
+function fileOptionsOf(settings?: ExportSettings): ExportOptions {
   return {
-    formValues: settings?.formValues ? { [doc.id]: settings.formValues[doc.id] ?? {} } : undefined,
     formTabOrder: settings?.formTabOrder,
     flattenForms: settings?.flattenForms,
     pdfa: settings?.pdfa,
     bates: settings?.bates ?? null,
-    batesPages: settings?.bates ? stampedPages(doc, pages, settings.batesScope) : [],
     watermark: settings?.watermark ?? null,
-    watermarkPages: settings?.watermark
-      ? watermarkPages(settings.watermark, pages.length).map((page) => page - 1)
-      : [],
-    metadata: settings?.metadata ?? doc.metadata,
+    metadata: settings?.metadata ?? null,
     stripMetadata: settings?.stripMetadata ?? false,
     password: settings?.password || undefined,
     permissions: settings?.permissions,
@@ -240,10 +234,29 @@ function optionsOf(
       : undefined,
     optimizeResources: true,
     headerFooter: settings?.headerFooter ?? null,
-    filename: settings?.filename ?? doc.name,
     dateText: settings?.dateText,
-    outlines: settings?.outlines,
     onProgress: settings?.onProgress,
+  };
+}
+
+/**
+ * The options an export of one document uses.
+ */
+function optionsOf(
+  doc: DocumentState,
+  pages: readonly { sourceIndex: number }[],
+  settings?: ExportSettings,
+): ExportOptions {
+  return {
+    ...fileOptionsOf(settings),
+    formValues: settings?.formValues ? { [doc.id]: settings.formValues[doc.id] ?? {} } : undefined,
+    batesPages: settings?.bates ? stampedPages(doc, pages, settings.batesScope) : [],
+    watermarkPages: settings?.watermark
+      ? watermarkPages(settings.watermark, pages.length).map((page) => page - 1)
+      : [],
+    metadata: settings?.metadata ?? doc.metadata,
+    filename: settings?.filename ?? doc.name,
+    outlines: settings?.outlines,
   };
 }
 
@@ -338,6 +351,36 @@ export function mergePlan(
 }
 
 /**
+ * The bookmarks of the documents in the file a merge writes.
+ *
+ * A bookmark names a page of its document; in the file the page stands where
+ * the merge put it. A bookmark of a page the range left out keeps its place
+ * in the tree and loses its destination, the way it does in an export.
+ */
+function mergedOutlines(
+  docs: readonly DocumentState[],
+  pages: readonly ExportPage[],
+): OutlineEntry[] {
+  const entries: OutlineEntry[] = [];
+  let offset = 0;
+  for (const doc of docs) {
+    const own = pages.filter((page) => page.sourceDocId === doc.id);
+    const moved = (list: readonly OutlineEntry[]): OutlineEntry[] =>
+      list.map((entry) => {
+        const at =
+          entry.pageIndex === null
+            ? -1
+            : own.findIndex((page) => page.sourceIndex === entry.pageIndex);
+        return { ...entry, pageIndex: at < 0 ? null : offset + at, children: moved(entry.children) };
+      });
+    // A document the merge takes no page out of leaves no bookmark behind.
+    if (own.length > 0) entries.push(...moved(doc.outline ?? []));
+    offset += own.length;
+  }
+  return entries;
+}
+
+/**
  * The pages of several documents in one file.
  *
  * The bytes are empty when nothing would be written: a range that cannot be
@@ -361,30 +404,16 @@ export async function mergePages(
   const prepared = await flattenPages(viewers, pages, settings?.compression ?? null);
 
   const exportOpts: ExportOptions = {
+    ...fileOptionsOf(settings),
     formValues: settings?.formValues,
-    formTabOrder: settings?.formTabOrder,
-    flattenForms: settings?.flattenForms,
-    pdfa: settings?.pdfa,
-    bates: settings?.bates ?? null,
     batesPages: settings?.bates ? prepared.map((_page, index) => index) : [],
-    watermark: settings?.watermark ?? null,
     watermarkPages: settings?.watermark
       ? watermarkPages(settings.watermark, prepared.length).map((page) => page - 1)
       : [],
     metadata: settings?.metadata ?? docs[0]?.metadata ?? null,
-    stripMetadata: settings?.stripMetadata ?? false,
-    password: settings?.password || undefined,
-    permissions: settings?.permissions,
-    sanitize: settings?.sanitize
-      ? {
-          metadata: true,
-          hiddenAnnotations: true,
-          hiddenLayers: true,
-          attachmentsAndScripts: true,
-          privateData: true,
-        }
-      : undefined,
-    optimizeResources: true,
+    // The header names the file the way the header of an export names it.
+    filename: settings?.filename ?? 'openpdf-merged.pdf',
+    fileOutlines: mergedOutlines(docs, pages),
     compressImages: compressImagesOf(settings),
     pictureOfPage: pictureOf(viewers),
     blackInkOnly: settings?.blackInkOnly,

@@ -21,7 +21,7 @@ import {
 } from './burnImage';
 import { headerFooterBurnLayers } from './drawHeaderFooter';
 import { drawVectorMarkups } from './drawMarkups';
-import { writePdfOutlines } from './writeOutlines';
+import { writeFileOutline } from './writeOutlines';
 import { headerFooterTargetPages } from '../core/headerFooter';
 import { compressPageImages } from './compressImages';
 import { pageCopier } from './copyPage';
@@ -539,14 +539,7 @@ export async function exportPdf(
 
   applyFormTabOrder(output, options.formTabOrder);
 
-  if (options.outlines && options.outlines.length > 0 && !options.sanitize) {
-    const primaryDocId = sources[0]?.docId;
-    writePdfOutlines(output, options.outlines, (sourceIndex) =>
-      primaryDocId !== undefined
-        ? outputPages.get(`${primaryDocId}:${sourceIndex}`)?.[0]
-        : output.getPages()[sourceIndex],
-    );
-  }
+  writeFileOutline(output, options, sources, outputPages);
 
   const shouldFlatten = Boolean(options.flattenForms || options.pdfa);
   // A field the export cannot bake stays fillable, and the reader draws it.

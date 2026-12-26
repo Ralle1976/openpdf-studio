@@ -242,4 +242,36 @@ describe('the stylesheets of the zones', () => {
     // The pages carry their own numbers; a number of the list would contradict them.
     expect(parts).toContain('list-style: none');
   });
+
+  it('keeps the safe area under the header in every window that lies close to the edge', () => {
+    // The rules for a short window pad the header less, and used to leave the
+    // safe area out: under a notch the first row of the toolbar went.
+    const paddings = [...workbench.matchAll(/\.toolbar__header\s*\{([^}]*)\}/g)]
+      .map(([, body]) => body ?? '')
+      .filter((body) => body.includes('padding'));
+    expect(paddings).toHaveLength(4);
+    for (const body of paddings) expect(body).toContain('env(safe-area-inset-');
+  });
+
+  it('keeps the version of the build in the bar where the zones lie beside each other, and on the first screen', () => {
+    const status = sheet('workbench/status.css');
+    const stacked = mediaBlock(
+      status,
+      '@media (max-width: 799px), (max-width: 1023px) and (orientation: portrait)',
+    );
+    // Only a workbench with a document hides it, and only where the zones stack.
+    expect(stacked).toMatch(/\.workbench:not\(\.workbench--empty\) \.status__version/);
+    // The width of the window alone takes it from no bar.
+    expect(status).not.toMatch(/@media \(max-width: 1023px\)\s*\{\s*\.status__version/);
+  });
+
+  it('gives the lines a finger taps in the help the height of a finger', () => {
+    const help = sheet('panels/helpCenter.css');
+    const transcript = help.match(/\.helpcenter__transcript summary\s*\{([^}]*)\}/)?.[1] ?? '';
+    const question = help.match(/\.helpcenter__faqitem summary\s*\{([^}]*)\}/)?.[1] ?? '';
+    // The narration and an answer open by a tap on their line: the line of
+    // text alone is shorter than a finger.
+    expect(transcript).toContain('min-height: var(--target)');
+    expect(question).toContain('min-height: var(--target)');
+  });
 });

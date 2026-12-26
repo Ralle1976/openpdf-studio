@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { createSearchablePdfFromOcr, recognizeDocumentPages } from '../pdf/ocr/recognizePage';
-import type { OcrPageResult } from '../pdf/ocr/recognizePage';
+import { createSearchablePdfFromOcr } from '../pdf/ocr/recognizePage';
 import { downloadPdf } from '../state/delivery';
-import type { DocumentState } from '../state/types';
+import { scanPages } from '../state/ocr';
+import type { PageScan } from '../state/ocr';
+import type { DocumentState, ExportSettings } from '../state/types';
 import { useWords } from './locale';
 import { useDialogFocus } from './useDialogFocus';
 import { useEscapeToClose } from './useEscapeToClose';
@@ -11,11 +12,13 @@ import { fillWords } from './words';
 
 export interface OcrDialogProps {
   doc: DocumentState;
+  /** The export settings: the pages are read the way an export writes them. */
+  settings: ExportSettings;
   onOpenSearchable: (name: string, bytes: Uint8Array) => Promise<void>;
   onClose: () => void;
 }
 
-export function OcrDialog({ doc, onOpenSearchable, onClose }: OcrDialogProps) {
+export function OcrDialog({ doc, settings, onOpenSearchable, onClose }: OcrDialogProps) {
   const t = useWords();
   const panel = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -25,7 +28,7 @@ export function OcrDialog({ doc, onOpenSearchable, onClose }: OcrDialogProps) {
   const [scope, setScope] = useState<'all' | 'active'>('all');
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [results, setResults] = useState<OcrPageResult[] | null>(null);
+  const [scan, setScan] = useState<PageScan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -41,18 +44,12 @@ export function OcrDialog({ doc, onOpenSearchable, onClose }: OcrDialogProps) {
     setError(null);
     setCopied(false);
 
-    const activeSourceIndex = doc.order[doc.active]?.sourceIndex ?? 0;
-    const pageIndexes =
-      scope === 'active'
-        ? [activeSourceIndex]
-        : Array.from({ length: doc.pageCount }, (_, idx) => idx);
-
     try {
-      const next = await recognizeDocumentPages(doc.viewer, pageIndexes, {
-        signal: controller.signal,
+      const next = await scanPages(doc, scope, {
+        settings: { ...settings, signal: controller.signal },
         onProgress: (done, total) => setProgress({ done, total }),
       });
-      setResults(next);
+      setScan(next);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       setError(err instanceof Error ? err.message : t('OCR could not read the document.'));
@@ -60,6 +57,8 @@ export function OcrDialog({ doc, onOpenSearchable, onClose }: OcrDialogProps) {
       setRunning(false);
     }
   };
+
+  const results = scan?.pages ?? null;
 
   const fullText = results
     ? results
@@ -76,11 +75,10 @@ export function OcrDialog({ doc, onOpenSearchable, onClose }: OcrDialogProps) {
   };
 
   const exportSearchable = async (openInWorkbench: boolean) => {
-    if (!results) return;
+    if (!scan) return;
     setRunning(true);
     try {
-      const sourceBytes = new Uint8Array(await doc.source.arrayBuffer());
-      const searchableBytes = await createSearchablePdfFromOcr(sourceBytes, results);
+      const searchableBytes = await createSearchablePdfFromOcr(scan.bytes, scan.pages);
       const outName = doc.name.replace(/\.pdf$/i, '') + '-ocr.pdf';
       if (openInWorkbench) {
         await onOpenSearchable(outName, searchableBytes);

@@ -386,7 +386,7 @@ video {
   margin: 0.5rem 0;
 }
 details { margin-top: 0.4rem; font-size: 0.85rem; color: var(--muted); }
-summary { cursor: pointer; font-weight: 600; color: var(--ink); min-height: 36px; display: inline-flex; align-items: center; }
+summary { cursor: pointer; font-weight: 600; color: var(--ink); min-height: 44px; display: inline-flex; align-items: center; }
 .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
 table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 th, td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--border); }

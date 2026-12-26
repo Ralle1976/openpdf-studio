@@ -20,12 +20,14 @@ export function VideoGuidesTab({ onRunAction }: VideoGuidesTabProps) {
   const [category, setCategory] = useState<string>('all');
 
   const categories = useMemo(() => {
-    const map = new Map<string, string>();
+    const map = new Map<string, readonly [string, string]>();
     for (const v of manifest.videos) {
-      if (!map.has(v.category)) map.set(v.category, v.categoryLabelDe);
+      if (!map.has(v.category)) map.set(v.category, [v.categoryLabelDe, v.categoryLabelEn]);
     }
     return [...map.entries()];
   }, []);
+
+  const german = locale === 'de';
 
   const visibleVideos = useMemo(
     () =>
@@ -49,33 +51,33 @@ export function VideoGuidesTab({ onRunAction }: VideoGuidesTabProps) {
         >
           {t('All videos')}
         </button>
-        {categories.map(([cat, labelDe]) => (
+        {categories.map(([cat, label]) => (
           <button
             key={cat}
             type="button"
             className={`helpcenter__tab ${category === cat ? 'helpcenter__tab--active' : ''}`}
             onClick={() => setCategory(cat)}
           >
-            {labelDe}
+            {german ? label[0] : label[1]}
           </button>
         ))}
       </div>
 
       <div className="helpcenter__videogrid">
         {visibleVideos.map((v) => {
-          const title = locale === 'de' ? v.titleDe : v.titleEn;
+          const title = german ? v.titleDe : v.titleEn;
           const srcWebm = `./videos/${v.id}-${v.slug}.webm`;
           const srcMp4 = `./videos/${v.id}-${v.slug}.mp4`;
           return (
             <article key={v.id} className="helpcenter__videocard">
               <div className="helpcenter__videometa">
-                <span>{v.categoryLabelDe}</span>
-                <span>{v.durationLabel}</span>
+                <span>{german ? v.categoryLabelDe : v.categoryLabelEn}</span>
+                <span>{german ? v.durationLabel : v.durationLabelEn}</span>
               </div>
               <h3 className="helpcenter__cardtitle">
                 {v.id}. {title}
               </h3>
-              <p className="helpcenter__cardbody">{v.summaryDe}</p>
+              <p className="helpcenter__cardbody">{german ? v.summaryDe : v.summaryEn}</p>
               <video
                 className="helpcenter__videoplayer"
                 controls
@@ -88,6 +90,8 @@ export function VideoGuidesTab({ onRunAction }: VideoGuidesTabProps) {
               </video>
               <details className="helpcenter__transcript">
                 <summary>{t('Read narration transcript')}</summary>
+                {/* The videos are voiced in German alone: the English page says what it shows. */}
+                {!german && <p>{t('The narration is in German.')}</p>}
                 <p>{v.narrationDe}</p>
               </details>
               {v.targetAction !== 'open-help' && (

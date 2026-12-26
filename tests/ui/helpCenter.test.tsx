@@ -6,6 +6,7 @@ import manifest from '../../docs/help-manifest.json';
 import pkg from '../../package.json';
 import { EmptyState } from '../../src/ui/EmptyState';
 import { HelpCenterModal } from '../../src/ui/HelpCenterModal';
+import { LocaleProvider } from '../../src/ui/locale';
 
 afterEach(cleanup);
 
@@ -80,5 +81,29 @@ describe('HelpCenterModal & start help surface', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Watch video guides' }));
     expect(onOpenHelp).toHaveBeenCalledWith('videos');
     expect(screen.getByRole('link', { name: 'Online help' }).getAttribute('href')).toBe('./hilfe.html');
+  });
+
+  it('names the videos in the language of the session, and says in English that the narration is German', () => {
+    const first = manifest.videos[0]!;
+    const open = () => <HelpCenterModal initialTab="videos" onRunDemoAction={vi.fn()} onClose={vi.fn()} />;
+    const words = () => document.querySelector('.helpcenter__videocard')!.textContent;
+
+    // The session speaks English when the browser names no German.
+    render(open());
+    expect(screen.getByRole('button', { name: first.categoryLabelEn })).toBeTruthy();
+    expect(words()).toContain(first.titleEn);
+    expect(words()).toContain(first.categoryLabelEn);
+    expect(words()).toContain(first.durationLabelEn);
+    expect(words()).toContain(first.summaryEn);
+    expect(words()).not.toContain(first.summaryDe);
+    // The videos are voiced in German alone; every card of the English page says so.
+    expect(screen.getAllByText('The narration is in German.')).toHaveLength(manifest.videos.length);
+    cleanup();
+
+    render(<LocaleProvider storage={null} languages={['de']}>{open()}</LocaleProvider>);
+    expect(screen.getByRole('button', { name: first.categoryLabelDe })).toBeTruthy();
+    expect(words()).toContain(first.summaryDe);
+    expect(words()).not.toContain(first.summaryEn);
+    expect(screen.queryByText('The narration is in German.')).toBeNull();
   });
 });

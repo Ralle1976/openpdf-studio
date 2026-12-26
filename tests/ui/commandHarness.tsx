@@ -18,6 +18,7 @@ import type { Action, DocumentState, SessionState } from '../../src/state/types'
 import type { Keeper } from '../../src/state/keeper';
 import { Workbench } from '../../src/ui/Workbench';
 import { makeDocState } from '../state/fixture';
+import { traceCanvasScrolls } from './canvasScrollTrace';
 
 /** What the mocked `useSession` of `src/state/context` hands to the workbench. */
 interface SessionValue {
@@ -86,8 +87,8 @@ export interface Download {
 /** Every file the workbench handed to the browser since the last mount. */
 export const downloads: Download[] = [];
 
-/** Every element the workbench sent into view since the last mount. */
-export const scrolled: Element[] = [];
+/** The positions in the canvas the workbench sent the view to since the last mount. */
+export const scrolled: number[] = [];
 
 const blobs = new Map<string, Blob>();
 
@@ -97,15 +98,12 @@ const blobs = new Map<string, Blob>();
  */
 export function stubBrowser(): void {
   downloads.length = 0;
-  scrolled.length = 0;
   blobs.clear();
   // jsdom paints no canvas; the workbench must survive a missing 2d context.
   HTMLCanvasElement.prototype.getContext = () => null;
   // jsdom scrolls nothing; the canvas sends a page into view and the proof
   // reads which page it was sent to.
-  Element.prototype.scrollIntoView = function (this: Element) {
-    scrolled.push(this);
-  };
+  traceCanvasScrolls(scrolled);
   URL.createObjectURL = (blob: Blob) => {
     const url = `blob:workbench/${blobs.size + 1}`;
     blobs.set(url, blob);

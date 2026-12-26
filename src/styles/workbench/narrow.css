@@ -334,7 +334,11 @@
 
   .toolbar__header {
     gap: 4px 8px;
-    padding: 4px 8px;
+    padding:
+      max(4px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      4px
+      max(8px, env(safe-area-inset-left));
   }
 
   .stage {
@@ -423,7 +427,11 @@
   .toolbar__header {
     flex-wrap: nowrap;
     gap: 6px;
-    padding: 4px 8px;
+    padding:
+      max(4px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      4px
+      max(8px, env(safe-area-inset-left));
   }
 
   .toolbar__title,
