@@ -402,8 +402,9 @@ kbd {
 }
 .cat-pills { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .pill {
-  min-height: 40px;
-  padding: 0.35rem 0.75rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.45rem 0.85rem;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface);
