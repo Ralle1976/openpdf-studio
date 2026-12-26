@@ -5,6 +5,7 @@
  * an action that is none of theirs.
  */
 import { normalizeBates } from '../core/bates';
+import { normalizeHeaderFooter } from '../core/headerFooter';
 import { normalizeWatermark } from '../core/watermark';
 import { sameSignature } from './keepRecord';
 import { initialState } from './initialState';
@@ -32,6 +33,9 @@ export function keepCase(state: SessionState, action: Action): SessionState | nu
         flattenForms: action.settings.flattenForms,
         watermark: normalizeWatermark(action.settings.watermark),
         watermarkEnabled: action.settings.watermarkEnabled,
+        headerFooter: action.settings.headerFooter
+          ? normalizeHeaderFooter(action.settings.headerFooter)
+          : state.headerFooter,
         notice: {
           restored: action.docs.map(({ id, name }) => ({ id, name })),
           lost: action.lost,

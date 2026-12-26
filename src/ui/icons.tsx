@@ -320,8 +320,8 @@ export function CropIcon(): JSX.Element {
 export function WatermarkIcon(): JSX.Element {
   return (
     <Svg>
-      <rect x="3" y="2" width="10" height="12" rx="1" />
-      <path d="M5 10.5 11 5.5" />
+      <rect x="2.5" y="2" width="11" height="12" rx="1" />
+      <path d="M4.5 10.5 6 5.5 8 9l2-3.5 1.5 5" />
     </Svg>
   );
 }
@@ -544,6 +544,125 @@ export function QuickDateIcon(): JSX.Element {
     <Svg>
       <rect x="2.5" y="3.5" width="11" height="10" rx="1" />
       <path d="M5.5 2v2.5M10.5 2v2.5M2.5 6.8h11M5.5 9.5h2.5" />
+    </Svg>
+  );
+}
+
+export function DrawLineIcon(): JSX.Element {
+  return (
+    <Svg>
+      <path d="M3 13 13 3" />
+      <circle cx="3.5" cy="12.5" r="1.2" fill="currentColor" />
+      <circle cx="12.5" cy="3.5" r="1.2" fill="currentColor" />
+    </Svg>
+  );
+}
+
+export function DrawArrowIcon(): JSX.Element {
+  return (
+    <Svg>
+      <path d="M3 13 12.5 3.5" />
+      <path d="M7.5 3.5h5v5" />
+    </Svg>
+  );
+}
+
+export function DrawEllipseIcon(): JSX.Element {
+  return (
+    <Svg>
+      <ellipse cx="8" cy="8" rx="5.5" ry="3.8" />
+    </Svg>
+  );
+}
+
+export function DrawInkIcon(): JSX.Element {
+  return (
+    <Svg>
+      <path d="M2.5 11.5c1.5-4 3-4 4 0s2.5 4 4-1.5c.7-2.5 1.7-3.5 3-3.5" />
+    </Svg>
+  );
+}
+
+export function MeasureRulerIcon(): JSX.Element {
+  return (
+    <Svg>
+      <path d="M2.5 10.5 10.5 2.5l3 3-8 8-3-3Z" />
+      <path d="M6.5 6.5 8 8M8.5 4.5 10 6M4.5 8.5 6 10" />
+    </Svg>
+  );
+}
+
+export function VaultListIcon(): JSX.Element {
+  return (
+    <Svg>
+      <rect x="2" y="3" width="12" height="10" rx="1.2" />
+      <path d="M4.5 6.5h7M4.5 9.5h5" />
+    </Svg>
+  );
+}
+
+export function HeaderFooterIcon(): JSX.Element {
+  return (
+    <Svg>
+      <rect x="3" y="2" width="10" height="12" rx="1" />
+      <path d="M5 4.5h6M5 11.5h6" />
+    </Svg>
+  );
+}
+
+export function FileTextIcon(): JSX.Element {
+  return (
+    <Svg>
+      <path d="M4 2h5.5L13 5.5V14H4z" />
+      <path d="M9.5 2v3.5H13M6 8h5M6 10.5h3.5" />
+    </Svg>
+  );
+}
+
+export function InsertBeforeIcon(): JSX.Element {
+  return (
+    <Svg>
+      <rect x="4" y="5.5" width="8.5" height="8.5" rx="1" />
+      <path d="M4 2.5h8.5M8.25 7.5v4.5M6 9.75h4.5" />
+    </Svg>
+  );
+}
+
+export function InsertAfterIcon(): JSX.Element {
+  return (
+    <Svg>
+      <rect x="4" y="2" width="8.5" height="8.5" rx="1" />
+      <path d="M4 13.5h8.5M8.25 4v4.5M6 6.25h4.5" />
+    </Svg>
+  );
+}
+
+export function InsertImageIcon(): JSX.Element {
+  return (
+    <Svg>
+      <rect x="2.5" y="3" width="11" height="10" rx="1" />
+      <circle cx="5.8" cy="6.2" r="1" />
+      <path d="m3.5 11.5 3-3 2 2 2-2.2 2 3.2" />
+    </Svg>
+  );
+}
+
+export function ReplacePageIcon(): JSX.Element {
+  return (
+    <Svg>
+      <path d="M3 6.5A5 5 0 0 1 12.2 4.5" />
+      <path d="M12.5 2v3h-3" />
+      <path d="M13 9.5a5 5 0 0 1-9.2 2" />
+      <path d="M3.5 14v-3h3" />
+    </Svg>
+  );
+}
+
+export function ReverseOrderIcon(): JSX.Element {
+  return (
+    <Svg>
+      <path d="M5.5 3v10M3 10.5 5.5 13 8 10.5" />
+      <path d="M10.5 13V3M8 5.5 10.5 3 13 5.5" />
     </Svg>
   );
 }

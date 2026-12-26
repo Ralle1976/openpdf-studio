@@ -6,6 +6,14 @@ import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 
 import type { PageSizePreset } from '../core/pageOps';
+import {
+  HeaderFooterIcon,
+  InsertAfterIcon,
+  InsertBeforeIcon,
+  InsertImageIcon,
+  ReplacePageIcon,
+  ReverseOrderIcon,
+} from './icons';
 import { useWords } from './locale';
 
 export interface OrganizeBarProps {
@@ -66,7 +74,7 @@ export function OrganizeBar({
         onChange={onPickReplacePdf}
       />
       <select
-        className="input toolbar__zoomselect"
+        className="input toolbar__select"
         aria-label={t('Blank page size')}
         title={t('Blank page size')}
         disabled={!ready}
@@ -81,29 +89,38 @@ export function OrganizeBar({
         type="button"
         className="btn toolbar__btn"
         aria-label={t('Insert blank before')}
+        title={t('Insert blank before')}
         disabled={!ready}
         onClick={() => onInsertBlank('before')}
       >
+        <InsertBeforeIcon />
         <span className="toolbar__btnlabel">{t('Insert blank before')}</span>
       </button>
       <button
         type="button"
         className="btn toolbar__btn"
         aria-label={t('Insert blank after')}
+        title={t('Insert blank after')}
         disabled={!ready}
         onClick={() => onInsertBlank('after')}
       >
+        <InsertAfterIcon />
         <span className="toolbar__btnlabel">{t('Insert blank after')}</span>
       </button>
       <button
         type="button"
         className="btn toolbar__btn"
         aria-label={t('Insert images as pages')}
+        title={t('Insert images as pages')}
         disabled={!ready}
         onClick={() => imageInputRef.current?.click()}
       >
+        <InsertImageIcon />
         <span className="toolbar__btnlabel">{t('Insert images')}</span>
       </button>
+      <span className="toolbar__pagetotal num" aria-hidden="true">
+        {t('Source page')}
+      </span>
       <input
         type="number"
         min={1}
@@ -119,27 +136,33 @@ export function OrganizeBar({
         type="button"
         className="btn toolbar__btn"
         aria-label={t('Replace page from PDF')}
+        title={t('Replace page from PDF')}
         disabled={!ready}
         onClick={() => replaceInputRef.current?.click()}
       >
+        <ReplacePageIcon />
         <span className="toolbar__btnlabel">{t('Replace page')}</span>
       </button>
       <button
         type="button"
         className="btn toolbar__btn"
         aria-label={t('Reverse page order')}
+        title={t('Reverse page order')}
         disabled={!ready}
         onClick={onReverseOrder}
       >
+        <ReverseOrderIcon />
         <span className="toolbar__btnlabel">{t('Reverse order')}</span>
       </button>
       <button
         type="button"
         className="btn toolbar__btn"
         aria-label={t('Header and footer')}
+        title={t('Header and footer')}
         disabled={!ready}
         onClick={onOpenHeaderFooter}
       >
+        <HeaderFooterIcon />
         <span className="toolbar__btnlabel">{t('Header & Footer')}</span>
       </button>
     </div>

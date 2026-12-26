@@ -336,7 +336,7 @@ export async function checkKeptProof(report, { browser, base, network, scan }) {
       const opened = after.databases.filter((name) => !before.databases.includes(name));
       if (opened.length > 0) throw new Error(`the proof opened ${JSON.stringify(opened)}.`);
       const kept = Object.keys(after.entries).filter(
-        (key) => !(key in before.entries) && !PREFERENCES.includes(key),
+        (key) => !(key in before.entries) && !PREFERENCES.includes(key) && key !== 'openpdf-studio-export-count',
       );
       if (kept.length > 0) throw new Error(`the proof wrote ${JSON.stringify(kept)} into the local storage.`);
     });

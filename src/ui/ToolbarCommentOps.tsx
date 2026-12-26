@@ -5,6 +5,14 @@ import { NOTE_PRESETS } from '../core/palette';
 import { MARKUP_INK } from '../core/palette';
 import { DRAWING_STROKE_WIDTHS } from '../core/drawing';
 import { MEASURE_SCALE_PRESETS } from '../core/measure';
+import {
+  CursorHandIcon,
+  DrawArrowIcon,
+  DrawEllipseIcon,
+  DrawInkIcon,
+  DrawLineIcon,
+  MeasureRulerIcon,
+} from './icons';
 import { fillWords } from './words';
 import { useWords } from './locale';
 import { MarkupToolIcon } from './ToolbarParts';
@@ -21,15 +29,18 @@ interface ToolbarCommentOpsProps {
   drawStrokeWidth?: number;
   color?: string;
   noteColor?: string;
-  highlightFields?: boolean;
-  onHighlightFields?: (highlight: boolean) => void;
-  showFormTabOrder?: boolean;
-  onToggleFormTabOrder?: (show: boolean) => void;
-  onOpenSection?: (heading: string) => void;
   ready: boolean;
   measureUnit?: string;
   measureScaleRatio?: number;
 }
+
+const DRAW_TOOL_ITEMS = [
+  { tool: 'draw-line' as const, label: 'Line', icon: DrawLineIcon },
+  { tool: 'draw-arrow' as const, label: 'Arrow', icon: DrawArrowIcon },
+  { tool: 'draw-ellipse' as const, label: 'Ellipse', icon: DrawEllipseIcon },
+  { tool: 'draw-ink' as const, label: 'Freehand ink', icon: DrawInkIcon },
+  { tool: 'measure-distance' as const, label: 'Measure', icon: MeasureRulerIcon },
+];
 
 export function ToolbarCommentOps({
   onTool,
@@ -41,11 +52,6 @@ export function ToolbarCommentOps({
   drawStrokeWidth,
   color,
   noteColor,
-  highlightFields,
-  onHighlightFields,
-  showFormTabOrder,
-  onToggleFormTabOrder,
-  onOpenSection,
   ready,
   measureUnit,
   measureScaleRatio,
@@ -64,6 +70,7 @@ export function ToolbarCommentOps({
             disabled={!ready}
             onClick={() => onTool(null)}
           >
+            <CursorHandIcon />
             <span className="toolbar__btnlabel">{t('Select / Pan')}</span>
           </button>
         </div>
@@ -121,15 +128,7 @@ export function ToolbarCommentOps({
       )}
       {onTool && (
         <div className="toolbar__group" role="group" aria-label={t('Drawing and measure tools')}>
-          {(
-            [
-              ['draw-line', 'Line'],
-              ['draw-arrow', 'Arrow'],
-              ['draw-ellipse', 'Ellipse'],
-              ['draw-ink', 'Freehand ink'],
-              ['measure-distance', 'Measure'],
-            ] as const
-          ).map(([drawTool, label]) => (
+          {DRAW_TOOL_ITEMS.map(({ tool: drawTool, label, icon: Icon }) => (
             <button
               key={drawTool}
               type="button"
@@ -139,12 +138,13 @@ export function ToolbarCommentOps({
               disabled={!ready}
               onClick={() => onTool(tool === drawTool ? null : drawTool)}
             >
+              <Icon />
               <span className="toolbar__btnlabel">{t(label)}</span>
             </button>
           ))}
           {onDrawStrokeWidth && (
             <select
-              className="input toolbar__zoomselect num"
+              className="input toolbar__select num"
               aria-label={t('Stroke width')}
               title={t('Stroke width')}
               disabled={!ready}
@@ -160,7 +160,7 @@ export function ToolbarCommentOps({
           )}
           {onMeasureConfig && (
             <select
-              className="input toolbar__zoomselect"
+              className="input toolbar__select"
               aria-label={t('Measurement scale')}
               title={t('Measurement scale')}
               disabled={!ready}
@@ -179,43 +179,6 @@ export function ToolbarCommentOps({
           )}
         </div>
       )}
-      <div className="toolbar__group">
-        {onHighlightFields && (
-          <button
-            type="button"
-            className="btn toolbar__btn"
-            aria-label={t('Highlight form fields')}
-            aria-pressed={Boolean(highlightFields)}
-            disabled={!ready}
-            onClick={() => onHighlightFields(!highlightFields)}
-          >
-            <span>{t('Highlight fields')}</span>
-          </button>
-        )}
-        {onToggleFormTabOrder && (
-          <button
-            type="button"
-            className="btn toolbar__btn"
-            aria-label={t('Show tab order badges')}
-            aria-pressed={Boolean(showFormTabOrder)}
-            disabled={!ready}
-            onClick={() => onToggleFormTabOrder(!showFormTabOrder)}
-          >
-            <span>{t('Tab order')}</span>
-          </button>
-        )}
-        {onOpenSection && (
-          <button
-            type="button"
-            className="btn toolbar__btn"
-            aria-label={t('Form fields')}
-            disabled={!ready}
-            onClick={() => onOpenSection('Form')}
-          >
-            <span>{t('Form')}</span>
-          </button>
-        )}
-      </div>
     </>
   );
 }

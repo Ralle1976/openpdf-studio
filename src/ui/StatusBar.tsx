@@ -1,3 +1,4 @@
+import { BUILD_LABEL } from '../core/buildInfo';
 import { formatBytes } from '../core/format';
 import { KEPT_TEXT } from '../core/keep';
 import { paperName } from '../core/paper';
@@ -35,6 +36,16 @@ interface StatusBarProps {
   exportRunning?: boolean;
   exportProgress?: { current: number; total: number; label: string } | null;
   onCancelExport?: () => void;
+}
+
+/** 1-based slot numbers for every live (non-deleted) page in rail order. */
+function liveSlotNumbers(doc: DocumentState | null): number[] {
+  if (!doc) return [];
+  const slots: number[] = [];
+  for (let i = 0; i < doc.order.length; i += 1) {
+    if (!doc.order[i]!.deleted) slots.push(i + 1);
+  }
+  return slots;
 }
 
 /** 0-based index of `activePosition` among non-deleted pages, or -1 if deleted/missing. */
@@ -81,8 +92,21 @@ export function StatusBar({
   const size = sourceIndex === undefined ? undefined : doc?.pageSizes[sourceIndex];
   const format = size ? paperName(size.width, size.height) : null;
   const visibleIndex = hasLive ? visiblePageIndex(doc, livePosition) : -1;
+  const liveSlots = hasLive ? liveSlotNumbers(doc) : [];
   const spread = twoPages && doc && visibleIndex >= 0 ? spreadStatus(visibleIndex, totalPages, coverPage) : null;
   const singlePageText = doc && hasLive ? fillWords(t, 'Page {n} / {m}', { n: livePosition + 1, m: doc.order.length }) : null;
+  const spreadPageText = (() => {
+    if (!spread || !doc) return null;
+    const totalSlots = doc.order.length;
+    if (spread.pages.length === 2) {
+      const a = liveSlots[spread.pages[0] - 1] ?? spread.pages[0];
+      const b = liveSlots[spread.pages[1] - 1] ?? spread.pages[1];
+      const template = b === a + 1 ? 'Pages {a}–{b} / {m}' : 'Pages {a}, {b} / {m}';
+      return fillWords(t, template, { a, b, m: totalSlots });
+    }
+    const n = liveSlots[spread.pages[0] - 1] ?? spread.pages[0];
+    return fillWords(t, 'Page {n} / {m}', { n, m: totalSlots });
+  })();
 
   return (
     <footer className="status">
@@ -152,15 +176,7 @@ export function StatusBar({
           <span className="status__measure num" data-testid="measure-strip">
             {hasLive && (
               <span data-testid="active-page">
-                {spread
-                  ? spread.pages.length === 2
-                    ? fillWords(t, 'Pages {a}–{b} / {m}', {
-                        a: spread.pages[0],
-                        b: spread.pages[1],
-                        m: totalPages,
-                      })
-                    : fillWords(t, 'Page {n} / {m}', { n: spread.pages[0], m: totalPages })
-                  : singlePageText}
+                {spreadPageText ?? singlePageText}
               </span>
             )}
             {spread && (
@@ -202,6 +218,10 @@ export function StatusBar({
           </span>
         )}
       </div>
+
+      <span className="status__version num" data-testid="status-version">
+        {BUILD_LABEL}
+      </span>
 
       <a className="status__link" href={manifest.repoUrl} target="_blank" rel="noopener noreferrer">
         GitHub

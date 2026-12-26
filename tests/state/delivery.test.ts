@@ -110,8 +110,9 @@ describe('the name of a written working document', () => {
     expect(nextEditedName('notes.pdf')).toBe('notes-edited.pdf');
   });
 
-  it('AT-U143 keeps the counter in the profile of the browser, so a reload does not lose it', () => {
-    // The page that asks for the name is gone after a reload; the count is not.
+  it('AT-U143 keeps the counter in the profile of the browser when keeping is on, so a reload does not lose it', () => {
+    // The page that asks for the name is gone after a reload; when keeping is on, the count is not.
+    window.localStorage.setItem('openpdf-studio-keeping', 'on');
     window.localStorage.setItem('openpdf-studio-export-count', JSON.stringify({ reload: 2 }));
     expect(nextEditedName('reload.pdf')).toBe('reload-edited-3.pdf');
 

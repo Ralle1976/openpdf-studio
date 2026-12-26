@@ -78,7 +78,9 @@ export function usePageNavigation(
     const match = search.matches[search.cursor];
     if (!match || !doc) return;
     answered.current = search;
-    const position = doc.order.findIndex((entry) => entry.sourceIndex === match.pageIndex);
+    const position = doc.order.findIndex(
+      (entry) => !entry.deleted && entry.sourceIndex === match.pageIndex,
+    );
     if (position >= 0 && position !== doc.active) setActivePage(position);
   }, [search, doc, setActivePage]);
 

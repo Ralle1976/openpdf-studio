@@ -8,10 +8,13 @@
 import { BATES_POSITIONS, BATES_SCOPES, normalizeBates } from './bates';
 import type { BatesConfig } from './bates';
 import type { FormValues } from './acroform';
+import { normalizeHeaderFooter } from './headerFooter';
+import type { HeaderFooterConfig, HeaderFooterSlots } from './headerFooter';
 import { KEPT_VERSION } from './keep';
 import type { KeptDocument, KeptExport, KeptSession } from './keep';
 import { METADATA_FIELDS } from './metadata';
 import type { PdfMetadata } from './metadata';
+import type { OutlineEntry } from './outline';
 import { BURN_KINDS, MARKUP_KINDS, QUICK_MARKS, ROTATIONS, SIGNATURE_FONT_PRESETS } from './types';
 import type { BurnLayer, Markup, PageEntry, PlacedField, Point, Quad, Rect, TextEdit } from './types';
 import { normalizeWatermark, WATERMARK_SCOPES } from './watermark';
@@ -185,6 +188,17 @@ function parseEntry(value: unknown): value is PageEntry {
   );
 }
 
+function parseOutlineEntry(value: unknown): value is OutlineEntry {
+  return (
+    read(value, {
+      id: text,
+      title: string,
+      pageIndex: nullable(count),
+      children: listOf(parseOutlineEntry),
+    }) !== null
+  );
+}
+
 function parseDocument(value: unknown): value is KeptDocument {
   const document = read(value, {
     name: text,
@@ -196,6 +210,7 @@ function parseDocument(value: unknown): value is KeptDocument {
     formTabOrder: optional(listOf(string)),
     metadata,
     stripMetadata: flag,
+    outline: optional(listOf(parseOutlineEntry)),
   });
   // The page the user was on lies inside the order, and a document has a page.
   return document !== null && document.order.length > 0 && document.active < document.order.length;
@@ -230,6 +245,33 @@ function parseWatermark(value: unknown): value is WatermarkConfig {
   );
 }
 
+function parseHeaderFooterSlots(value: unknown): value is HeaderFooterSlots {
+  return (
+    read(value, {
+      topLeft: string,
+      topCenter: string,
+      topRight: string,
+      bottomLeft: string,
+      bottomCenter: string,
+      bottomRight: string,
+    }) !== null
+  );
+}
+
+function parseHeaderFooter(value: unknown): value is HeaderFooterConfig {
+  return (
+    read(value, {
+      enabled: flag,
+      slots: parseHeaderFooterSlots,
+      fontSize: number,
+      color: text,
+      marginX: number,
+      marginY: number,
+      pageRange: string,
+    }) !== null
+  );
+}
+
 function parseExport(value: unknown): KeptExport | null {
   const settings = read(value, {
     bates: parseBates,
@@ -238,6 +280,7 @@ function parseExport(value: unknown): KeptExport | null {
     flattenForms: flag,
     watermark: parseWatermark,
     watermarkEnabled: flag,
+    headerFooter: optional(parseHeaderFooter),
   });
   if (!settings) return null;
   // The numbers are of their kind; the panels need them inside their bounds.
@@ -245,6 +288,7 @@ function parseExport(value: unknown): KeptExport | null {
     ...settings,
     bates: normalizeBates(settings.bates),
     watermark: normalizeWatermark(settings.watermark),
+    ...(settings.headerFooter ? { headerFooter: normalizeHeaderFooter(settings.headerFooter) } : {}),
   };
 }
 

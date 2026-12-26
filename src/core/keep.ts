@@ -8,7 +8,9 @@
  */
 import type { BatesConfig, BatesScope } from './bates';
 import type { FormValues } from './acroform';
+import type { HeaderFooterConfig } from './headerFooter';
 import type { PdfMetadata } from './metadata';
+import type { OutlineEntry } from './outline';
 import type { PageEntry } from './types';
 import type { WatermarkConfig } from './watermark';
 
@@ -34,6 +36,7 @@ export interface KeptDocument {
   formTabOrder?: string[];
   metadata: PdfMetadata;
   stripMetadata: boolean;
+  outline?: OutlineEntry[];
 }
 
 /** The export settings of a session, as the record carries them. */
@@ -44,6 +47,7 @@ export interface KeptExport {
   flattenForms: boolean;
   watermark: WatermarkConfig;
   watermarkEnabled: boolean;
+  headerFooter?: HeaderFooterConfig;
 }
 
 export interface KeptSession {

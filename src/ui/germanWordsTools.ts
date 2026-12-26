@@ -282,6 +282,7 @@ export const germanTools: Record<string, string> = {
   'Insert images as pages': 'Bilder als Seiten einfügen',
   'Insert images': 'Bilder einfügen',
   'Source page number': 'Quell-Seitenzahl',
+  'Source page': 'Quellseite',
   'Replace page from PDF': 'Seite durch PDF ersetzen',
   'Replace page': 'Seite ersetzen',
   'Reverse page order': 'Seitenreihenfolge umkehren',

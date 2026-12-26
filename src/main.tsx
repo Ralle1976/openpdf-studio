@@ -28,7 +28,10 @@ import './styles/panels/signatures.css';
 import './styles/panels/helpCenter.css';
 
 import { App } from './App';
+import { BUILD_LABEL } from './core/buildInfo';
 import { ErrorBoundary } from './ui/ErrorBoundary';
+
+console.info(`[OpenPDF Studio] ver=${BUILD_LABEL}`);
 
 const container = document.getElementById('root');
 if (!container) throw new Error('The root container is missing from the page.');

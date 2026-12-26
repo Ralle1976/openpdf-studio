@@ -123,7 +123,7 @@ export function SignatureDialog({
   const [imageBusy, setImageBusy] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
 
-  const [saveToVault, setSaveToVault] = useState(true);
+  const [saveToVault, setSaveToVault] = useState(() => vaultStore.canPersist());
   const [vaultLabel, setVaultLabel] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');

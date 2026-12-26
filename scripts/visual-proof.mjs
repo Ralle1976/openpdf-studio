@@ -75,10 +75,16 @@ async function main() {
 
   // The proof must show the code of this working tree, not a bundle that was
   // built earlier — otherwise a stale dist would be proved and reported.
+  // Pin the build SHA for visual-proof runs so committed baselines remain
+  // deterministic across commits while normal builds stamp the live git SHA.
   const build = spawn(
     process.execPath,
     ['node_modules/vite/bin/vite.js', 'build'],
-    { cwd: process.cwd(), stdio: 'inherit' },
+    {
+      cwd: process.cwd(),
+      stdio: 'inherit',
+      env: { ...process.env, OPENPDF_BUILD_SHA: process.env.OPENPDF_BUILD_SHA || '0000000' },
+    },
   );
   await new Promise((resolve, reject) => {
     build.on('exit', (code) =>

@@ -37,7 +37,7 @@ describe('HelpCenterModal & start help surface', () => {
     expect(onRunDemoAction).toHaveBeenCalledWith('open-sample');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Handbook & FAQ' }));
-    expect(screen.getByText(/Null-Treffer-Schwärzung|Echtzeit-PDF\/A|Seiten-Organisation Pro/i)).toBeTruthy();
+    expect(screen.getByText('Organize Pages Pro & PDF Merging')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Keyboard shortcuts' }));
     expect(screen.getByText('Open document')).toBeTruthy();

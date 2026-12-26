@@ -23,5 +23,12 @@ jobs:
         run: npm run build
       - name: Run full test suite
         run: npm test
+      - name: Verify DCO Signed-off-by trailer
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            node scripts/check-dco.mjs --range "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          else
+            node scripts/check-dco.mjs --range "HEAD~1..HEAD"
+          fi
       - name: Run Zero-Leak Hygiene Guard
         run: npm run hygiene

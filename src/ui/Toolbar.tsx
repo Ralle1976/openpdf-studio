@@ -192,13 +192,9 @@ export function Toolbar(props: ToolbarProps) {
       onColor={onColor}
       drawStrokeWidth={props.drawStrokeWidth}
       onDrawStrokeWidth={props.onDrawStrokeWidth}
+      onMeasureConfig={props.onMeasureConfig}
       color={color}
       noteColor={noteColor}
-      highlightFields={highlightFields}
-      onHighlightFields={onHighlightFields}
-      showFormTabOrder={showFormTabOrder}
-      onToggleFormTabOrder={onToggleFormTabOrder}
-      onOpenSection={onOpenSection}
       ready={ready}
       measureUnit={props.measureUnit}
       measureScaleRatio={props.measureScaleRatio}
@@ -222,6 +218,14 @@ export function Toolbar(props: ToolbarProps) {
       onMerge={onMerge}
       onCompare={onCompare}
       onOcr={onOcr}
+      onTemplates={onTemplates}
+      insertPagePreset={props.insertPagePreset}
+      onInsertPagePreset={props.onInsertPagePreset}
+      onInsertBlankPage={props.onInsertBlankPage}
+      onInsertImages={props.onInsertImages}
+      onReplacePageFromPdf={props.onReplacePageFromPdf}
+      onReversePages={props.onReversePages}
+      onOpenHeaderFooter={props.onOpenHeaderFooter}
       ready={ready}
       selectionCount={selectionCount}
       deletedCount={deletedCount}
@@ -237,6 +241,11 @@ export function Toolbar(props: ToolbarProps) {
       onPlaceSavedSignature={onPlaceSavedSignature}
       vaultStore={vaultStore}
       onSelectStampPreset={onSelectStampPreset}
+      highlightFields={highlightFields}
+      onHighlightFields={onHighlightFields}
+      showFormTabOrder={showFormTabOrder}
+      onToggleFormTabOrder={onToggleFormTabOrder}
+      onOpenSection={onOpenSection}
       ready={ready}
     />
   );
@@ -292,6 +301,7 @@ export function Toolbar(props: ToolbarProps) {
         </div>
 
         <ToolbarActions
+          findInputRef={findInput}
           onSearch={onSearch}
           onMoveSearch={onMoveSearch}
           searchQuery={searchQuery}

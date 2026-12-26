@@ -121,7 +121,7 @@ export async function dumpStorage(page) {
  * The entries of the local storage that are preferences and hold nothing of a
  * document.
  */
-export const PREFERENCES = ['openpdf-studio-locale', 'openpdf-studio-export-count'];
+export const PREFERENCES = ['openpdf-studio-locale'];
 
 /**
  * The registers of the browser, read from the browser itself: the entries of

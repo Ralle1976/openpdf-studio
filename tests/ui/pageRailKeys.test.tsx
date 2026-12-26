@@ -114,12 +114,33 @@ describe('the keys of the rail', () => {
   });
 
   it('AT-U137 extends the selection from the anchor with Shift, and keeps the page on the canvas', async () => {
-    const moved: Element[] = [];
-    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
-      moved.push(this);
-      return undefined;
-    });
     const { list, option } = await openRail();
+    const listScrolls: ScrollToOptions[] = [];
+    list.scrollTo = ((opts?: ScrollToOptions | number) => {
+      if (opts && typeof opts === 'object') listScrolls.push(opts);
+    }) as typeof list.scrollTo;
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue({
+      top: 0,
+      bottom: 100,
+      left: 0,
+      right: 200,
+      width: 200,
+      height: 100,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(option('Page 2'), 'getBoundingClientRect').mockReturnValue({
+      top: 140,
+      bottom: 220,
+      left: 0,
+      right: 200,
+      width: 200,
+      height: 80,
+      x: 0,
+      y: 140,
+      toJSON: () => ({}),
+    });
 
     fireEvent.keyDown(list, { key: 'ArrowDown' });
     fireEvent.keyDown(list, { key: 'Home' });
@@ -132,8 +153,10 @@ describe('the keys of the rail', () => {
     expect(on(option('Page 2'), 'aria-selected')).toBe(true);
     expect(on(option('Page 2'), 'aria-current')).toBe(false);
     expect(standingOn(list)).toBe(option('Page 2'));
-    // The page the keys stand on is kept in view, like the page on the canvas.
-    expect(moved.at(-1)).toBe(option('Page 2'));
+    // The rail list itself scrolls to keep the walked page in view without
+    // calling Element.scrollIntoView on ancestor containers (#31).
+    expect(listScrolls.length).toBeGreaterThan(0);
+    expect(listScrolls.at(-1)?.top).toBe(120);
 
     // The anchor stays where the click put it: the second step widens the range.
     fireEvent.keyDown(list, { key: 'ArrowDown', shiftKey: true });

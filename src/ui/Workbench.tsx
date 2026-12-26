@@ -147,6 +147,11 @@ export function Workbench() {
     [actions],
   );
 
+  const openHelpCenter = useCallback((tab: HelpCenterTab = 'quickstart') => {
+    setHelpTab(tab);
+    setDialog('shortcuts');
+  }, []);
+
   useWorkbenchKeys(
     {
       actions: {
@@ -173,6 +178,7 @@ export function Workbench() {
       },
     },
     dialog !== null,
+    () => openHelpCenter('quickstart'),
   );
 
   // The window itself is the drop area, on the first screen and on the open workbench alike.
@@ -222,11 +228,6 @@ export function Workbench() {
     async (files: File[]): Promise<string[]> => actions.openFiles(files),
     [actions],
   );
-
-  const openHelpCenter = useCallback((tab: HelpCenterTab = 'quickstart') => {
-    setHelpTab(tab);
-    setDialog('shortcuts');
-  }, []);
 
   const handleHelpDemoAction = useCallback(
     (action: Parameters<typeof runHelpDemoAction>[0]) => {
