@@ -159,15 +159,19 @@ export function applyDocument(doc: DocumentState, action: Action): DocumentState
 
     case 'doc/duplicate': {
       const positions = doc.selection.length ? doc.selection : [doc.active];
-      const result = duplicatePages(doc.order, positions, (entry) => ({
-        ...copyEntry(entry),
-        id: uid('page'),
-        markups: entry.markups.map((markup) => ({ ...markup, id: uid('mk') })),
-        burns: entry.burns.map((burn) => ({ ...burn, id: uid('burn') })),
-        fields: entry.fields?.map((field) => ({ ...field, id: uid('field') })),
-        drawings: entry.drawings?.map((drawing) => ({ ...drawing, id: uid('draw') })),
-        measurements: entry.measurements?.map((m) => ({ ...m, id: uid('meas') })),
-      }));
+      const result = duplicatePages(doc.order, positions, (entry) => {
+        const pageId = uid('page');
+        return {
+          ...copyEntry(entry),
+          id: pageId,
+          markups: entry.markups.map((markup) => ({ ...markup, id: uid('mk') })),
+          burns: entry.burns.map((burn) => ({ ...burn, id: uid('burn'), pageId })),
+          fields: entry.fields?.map((field) => ({ ...field, id: uid('field') })),
+          textEdits: entry.textEdits?.map((edit) => ({ ...edit, id: uid('textedit'), pageId })),
+          drawings: entry.drawings?.map((drawing) => ({ ...drawing, id: uid('draw') })),
+          measurements: entry.measurements?.map((m) => ({ ...m, id: uid('meas') })),
+        };
+      });
       return { ...doc, order: result.order, selection: result.selection };
     }
 

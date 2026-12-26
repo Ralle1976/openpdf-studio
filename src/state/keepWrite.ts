@@ -63,6 +63,8 @@ export class KeepWriter {
   private record = false;
   /** Key of the stored file of each document. */
   private keys = new Map<string, string>();
+  /** The File instance stored under `keys.get(doc.id)` so source replacements re-store cleanly. */
+  private sources = new Map<string, File>();
   /** Documents the browser has no room for, or whose file can no longer be read. */
   private leftOut: string[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -98,8 +100,9 @@ export class KeepWriter {
    * The slot already holds the file of this document under a key the record
    * named: the document takes the key over instead of storing its bytes again.
    */
-  adoptFile(id: string, file: string): void {
+  adoptFile(id: string, file: string, source?: File): void {
     this.keys.set(id, file);
+    if (source) this.sources.set(id, source);
   }
 
   /** A document of the open write is stored for the first time. */
@@ -108,13 +111,17 @@ export class KeepWriter {
   }
 
   /** The files a start brought back lie in the slot. */
-  brought(files: ReadonlyArray<readonly [string, string]>): void {
-    for (const [id, file] of files) this.keys.set(id, file);
+  brought(files: ReadonlyArray<readonly [string, string] | readonly [string, string, File]>): void {
+    for (const [id, file, source] of files) {
+      this.keys.set(id, file);
+      if (source) this.sources.set(id, source);
+    }
   }
 
   /** Forgets the files the slot held: the slot was given up. */
   forget(): void {
     this.keys.clear();
+    this.sources.clear();
   }
 
   /**
@@ -192,7 +199,13 @@ export class KeepWriter {
     this.written = workSignature(state);
     this.place = whereSignature(state);
     this.arm();
-    this.firstStore = docs.some((doc) => !this.keys.has(doc.id) && !this.leftOut.includes(doc.id));
+    const needsStore = (doc: { id: string; source: File }) => {
+      if (this.leftOut.includes(doc.id)) return false;
+      if (!this.keys.has(doc.id)) return true;
+      const storedSource = this.sources.get(doc.id);
+      return storedSource !== undefined && storedSource !== doc.source;
+    };
+    this.firstStore = docs.some(needsStore);
     if (this.firstStore) {
       this.slow = setTimeout(() => this.host.publish('storing'), KEEP_SLOW_MS);
     }
@@ -201,7 +214,12 @@ export class KeepWriter {
     let record: KeptSession | null = null;
     try {
       for (const doc of docs) {
-        if (this.keys.has(doc.id) || this.leftOut.includes(doc.id)) continue;
+        if (!needsStore(doc)) {
+          if (this.keys.has(doc.id) && !this.sources.has(doc.id)) {
+            this.sources.set(doc.id, doc.source);
+          }
+          continue;
+        }
         const key = uid('file');
         // A file the browser can no longer read fails here, not half way through the store.
         const legible = await readable(doc.source);
@@ -209,8 +227,10 @@ export class KeepWriter {
         if (generation !== this.host.generation()) break;
         const stored = legible && (await this.slot.store(key, doc.source));
         if (generation !== this.host.generation()) break;
-        if (stored) this.keys.set(doc.id, key);
-        else {
+        if (stored) {
+          this.keys.set(doc.id, key);
+          this.sources.set(doc.id, doc.source);
+        } else {
           this.leftOut.push(doc.id);
           this.host.publish(null);
         }

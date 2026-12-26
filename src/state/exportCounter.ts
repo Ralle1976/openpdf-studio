@@ -15,17 +15,22 @@
  * the page alone — and the page keeps counting on its own.
  */
 
+import { KEEP_SETTING_KEY } from './keepSetting';
+
 /** The entry of the profile of the browser that holds the counts. */
-const KEY = 'openpdf-studio-export-count';
+export const EXPORT_COUNT_STORAGE_KEY = 'openpdf-studio-export-count';
 
 /** The counts of this page, whether the profile holds them or not. */
 const memory = new Map<string, number>();
 
 /**
- * The profile of the browser, or nothing when it cannot be reached.
+ * The profile of the browser, or nothing when it cannot be reached or when
+ * opt-in browser keeping is turned off (Tier-2 privacy: never persist document
+ * filenames into `localStorage` without explicit Keeping opt-in).
  */
 function profile(): Storage | null {
   try {
+    if (window.localStorage.getItem(KEEP_SETTING_KEY) !== 'on') return null;
     return window.localStorage;
   } catch {
     return null;
@@ -37,12 +42,24 @@ function profile(): Storage | null {
  */
 function stored(store: Storage): Record<string, number> {
   try {
-    const parsed: unknown = JSON.parse(store.getItem(KEY) ?? '{}');
+    const parsed: unknown = JSON.parse(store.getItem(EXPORT_COUNT_STORAGE_KEY) ?? '{}');
     if (parsed && typeof parsed === 'object') return parsed as Record<string, number>;
   } catch {
     // The profile holds nothing that can be read.
   }
   return {};
+}
+
+/**
+ * Removes all stored export-filename counters from memory and `localStorage`.
+ */
+export function clearExportCounts(): void {
+  memory.clear();
+  try {
+    window.localStorage.removeItem(EXPORT_COUNT_STORAGE_KEY);
+  } catch {
+    // Ignore storage removal errors in restricted browser contexts.
+  }
 }
 
 /**
@@ -66,7 +83,7 @@ export function nextExportCount(name: string): number {
 
   if (store) {
     try {
-      store.setItem(KEY, JSON.stringify(counts));
+      store.setItem(EXPORT_COUNT_STORAGE_KEY, JSON.stringify(counts));
     } catch {
       // The count lives in the page alone.
     }

@@ -2,8 +2,11 @@
  * The record of the unsaved work: made from the session, and laid back over a
  * file (§2.13).
  */
+import { DEFAULT_HEADER_FOOTER } from '../core/headerFooter';
+import type { HeaderFooterConfig } from '../core/headerFooter';
 import { ROTATIONS } from '../core/types';
 import type { PageEntry } from '../core/types';
+import type { OutlineEntry } from '../core/outline';
 import { ENGLISH_KEEP_WORDS, KEPT_VERSION, keepReason } from '../core/keep';
 import type { KeptDocument, KeptNotice, KeptSession, KeepWords } from '../core/keep';
 import { copyEntry, snapshot } from './document';
@@ -17,6 +20,29 @@ export function unsavedDocuments(state: SessionState): DocumentState[] {
     const doc = state.docs[id];
     return doc && isDirty(doc) ? [doc] : [];
   });
+}
+
+function headerFooterCustomized(config: HeaderFooterConfig): boolean {
+  if (config.enabled) return true;
+  if (
+    config.fontSize !== DEFAULT_HEADER_FOOTER.fontSize ||
+    config.color !== DEFAULT_HEADER_FOOTER.color ||
+    config.marginX !== DEFAULT_HEADER_FOOTER.marginX ||
+    config.marginY !== DEFAULT_HEADER_FOOTER.marginY ||
+    config.pageRange !== DEFAULT_HEADER_FOOTER.pageRange
+  ) {
+    return true;
+  }
+  return (Object.keys(DEFAULT_HEADER_FOOTER.slots) as (keyof HeaderFooterConfig['slots'])[]).some(
+    (slot) => config.slots[slot] !== DEFAULT_HEADER_FOOTER.slots[slot],
+  );
+}
+
+function cloneOutline(entries: readonly OutlineEntry[]): OutlineEntry[] {
+  return entries.map((entry) => ({
+    ...entry,
+    children: cloneOutline(entry.children),
+  }));
 }
 
 /**
@@ -50,6 +76,7 @@ export function keptSession(
       flattenForms: state.flattenForms,
       watermark: state.watermark,
       watermarkEnabled: state.watermarkEnabled,
+      ...(headerFooterCustomized(state.headerFooter) ? { headerFooter: state.headerFooter } : {}),
     },
     documents: [
       ...documents.map((doc) => ({
@@ -62,6 +89,9 @@ export function keptSession(
         ...(doc.formTabOrder ? { formTabOrder: doc.formTabOrder } : {}),
         metadata: doc.metadata,
         stripMetadata: doc.stripMetadata,
+        ...(doc.outline.length > 0 || (doc.initial.outline?.length ?? 0) > 0
+          ? { outline: cloneOutline(doc.outline) }
+          : {}),
       })),
       ...carried,
     ],
@@ -118,6 +148,7 @@ export function applyKeptWork(doc: DocumentState, kept: KeptDocument): DocumentS
     ...(kept.formTabOrder ? { formTabOrder: [...kept.formTabOrder] } : {}),
     metadata: { ...kept.metadata },
     stripMetadata: kept.stripMetadata,
+    outline: kept.outline ? cloneOutline(kept.outline) : doc.outline,
   };
 }
 
@@ -145,13 +176,16 @@ export function workSignature(state: SessionState): unknown[] {
     state.flattenForms,
     state.watermark,
     state.watermarkEnabled,
+    state.headerFooter,
     ...unsavedDocuments(state).flatMap((doc) => [
       doc.id,
+      doc.source,
       doc.order,
       doc.formValues,
       doc.formTabOrder,
       doc.metadata,
       doc.stripMetadata,
+      doc.outline,
     ]),
     // The work a record carries on a sealed file is part of what the slot holds (§4.22).
     ...waitingKept(state).flatMap((kept) => [kept.file, kept.name]),

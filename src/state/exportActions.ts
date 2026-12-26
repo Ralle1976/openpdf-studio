@@ -13,7 +13,6 @@ import { splitPlan } from '../core/split';
 import { buildZipArchive } from '../core/zipStore';
 import { buildSidecar } from '../pdf/sidecar';
 import { exportDocumentImagesBatch } from '../pdf/exportImages';
-import { extractDocumentText } from '../pdf/extractText';
 import type { TextExportFormat } from '../pdf/extractText';
 import { printDocument } from '../pdf/print';
 import type { ExportResult } from '../pdf/export';
@@ -28,9 +27,9 @@ import {
   downloadPdf,
   downloadText,
   downloadZip,
-  exportImages,
   exportName,
   exportPages,
+  exportText,
   mergePages,
   mergePlan,
   nextEditedName,
@@ -249,24 +248,13 @@ export function useExportActions() {
         if (!doc) return;
         const dpi = options?.dpi ?? 150;
         const useSelection = options?.scope === 'selected' && doc.selection.length > 0;
-        if (dpi === 150 && !useSelection && !options?.zip) {
-          const images = await exportImages(doc, format);
-          if (images.length === 0) {
-            dispatch({ type: 'error/set', message: 'There is no page to write.' });
-            return;
-          }
-          for (const [index, image] of images.entries()) {
-            if (signal.aborted) throw new DOMException('The export was cancelled.', 'AbortError');
-            downloadImage(image.bytes, image.type, image.name);
-            if (index < images.length - 1) {
-              await new Promise((resolve) => window.setTimeout(resolve, 120));
-            }
-          }
-          return;
-        }
         const positions = useSelection ? doc.selection : undefined;
+        // Image exports must carry all active export settings (watermark, bates,
+        // header/footer, form values, black-ink, sanitize) without sealing the
+        // intermediate PDF with an export password so pdf.js can render it.
         const written = await exportPages(doc, positions, {
           ...exportSettings(state),
+          password: null,
           signal,
           onProgress: progressOf('PDF'),
         });
@@ -275,16 +263,21 @@ export function useExportActions() {
           return;
         }
         const viewer = await openViewer(written.bytes);
-        const images = await exportDocumentImagesBatch(
-          viewer,
-          format,
-          doc.name.replace(/\.pdf$/i, ''),
-          {
-            dpi,
-            signal,
-            onProgress: progressOf(format.toUpperCase()),
-          },
-        );
+        let images: { name: string; bytes: Uint8Array; type: string }[];
+        try {
+          images = await exportDocumentImagesBatch(
+            viewer,
+            format,
+            doc.name.replace(/\.pdf$/i, ''),
+            {
+              dpi,
+              signal,
+              onProgress: progressOf(format.toUpperCase()),
+            },
+          );
+        } finally {
+          await (viewer as { destroy?: () => Promise<void> }).destroy?.();
+        }
         if (options?.zip && images.length > 1) {
           const zipBytes = buildZipArchive(images.map((img) => ({ name: img.name, bytes: img.bytes })));
           downloadZip(zipBytes, `${doc.name.replace(/\.pdf$/i, '')}-${format}-${dpi}dpi.zip`);
@@ -327,23 +320,28 @@ export function useExportActions() {
   );
 
   const exportTextDocument = useCallback(
-    async (format: TextExportFormat) => {
-      const doc = activeDocument(state);
-      if (!doc) return;
-      const visible = doc.order.filter((entry) => !entry.deleted);
-      if (visible.length === 0) {
-        dispatch({ type: 'error/set', message: 'There is no page to write.' });
-        return;
-      }
-      const content = await extractDocumentText(doc.viewer, visible, format, doc.name);
-      const base = doc.name.replace(/\.pdf$/i, '');
-      downloadText(
-        content,
-        format === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8',
-        `${base}.${format}`,
-      );
-    },
-    [state, dispatch],
+    (format: TextExportFormat) =>
+      guard(async (signal) => {
+        const doc = activeDocument(state);
+        if (!doc) return;
+        const content = await exportText(doc, format, {
+          ...exportSettings(state),
+          password: null,
+          signal,
+          onProgress: progressOf('PDF'),
+        });
+        if (content === null) {
+          dispatch({ type: 'error/set', message: 'There is no page to write.' });
+          return;
+        }
+        const base = doc.name.replace(/\.pdf$/i, '');
+        downloadText(
+          content,
+          format === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8',
+          `${base}.${format}`,
+        );
+      })(),
+    [state, dispatch, guard, progressOf],
   );
 
   /**

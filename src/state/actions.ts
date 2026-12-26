@@ -21,6 +21,8 @@ import { pageText } from '../pdf/textIndex';
 import { clearQuestion, closeQuestion, switchQuestion, throwAwayQuestion } from './confirmQuestions';
 import { useSession } from './context';
 import { describeError } from './describeError';
+import { clearExportCounts } from './exportCounter';
+import { signatureVaultStore } from './signatureVaultStore';
 import { useExportActions } from './exportActions';
 import { downloadSessionFile } from './delivery';
 import { keepsWork, keptNotice, unsavedDocuments, waitingKept } from './keepRecord';
@@ -146,6 +148,8 @@ export function useActions() {
     const asks =
       unsavedDocuments(state).length > 0 || (notice !== null && notice.unreadable) || waiting.length > 0;
     if (asks && !window.confirm(clearQuestion(waiting))) return false;
+    signatureVaultStore.clear();
+    clearExportCounts();
     void keeper.clearAll();
     for (const id of Object.keys(state.docs)) dispatch({ type: 'doc/close', id });
     dispatch({ type: 'notice/set', notice: null });

@@ -12,6 +12,8 @@ import { exportPdf } from '../pdf/export';
 import type { ExportOptions, ExportResult, PdfSource, PictureRequest } from '../pdf/export';
 import type { CompressImages } from '../pdf/compressImages';
 import { flattenPages } from '../pdf/flatten';
+import { extractDocumentText } from '../pdf/extractText';
+import type { TextExportFormat } from '../pdf/extractText';
 import { documentImages } from '../pdf/pageImages';
 import { rasterizePage } from '../pdf/raster';
 import { openViewer } from '../pdf/render';
@@ -213,7 +215,7 @@ function optionsOf(
   settings?: ExportSettings,
 ): ExportOptions {
   return {
-    formValues: settings ? { [doc.id]: settings.formValues[doc.id] ?? {} } : undefined,
+    formValues: settings?.formValues ? { [doc.id]: settings.formValues[doc.id] ?? {} } : undefined,
     formTabOrder: settings?.formTabOrder,
     flattenForms: settings?.flattenForms,
     pdfa: settings?.pdfa,
@@ -281,11 +283,37 @@ function stampedPages(
 export async function exportImages(
   doc: DocumentState,
   format: 'png' | 'jpeg',
+  settings?: ExportSettings,
 ): Promise<{ name: string; bytes: Uint8Array; type: string }[]> {
-  const written = await exportPages(doc);
+  const written = await exportPages(doc, undefined, settings ? { ...settings, password: null } : undefined);
   if (!written.bytes.length) return [];
   const viewer = await openViewer(written.bytes);
-  return documentImages(viewer, format, doc.name.replace(/\.pdf$/i, ''));
+  try {
+    return await documentImages(viewer, format, doc.name.replace(/\.pdf$/i, ''));
+  } finally {
+    await (viewer as { destroy?: () => Promise<void> }).destroy?.();
+  }
+}
+
+/**
+ * Extracts text or Markdown from the exported representation of the working
+ * document so redactions are never leaked and inline text edits, form values,
+ * reordering and deletions are reflected faithfully.
+ */
+export async function exportText(
+  doc: DocumentState,
+  format: TextExportFormat,
+  settings?: ExportSettings,
+): Promise<string | null> {
+  const written = await exportPages(doc, undefined, settings ? { ...settings, password: null } : undefined);
+  if (!written.bytes.length) return null;
+  const viewer = await openViewer(written.bytes);
+  try {
+    const pages = Array.from({ length: viewer.numPages }, (_, index) => ({ sourceIndex: index }));
+    return await extractDocumentText(viewer, pages, format, doc.name);
+  } finally {
+    await (viewer as { destroy?: () => Promise<void> }).destroy?.();
+  }
 }
 
 /**

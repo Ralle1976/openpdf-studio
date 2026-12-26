@@ -25,6 +25,7 @@
  */
 import type { KeptSession, KeepStatus } from '../core/keep';
 import { parseKeptSession } from '../core/keptRecord';
+import { clearExportCounts } from './exportCounter';
 import { needsLeaveGuard, sameSignature, unsavedDocuments, waitingKept, workSignature } from './keepRecord';
 import { bringBackRecord } from './keepRestore';
 import { KEEP_SETTING_KEY } from './keepSetting';
@@ -33,6 +34,7 @@ import type { KeepSlot } from './keepStore';
 import { KeepWriter } from './keepWrite';
 import type { OpenedDocument } from './opening';
 import { initialState } from './reducer';
+import { signatureVaultStore } from './signatureVaultStore';
 import type { Action, SessionState } from './types';
 
 export interface KeeperHooks {
@@ -89,7 +91,11 @@ export class Keeper {
     // The switch is read before the slot is asked for.
     this.off = this.setting.off();
     this.cleared = !this.off;
-    if (this.off) this.publish('off');
+    if (this.off) {
+      signatureVaultStore.clear();
+      clearExportCounts();
+      this.publish('off');
+    }
     this.begin();
   }
 
@@ -210,6 +216,8 @@ export class Keeper {
     this.clearFirst = false;
     // What the slot held goes with it, the work that waited for a password too.
     this.forgetWaiting();
+    signatureVaultStore.clear();
+    clearExportCounts();
     // Nothing of the work is written now; a switch turned on again writes it, changed or not.
     this.writer.reset();
     this.release();
@@ -342,7 +350,13 @@ export class Keeper {
     const alive = () => generation === this.generation;
     const brought = await bringBackRecord(record, this.slot, this.hooks.open, alive, true);
     if (!brought) return;
-    this.writer.brought(brought.files);
+    const byId = new Map(brought.docs.map((doc) => [doc.id, doc]));
+    this.writer.brought(
+      brought.files.map(([id, file]) => {
+        const doc = byId.get(id);
+        return doc ? ([id, file, doc.source] as const) : ([id, file] as const);
+      }),
+    );
 
     // The keeper is ready before the session knows the documents: the sync that
     // follows the dispatch writes the record over them.

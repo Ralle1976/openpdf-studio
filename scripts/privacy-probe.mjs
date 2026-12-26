@@ -94,7 +94,7 @@ async function main() {
     watchNetwork(visitor, network);
     await visitor.goto(base, { waitUntil: 'networkidle' });
 
-    await report.check('a first visitor who opens a document leaves nothing of the work in the browser', async () => {
+    await report.check('a first visitor who opens a document and signs leaves nothing of the work in the browser', async () => {
       await visitor.setInputFiles('.toolbar input[type="file"]', {
         name: 'report.pdf',
         mimeType: 'application/pdf',
@@ -102,13 +102,20 @@ async function main() {
       });
       await visitor.waitForSelector('.sheet__canvas');
       await visitor.getByRole('button', { name: 'Rotate page clockwise' }).click();
+      // Place a typed signature while Keeping is OFF — must never persist to localStorage or IDB.
+      await visitor.getByRole('tab', { name: 'Fill & Sign' }).click();
+      await visitor.getByRole('button', { name: 'Signature (draw or type)' }).click();
+      await visitor.waitForSelector('.sigdialog');
+      await visitor.getByRole('button', { name: 'Type' }).click();
+      await visitor.getByLabel('Typed signature').fill('Dr. Privacy Probe');
+      await visitor.getByRole('button', { name: 'Place the signature' }).click();
       await visitor.close();
       const back = await fresh.newPage();
       watchNetwork(back, network);
       await back.goto(base, { waitUntil: 'networkidle' });
       const state = await browserState(back);
       // A first visitor stores nothing, not even a preference: the switch was
-      // never thrown on and no export was made.
+      // never thrown on and no kept work exists.
       const entries = Object.keys(state.entries);
       if (entries.length > 0) {
         throw new Error(`the local storage holds ${JSON.stringify(entries)} for a first visitor.`);
