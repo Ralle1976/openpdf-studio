@@ -167,4 +167,13 @@ describe('the hygiene gate', () => {
     expect(history.status, history.output).toBe(1);
     expect(history.output).toMatch(/\[history\] [0-9a-f]{8}:docs\/setup\.md \(private-host-name\)/);
   });
+
+  it('#49: still blocks new commit messages with an AI Co-Authored-By trailer in --history', () => {
+    const repo = repository();
+    repo.write('docs/note.md', 'Clean note.');
+    repo.commit(`docs: note\n\n${['Co-Authored-By:', 'Antigravity', '<ai@example.com>'].join(' ')}`);
+    const history = repo.guard('--history');
+    expect(history.status, history.output).toBe(1);
+    expect(history.output).toContain('(ai-coauthor)');
+  });
 });

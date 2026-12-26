@@ -56,7 +56,7 @@ if (commitMsgFile) {
 const targetRange = range || 'HEAD~1..HEAD';
 let commits = [];
 try {
-  const out = execFileSync('git', ['rev-list', targetRange], {
+  const out = execFileSync('git', ['rev-list', '--no-merges', targetRange], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   });

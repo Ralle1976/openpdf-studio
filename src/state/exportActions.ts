@@ -71,6 +71,10 @@ export function useExportActions() {
       signal,
       onProgress: progressOf('PDF'),
     });
+    if (!written.bytes.length) {
+      dispatch({ type: 'error/set', message: 'There is no page to write.' });
+      return;
+    }
     downloadPdf(written.bytes, nextEditedName(doc.name));
     report(written.losses, [written]);
     dispatch({ type: 'doc/saved', id: doc.id, saved });
@@ -215,7 +219,11 @@ export function useExportActions() {
         dispatch({ type: 'error/set', message: 'Every page of the queue has been deleted.' });
         return;
       }
-      const written = await mergePages(docs, ranges, { ...exportSettings(state), signal });
+      const written = await mergePages(docs, ranges, {
+        ...exportSettings(state),
+        filename: 'openpdf-merged.pdf',
+        signal,
+      });
       dispatch({
         type: 'merge/set',
         entries: docs.map((doc) => ({
