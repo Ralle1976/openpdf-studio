@@ -27,11 +27,21 @@ function makeMemoryStorage(): VaultStorage & { data: Map<string, string> } {
  * stores, transactions, read errors, and deferred write windows.
  */
 function installFakeIndexedDb() {
+  type FakeConnection = {
+    name: string;
+    closed: boolean;
+    onversionchange: (() => void) | null;
+    close: () => void;
+  };
   const databases = new Map<string, Map<string, Map<string, unknown>>>();
+  const openConnections = new Map<string, Set<FakeConnection>>();
+  const pendingDeleteWaiters = new Map<string, Array<() => void>>();
   const openedNames: string[] = [];
   const deletedNames: string[] = [];
   const transactions: Array<{ mode: string; ops: string[] }> = [];
   let abortedUpgrades = 0;
+  let versionChangeCount = 0;
+  let closeOnVersionChangeCount = 0;
   const state = {
     failOpen: false,
     failReads: false,
@@ -39,12 +49,67 @@ function installFakeIndexedDb() {
     failDeletes: false,
     blockNextDelete: false,
     pauseWrites: false,
+    latencyMs: 0,
     onBeforeWriteComplete: null as (() => void) | null,
     onAfterWriteComplete: null as (() => void) | null,
     onBeforeDeleteKey: null as (() => void) | null,
+    onBeforeReadModifyWriteGet: null as (() => void) | null,
   };
   const pausedWriteCallbacks: Array<() => void> = [];
   const blockedDeleteCallbacks: Array<() => void> = [];
+
+  const schedule = (fn: () => void) => {
+    if (state.latencyMs > 0) {
+      setTimeout(fn, state.latencyMs);
+    } else {
+      queueMicrotask(fn);
+    }
+  };
+
+  const getConnSet = (name: string) => {
+    let set = openConnections.get(name);
+    if (!set) {
+      set = new Set();
+      openConnections.set(name, set);
+    }
+    return set;
+  };
+
+  const maybeUnblockDeletes = (name: string) => {
+    const conns = openConnections.get(name);
+    if (conns && conns.size > 0) return;
+    const waiters = pendingDeleteWaiters.get(name);
+    if (!waiters || waiters.length === 0) return;
+    const ready = waiters.splice(0, waiters.length);
+    for (const run of ready) queueMicrotask(run);
+  };
+
+  const openExternalConnection = (
+    name: string,
+    opts?: { ignoreVersionChange?: boolean },
+  ) => {
+    let stores = databases.get(name);
+    if (!stores) {
+      stores = new Map();
+      databases.set(name, stores);
+    }
+    const conn: FakeConnection = {
+      name,
+      closed: false,
+      onversionchange: null,
+      close: () => {
+        if (conn.closed) return;
+        conn.closed = true;
+        openConnections.get(name)?.delete(conn);
+        maybeUnblockDeletes(name);
+      },
+    };
+    if (!opts?.ignoreVersionChange) {
+      conn.onversionchange = () => conn.close();
+    }
+    getConnSet(name).add(conn);
+    return conn;
+  };
 
   const flushPausedWrites = () => {
     const callbacks = pausedWriteCallbacks.splice(0, pausedWriteCallbacks.length);
@@ -66,7 +131,7 @@ function installFakeIndexedDb() {
         onsuccess: null,
         onerror: null,
       };
-      queueMicrotask(() => {
+      schedule(() => {
         if (state.failOpen) {
           (req.onerror as (() => void) | null)?.();
           return;
@@ -77,12 +142,30 @@ function installFakeIndexedDb() {
           stores = new Map();
           databases.set(name, stores);
         }
+        const conn: FakeConnection = {
+          name,
+          closed: false,
+          onversionchange: null,
+          close: () => {
+            if (conn.closed) return;
+            conn.closed = true;
+            openConnections.get(name)?.delete(conn);
+            maybeUnblockDeletes(name);
+          },
+        };
+        getConnSet(name).add(conn);
         const db = {
           objectStoreNames: { contains: (s: string) => stores!.has(s) },
           createObjectStore: (s: string) => {
             if (!stores!.has(s)) stores!.set(s, new Map());
           },
-          close: () => undefined,
+          get onversionchange() {
+            return conn.onversionchange;
+          },
+          set onversionchange(fn: (() => void) | null) {
+            conn.onversionchange = fn;
+          },
+          close: () => conn.close(),
           transaction(storeName: string, mode = 'readonly') {
             const txLog = { mode, ops: [] as string[] };
             transactions.push(txLog);
@@ -102,7 +185,7 @@ function installFakeIndexedDb() {
               if (state.pauseWrites) {
                 pausedWriteCallbacks.push(finish);
               } else {
-                queueMicrotask(finish);
+                schedule(finish);
               }
             };
             return {
@@ -131,8 +214,12 @@ function installFakeIndexedDb() {
               objectStore: () => ({
                 get: (key: string) => {
                   txLog.ops.push('get');
-                  const getReq: Record<string, unknown> = { result: store?.get(key), onsuccess: null, onerror: null };
-                  queueMicrotask(() => {
+                  const getReq: Record<string, unknown> = { result: undefined, onsuccess: null, onerror: null };
+                  schedule(() => {
+                    if (mode === 'readwrite') {
+                      state.onBeforeReadModifyWriteGet?.();
+                    }
+                    getReq.result = databases.get(name)?.get(storeName)?.get(key);
                     if (state.failReads && mode === 'readonly') {
                       (getReq.onerror as (() => void) | null)?.();
                     } else {
@@ -165,6 +252,7 @@ function installFakeIndexedDb() {
             abort: () => {
               upgradeAborted = true;
               abortedUpgrades += 1;
+              conn.close();
               databases.delete(name);
             },
           };
@@ -182,7 +270,7 @@ function installFakeIndexedDb() {
     deleteDatabase(name: string) {
       deletedNames.push(name);
       const req: Record<string, unknown> = { onsuccess: null, onerror: null, onblocked: null };
-      queueMicrotask(() => {
+      schedule(() => {
         if (state.failDeletes) {
           (req.onerror as (() => void) | null)?.();
           return;
@@ -191,6 +279,31 @@ function installFakeIndexedDb() {
           state.blockNextDelete = false;
           (req.onblocked as (() => void) | null)?.();
           blockedDeleteCallbacks.push(() => {
+            databases.delete(name);
+            (req.onsuccess as (() => void) | null)?.();
+          });
+          return;
+        }
+        const conns = openConnections.get(name);
+        if (conns && conns.size > 0) {
+          for (const conn of Array.from(conns)) {
+            versionChangeCount += 1;
+            const wasOpen = !conn.closed;
+            conn.onversionchange?.();
+            if (wasOpen && conn.closed) {
+              closeOnVersionChangeCount += 1;
+            }
+          }
+        }
+        const remaining = openConnections.get(name);
+        if (remaining && remaining.size > 0) {
+          (req.onblocked as (() => void) | null)?.();
+          let waiters = pendingDeleteWaiters.get(name);
+          if (!waiters) {
+            waiters = [];
+            pendingDeleteWaiters.set(name, waiters);
+          }
+          waiters.push(() => {
             databases.delete(name);
             (req.onsuccess as (() => void) | null)?.();
           });
@@ -206,13 +319,21 @@ function installFakeIndexedDb() {
   vi.stubGlobal('indexedDB', fakeIdb);
   return {
     databases,
+    openConnections,
     openedNames,
     deletedNames,
     transactions,
     get abortedUpgrades() {
       return abortedUpgrades;
     },
+    get versionChangeCount() {
+      return versionChangeCount;
+    },
+    get closeOnVersionChangeCount() {
+      return closeOnVersionChangeCount;
+    },
     state,
+    openExternalConnection,
     flushPausedWrites,
     flushBlockedDeletes,
   };
@@ -2009,5 +2130,341 @@ describe('signatureVaultStore', () => {
     storeWithLocal.dispose();
     storeEmpty.dispose();
     localOnly.dispose();
+  });
+
+  for (const followUp of ['save', 'reload'] as const) {
+    for (const delayMs of [1, 15]) {
+      it(`R6 Blocker (a): delete [x,z]->[z] followed by ${followUp}() after ${delayMs}ms under 30ms IDB latency never resurrects x (#53)`, async () => {
+        const idb = installFakeIndexedDb();
+        const backing = makeMemoryStorage();
+        let rejectLocal = true;
+        const toggleStorage: VaultStorage = {
+          getItem: (key) => backing.getItem(key),
+          setItem: (key, value) => {
+            if (rejectLocal) throw new Error('QuotaExceededError');
+            backing.setItem(key, value);
+          },
+          removeItem: (key) => backing.removeItem?.(key),
+        };
+
+        // Seed [x, z] in IndexedDB while localStorage is over quota.
+        const store = createSignatureVaultStore(toggleStorage, {
+          canPersist: () => true,
+          useIndexedDb: true,
+          listenToStorage: false,
+        });
+        const sigZ = store.save({ name: 'Sig Z', kind: 'signature', mode: 'type', text: 'Z' });
+        const sigX = store.save({ name: 'Sig X', kind: 'signature', mode: 'type', text: 'X' });
+        await flushMicrotasks();
+        expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(false);
+        expect((await readVaultFromIndexedDb())?.items.map((i) => i.id)).toEqual([sigX.id, sigZ.id]);
+
+        // localStorage becomes writable again; simulate 30ms IDB latency so retireIdbMirror
+        // is still in flight when a follow-up save(y) or reload() bumps mutationSeq.
+        rejectLocal = false;
+        idb.state.latencyMs = 30;
+
+        // First trigger remove(x): hydrate reads IDB (30ms), writes [z] to localStorage,
+        // and starts retireIdbMirror (another 30ms). Trigger the follow-up right after
+        // localStorage receives [z] so retireIdbMirror is mid-flight!
+        let followUpSavedId: string | null = null;
+        let fired = false;
+        const origSetItem = backing.setItem.bind(backing);
+        backing.setItem = (key, value) => {
+          origSetItem(key, value);
+          if (!fired && key === SIGNATURE_VAULT_STORAGE_KEY && !value.includes(sigX.id)) {
+            fired = true;
+            setTimeout(() => {
+              if (followUp === 'save') {
+                const sigY = store.save({ name: 'Sig Y', kind: 'signature', mode: 'type', text: 'Y' });
+                followUpSavedId = sigY.id;
+              } else {
+                store.reload();
+              }
+            }, delayMs);
+          }
+        };
+
+        store.remove(sigX.id);
+        // Wait for initial hydrate + aborted retire + follow-up hydrate/retire at 30ms per IDB step.
+        await new Promise((resolve) => setTimeout(resolve, 420));
+
+        expect(fired).toBe(true);
+        const ids = store.getState().items.map((i) => i.id);
+        expect(ids).not.toContain(sigX.id);
+        expect(ids).toContain(sigZ.id);
+        if (followUp === 'save') {
+          expect(followUpSavedId).not.toBeNull();
+          expect(ids).toContain(followUpSavedId!);
+        }
+
+        // Fresh store reload must also confirm x is gone from both localStorage and IDB.
+        idb.state.latencyMs = 0;
+        expect(await readVaultFromIndexedDb()).toBeNull();
+        const fresh = createSignatureVaultStore(toggleStorage, {
+          canPersist: () => true,
+          useIndexedDb: true,
+          listenToStorage: false,
+        });
+        await flushMicrotasks();
+        const freshIds = fresh.getState().items.map((i) => i.id);
+        expect(freshIds).not.toContain(sigX.id);
+        expect(freshIds).toContain(sigZ.id);
+        if (followUp === 'save') {
+          expect(freshIds).toContain(followUpSavedId!);
+        }
+
+        store.dispose();
+        fresh.dispose();
+      });
+    }
+  }
+
+  it('R6 Blocker (a-commit): commit() direct localStorage delete [x,z]->[z] with stale IDB mirror followed by save(y) after 10ms under 30ms IDB latency never resurrects x (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    const store = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    const sigZ = store.save({ name: 'Sig Z', kind: 'signature', mode: 'type', text: 'Z' });
+    const sigX = store.save({ name: 'Sig X', kind: 'signature', mode: 'type', text: 'X' });
+    await flushMicrotasks();
+
+    // Another tab leaves [x, z] in IDB while this hydrated tab is localStorage-backed.
+    await writeVaultToIndexedDb({ version: 1, items: [sigX, sigZ] });
+    idb.state.latencyMs = 30;
+
+    store.remove(sigX.id);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const sigY = store.save({ name: 'Sig Y', kind: 'signature', mode: 'type', text: 'Y' });
+    await new Promise((resolve) => setTimeout(resolve, 220));
+
+    idb.state.latencyMs = 0;
+    const ids = store.getState().items.map((i) => i.id);
+    expect(ids).not.toContain(sigX.id);
+    expect(ids).toContain(sigZ.id);
+    expect(ids).toContain(sigY.id);
+    expect(await readVaultFromIndexedDb()).toBeNull();
+
+    store.dispose();
+  });
+
+  it('R6 Blocker (a-finalize): finalizeIdbWrite localStorage recovery delete [x,z]->[z] interrupted by reload() under 30ms IDB latency never resurrects x (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    let rejectTabA = false;
+    const storageA: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: (key, value) => {
+        if (rejectTabA) throw new Error('QuotaExceededError');
+        backing.setItem(key, value);
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    const tabA = createSignatureVaultStore(storageA, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    const tabB = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+
+    try {
+      const sigZ = tabA.save({ name: 'Sig Z', kind: 'signature', mode: 'type', text: 'Z' });
+      const sigX = tabA.save({ name: 'Sig X', kind: 'signature', mode: 'type', text: 'X' });
+      await flushMicrotasks();
+      tabB.reload();
+      await flushMicrotasks();
+
+      // Tab A hits quota on remove(x) -> enters finalizeIdbWrite. While first IDB RMW completes,
+      // Tab B writes Sig B to localStorage and quota frees up so finalizeIdbWrite writes reconciled
+      // to localStorage (:1011) and starts retireIdbMirror. Interrupt that retire with reload()!
+      rejectTabA = true;
+      let tabBId: string | null = null;
+      idb.state.onAfterWriteComplete = () => {
+        idb.state.onAfterWriteComplete = null;
+        const sigB = tabB.save({ name: 'Sig B', kind: 'signature', mode: 'type', text: 'B' });
+        tabBId = sigB.id;
+        // Quota frees up right before finalizeIdbWrite attempts backing.setItem(reconciledRaw).
+        rejectTabA = false;
+        idb.state.latencyMs = 30;
+        const origSet = backing.setItem.bind(backing);
+        let interrupted = false;
+        backing.setItem = (key, value) => {
+          origSet(key, value);
+          if (!interrupted && key === SIGNATURE_VAULT_STORAGE_KEY && !value.includes(sigX.id)) {
+            interrupted = true;
+            setTimeout(() => {
+              tabA.reload();
+            }, 10);
+          }
+        };
+      };
+
+      tabA.remove(sigX.id);
+      await new Promise((resolve) => setTimeout(resolve, 420));
+      idb.state.latencyMs = 0;
+
+      expect(tabBId).not.toBeNull();
+      const ids = tabA.getState().items.map((i) => i.id);
+      expect(ids).not.toContain(sigX.id);
+      expect(ids).toContain(sigZ.id);
+      expect(ids).toContain(tabBId!);
+      expect(await readVaultFromIndexedDb()).toBeNull();
+    } finally {
+      tabA.dispose();
+      tabB.dispose();
+    }
+  });
+
+  it('R6 Major (b): clear() in another tab during missing-record mergeRmw aborts instead of writing cleared signatures back into IDB (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    let rejectTabA = false;
+    const storageA: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: (key, value) => {
+        if (rejectTabA) throw new Error('QuotaExceededError');
+        backing.setItem(key, value);
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    const tabA = createSignatureVaultStore(storageA, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    const tabB = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+
+    try {
+      const init = tabA.save({ name: 'Initial', kind: 'signature', mode: 'type', text: 'Init' });
+      await flushMicrotasks();
+      tabB.reload();
+      await flushMicrotasks();
+
+      // Tab A hits quota. During its first IDB write, Tab B writes B to localStorage so Tab A
+      // enters the concurrent-localStorage mergeRmw path. Right before mergeRmw's transaction
+      // reads IDB, Tab B executes clear() (wiping localStorage and IDB).
+      rejectTabA = true;
+      let firstWriteDone = false;
+      idb.state.onAfterWriteComplete = () => {
+        if (firstWriteDone) return;
+        firstWriteDone = true;
+        idb.state.onAfterWriteComplete = null;
+        tabB.save({ name: 'Tab B Sig', kind: 'signature', mode: 'type', text: 'B' });
+        idb.state.onBeforeReadModifyWriteGet = () => {
+          idb.state.onBeforeReadModifyWriteGet = null;
+          // Simulate Tab B clear() landing while mergeRmw is executing (localStorage removed + IDB record gone).
+          backing.removeItem?.(SIGNATURE_VAULT_STORAGE_KEY);
+          idb.databases.get('openpdf-studio-vault')?.get('signatures')?.delete(SIGNATURE_VAULT_STORAGE_KEY);
+        };
+      };
+
+      const sigA = tabA.save({ name: 'Tab A Sig', kind: 'signature', mode: 'type', text: 'A' });
+      await flushMicrotasks();
+      await flushMicrotasks();
+
+      // mergeRmw must have aborted inside the transaction: neither Init, B, nor A may be written back to IDB.
+      expect(await readVaultFromIndexedDb()).toBeNull();
+      expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(false);
+      expect(tabA.getPersistError()).not.toBeNull();
+      expect(init.id).toBeTruthy();
+      expect(sigA.id).toBeTruthy();
+    } finally {
+      tabA.dispose();
+      tabB.dispose();
+    }
+  });
+
+  it('R6 Minor (c): open IDB handles close on versionchange, and permanently blocked deleteDatabase sets persistError without wedging idbQueue while still completing once unblocked (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    const quotaStorage: VaultStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: () => undefined,
+    };
+
+    const store = createSignatureVaultStore(quotaStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+
+    try {
+      // Part 1: Verify closeOnVersionChange closes an open handle held mid-transaction so deleteDatabase unblocks.
+      idb.state.pauseWrites = true;
+      store.save({ name: 'Paused Write', kind: 'signature', mode: 'type', text: 'Paused' });
+      await flushMicrotasks();
+      expect(idb.openConnections.get('openpdf-studio-vault')?.size).toBeGreaterThan(0);
+
+      // An external deleteDatabase triggers versionchange on the store's open DB handle -> handle closes automatically!
+      await clearVaultIndexedDb();
+      expect(idb.versionChangeCount).toBeGreaterThan(0);
+      expect(idb.closeOnVersionChangeCount).toBeGreaterThan(0);
+      expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+      idb.state.pauseWrites = false;
+      idb.flushPausedWrites();
+      await flushMicrotasks();
+
+      // Re-seed a signature in IDB.
+      store.save({ name: 'Blocked Clear Sig', kind: 'signature', mode: 'type', text: 'Blocked' });
+      await flushMicrotasks();
+      expect(idb.databases.has('openpdf-studio-vault')).toBe(true);
+
+      // Part 2: An uncooperative peer tab holds an open connection that ignores versionchange.
+      vi.useFakeTimers();
+      try {
+        const stuckPeer = idb.openExternalConnection('openpdf-studio-vault', {
+          ignoreVersionChange: true,
+        });
+
+        store.clear();
+        await vi.advanceTimersByTimeAsync(20);
+        // Still within the grace window: blocked, no error yet.
+        expect(idb.databases.has('openpdf-studio-vault')).toBe(true);
+
+        // Advance past the blocked-delete timeout: persistError must be set, AND idbQueue must not stay wedged.
+        await vi.advanceTimersByTimeAsync(2_500);
+        expect(store.getPersistError()).not.toBeNull();
+        expect(idb.databases.has('openpdf-studio-vault')).toBe(true);
+
+        // Enqueue a follow-up reload() while the delete is STILL blocked to prove idbQueue is NOT wedged:
+        // hydrateFromIndexedDb must actually execute and open IDB instead of hanging behind clear().
+        const opensBeforeReload = idb.openedNames.length;
+        store.reload();
+        await vi.advanceTimersByTimeAsync(20);
+        expect(idb.openedNames.length).toBeGreaterThan(opensBeforeReload);
+
+        // Once the stuck peer closes its connection, the still-running delete completes automatically!
+        stuckPeer.close();
+        await vi.advanceTimersByTimeAsync(50);
+
+        expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+        expect(store.getPersistError()).toBeNull();
+
+        // Subsequent save after unblock works cleanly (idbQueue is healthy and clear tombstone was cleared).
+        const afterUnblock = store.save({ name: 'After Unblock', kind: 'signature', mode: 'type', text: 'After' });
+        await vi.advanceTimersByTimeAsync(50);
+        expect(store.getState().items.map((i) => i.id)).toEqual([afterUnblock.id]);
+        expect((await readVaultFromIndexedDb())?.items.map((i) => i.id)).toEqual([afterUnblock.id]);
+      } finally {
+        vi.useRealTimers();
+      }
+    } finally {
+      store.dispose();
+    }
   });
 });
