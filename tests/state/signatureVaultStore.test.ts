@@ -36,6 +36,8 @@ function installFakeIndexedDb() {
   const databases = new Map<string, Map<string, Map<string, unknown>>>();
   const openConnections = new Map<string, Set<FakeConnection>>();
   const pendingDeleteWaiters = new Map<string, Array<() => void>>();
+  const activeBlockedDeletes = new Map<string, number>();
+  const pendingOpenWaiters = new Map<string, Array<() => void>>();
   const openedNames: string[] = [];
   const deletedNames: string[] = [];
   const transactions: Array<{ mode: string; ops: string[] }> = [];
@@ -73,6 +75,23 @@ function installFakeIndexedDb() {
       openConnections.set(name, set);
     }
     return set;
+  };
+
+  const beginBlockedDelete = (name: string) => {
+    activeBlockedDeletes.set(name, (activeBlockedDeletes.get(name) ?? 0) + 1);
+  };
+
+  const endBlockedDelete = (name: string) => {
+    const next = (activeBlockedDeletes.get(name) ?? 0) - 1;
+    if (next > 0) {
+      activeBlockedDeletes.set(name, next);
+      return;
+    }
+    activeBlockedDeletes.delete(name);
+    const waiters = pendingOpenWaiters.get(name);
+    if (!waiters || waiters.length === 0) return;
+    const ready = waiters.splice(0, waiters.length);
+    for (const run of ready) queueMicrotask(run);
   };
 
   const maybeUnblockDeletes = (name: string) => {
@@ -131,7 +150,7 @@ function installFakeIndexedDb() {
         onsuccess: null,
         onerror: null,
       };
-      schedule(() => {
+      const runOpen = () => {
         if (state.failOpen) {
           (req.onerror as (() => void) | null)?.();
           return;
@@ -264,6 +283,18 @@ function installFakeIndexedDb() {
           }
         }
         (req.onsuccess as (() => void) | null)?.();
+      };
+      schedule(() => {
+        if ((activeBlockedDeletes.get(name) ?? 0) > 0) {
+          let waiters = pendingOpenWaiters.get(name);
+          if (!waiters) {
+            waiters = [];
+            pendingOpenWaiters.set(name, waiters);
+          }
+          waiters.push(runOpen);
+          return;
+        }
+        runOpen();
       });
       return req;
     },
@@ -277,10 +308,16 @@ function installFakeIndexedDb() {
         }
         if (state.blockNextDelete) {
           state.blockNextDelete = false;
+          beginBlockedDelete(name);
           (req.onblocked as (() => void) | null)?.();
           blockedDeleteCallbacks.push(() => {
-            databases.delete(name);
-            (req.onsuccess as (() => void) | null)?.();
+            if (state.failDeletes) {
+              (req.onerror as (() => void) | null)?.();
+            } else {
+              databases.delete(name);
+              (req.onsuccess as (() => void) | null)?.();
+            }
+            endBlockedDelete(name);
           });
           return;
         }
@@ -297,6 +334,7 @@ function installFakeIndexedDb() {
         }
         const remaining = openConnections.get(name);
         if (remaining && remaining.size > 0) {
+          beginBlockedDelete(name);
           (req.onblocked as (() => void) | null)?.();
           let waiters = pendingDeleteWaiters.get(name);
           if (!waiters) {
@@ -304,8 +342,13 @@ function installFakeIndexedDb() {
             pendingDeleteWaiters.set(name, waiters);
           }
           waiters.push(() => {
-            databases.delete(name);
-            (req.onsuccess as (() => void) | null)?.();
+            if (state.failDeletes) {
+              (req.onerror as (() => void) | null)?.();
+            } else {
+              databases.delete(name);
+              (req.onsuccess as (() => void) | null)?.();
+            }
+            endBlockedDelete(name);
           });
           return;
         }
@@ -2441,12 +2484,14 @@ describe('signatureVaultStore', () => {
         expect(store.getPersistError()).not.toBeNull();
         expect(idb.databases.has('openpdf-studio-vault')).toBe(true);
 
-        // Enqueue a follow-up reload() while the delete is STILL blocked to prove idbQueue is NOT wedged:
-        // hydrateFromIndexedDb must actually execute and open IDB instead of hanging behind clear().
+        // Follow-up reload() while the delete is STILL blocked must NOT queue
+        // indexedDB.open() behind the blocked delete (which would wedge in real
+        // Chromium/Firefox) and must keep persistError visible.
         const opensBeforeReload = idb.openedNames.length;
         store.reload();
         await vi.advanceTimersByTimeAsync(20);
-        expect(idb.openedNames.length).toBeGreaterThan(opensBeforeReload);
+        expect(idb.openedNames.length).toBe(opensBeforeReload);
+        expect(store.getPersistError()).not.toBeNull();
 
         // Once the stuck peer closes its connection, the still-running delete completes automatically!
         stuckPeer.close();
@@ -2460,6 +2505,182 @@ describe('signatureVaultStore', () => {
         await vi.advanceTimersByTimeAsync(50);
         expect(store.getState().items.map((i) => i.id)).toEqual([afterUnblock.id]);
         expect((await readVaultFromIndexedDb())?.items.map((i) => i.id)).toEqual([afterUnblock.id]);
+      } finally {
+        vi.useRealTimers();
+      }
+    } finally {
+      store.dispose();
+    }
+  });
+
+  it('R7: save(y) during blocked deleteDatabase persists to localStorage, keeps persistError, survives reload, and recovers cleanly on unblock (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    const store = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    let reloadedStore: ReturnType<typeof createSignatureVaultStore> | null = null;
+
+    try {
+      const sigX = store.save({ name: 'Sig X', kind: 'signature', mode: 'type', text: 'X' });
+      await flushMicrotasks();
+      expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toContain(sigX.id);
+
+      vi.useFakeTimers();
+      try {
+        const stuckPeer = idb.openExternalConnection('openpdf-studio-vault', {
+          ignoreVersionChange: true,
+        });
+
+        // 1. clear() wipes localStorage, starts deleteDatabase(), and blocks past timeout -> persistError set.
+        store.clear();
+        await vi.advanceTimersByTimeAsync(2_500);
+        expect(store.getPersistError()).not.toBeNull();
+        expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toBeNull();
+        expect(idb.databases.has('openpdf-studio-vault')).toBe(true);
+
+        // 2. save(y) while deleteDatabase is STILL blocked must NOT queue indexedDB.open(),
+        // must keep persistError visible, and must persist y to localStorage immediately.
+        const opensBeforeSave = idb.openedNames.length;
+        const sigY = store.save({ name: 'Sig Y', kind: 'signature', mode: 'type', text: 'Y' });
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        expect(idb.openedNames.length).toBe(opensBeforeSave);
+        expect(store.getPersistError()).not.toBeNull();
+        expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toContain(sigY.id);
+        expect(store.getState().items.map((i) => i.id)).toEqual([sigY.id]);
+
+        // 3. reload() on the same store AND creating a fresh store (simulating page reload)
+        // while still blocked must preserve y, keep persistError, and never queue indexedDB.open().
+        const reloadResult = store.reload();
+        await vi.advanceTimersByTimeAsync(50);
+        expect(reloadResult.items.map((i) => i.id)).toEqual([sigY.id]);
+        expect(store.getPersistError()).not.toBeNull();
+        expect(idb.openedNames.length).toBe(opensBeforeSave);
+
+        reloadedStore = createSignatureVaultStore(backing, {
+          canPersist: () => true,
+          useIndexedDb: true,
+          listenToStorage: false,
+        });
+        await vi.advanceTimersByTimeAsync(50);
+        expect(reloadedStore.getState().items.map((i) => i.id)).toEqual([sigY.id]);
+        expect(reloadedStore.getPersistError()).not.toBeNull();
+        expect(idb.openedNames.length).toBe(opensBeforeSave);
+
+        // 4. Late unblock (onsuccess): deleteDatabase completes, blocked state clears,
+        // persistError clears, y stays intact, and follow-up saves work cleanly.
+        stuckPeer.close();
+        await vi.advanceTimersByTimeAsync(50);
+
+        expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+        expect(store.getPersistError()).toBeNull();
+        expect(reloadedStore.getPersistError()).toBeNull();
+        expect(store.getState().items.map((i) => i.id)).toEqual([sigY.id]);
+        expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toContain(sigY.id);
+
+        const sigZ = store.save({ name: 'Sig Z', kind: 'signature', mode: 'type', text: 'Z' });
+        await vi.advanceTimersByTimeAsync(50);
+        expect(store.getPersistError()).toBeNull();
+        expect(store.getState().items.map((i) => i.id)).toEqual([sigZ.id, sigY.id]);
+        expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toContain(sigZ.id);
+        expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toContain(sigY.id);
+      } finally {
+        vi.useRealTimers();
+      }
+    } finally {
+      reloadedStore?.dispose();
+      store.dispose();
+    }
+  });
+
+  it('R7: late deleteDatabase onerror clears blocked state and preserves save(y) without resurrecting cleared entries (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    const store = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+
+    try {
+      const sigX = store.save({ name: 'Sig X', kind: 'signature', mode: 'type', text: 'X' });
+      await flushMicrotasks();
+      await writeVaultToIndexedDb({ version: 1, items: [sigX] });
+
+      vi.useFakeTimers();
+      try {
+        const stuckPeer = idb.openExternalConnection('openpdf-studio-vault', {
+          ignoreVersionChange: true,
+        });
+
+        store.clear();
+        await vi.advanceTimersByTimeAsync(2_500);
+        expect(store.getPersistError()).not.toBeNull();
+
+        const opensBeforeSave = idb.openedNames.length;
+        const sigY = store.save({ name: 'Sig Y', kind: 'signature', mode: 'type', text: 'Y' });
+        await vi.advanceTimersByTimeAsync(50);
+        expect(idb.openedNames.length).toBe(opensBeforeSave);
+        expect(store.getPersistError()).not.toBeNull();
+        expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toContain(sigY.id);
+
+        // Late onerror on the blocked deleteDatabase: blocked state must clear and
+        // pending writes reconcile without resurrecting sigX.
+        idb.state.failDeletes = true;
+        stuckPeer.close();
+        await vi.advanceTimersByTimeAsync(50);
+        idb.state.failDeletes = false;
+
+        expect(store.getState().items.map((i) => i.id)).toEqual([sigY.id]);
+        expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toContain(sigY.id);
+        expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).not.toContain(sigX.id);
+        expect(await readVaultFromIndexedDb()).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    } finally {
+      store.dispose();
+    }
+  });
+
+  it('R7: synchronous save(y) immediately after clear() before onblocked fires still flushes y to localStorage once clear blocks (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    const store = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+
+    try {
+      store.save({ name: 'Sig X', kind: 'signature', mode: 'type', text: 'X' });
+      await flushMicrotasks();
+
+      vi.useFakeTimers();
+      try {
+        const stuckPeer = idb.openExternalConnection('openpdf-studio-vault', {
+          ignoreVersionChange: true,
+        });
+
+        const opensBefore = idb.openedNames.length;
+        store.clear();
+        const sigY = store.save({ name: 'Sig Y', kind: 'signature', mode: 'type', text: 'Y' });
+        await vi.advanceTimersByTimeAsync(2_500);
+
+        expect(idb.openedNames.length).toBe(opensBefore);
+        expect(store.getPersistError()).not.toBeNull();
+        expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toContain(sigY.id);
+
+        stuckPeer.close();
+        await vi.advanceTimersByTimeAsync(50);
+
+        expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+        expect(store.getPersistError()).toBeNull();
+        expect(store.getState().items.map((i) => i.id)).toEqual([sigY.id]);
+        expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toContain(sigY.id);
       } finally {
         vi.useRealTimers();
       }
