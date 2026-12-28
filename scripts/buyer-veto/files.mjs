@@ -137,7 +137,7 @@ export async function counter(report, { browser, base, sample }) {
     });
     await page.waitForSelector('.sheet__canvas');
 
-    await report.check('the counter of the export survives a reload of the page', async () => {
+    await report.check('the counter of the export stays in memory when keeping is off', async () => {
       const first = await downloadFrom(page, () =>
         page.getByRole('button', { name: 'Export document' }).click(),
       );
@@ -145,6 +145,10 @@ export async function counter(report, { browser, base, sample }) {
 
       await page.reload({ waitUntil: 'networkidle' });
       await page.waitForSelector('[data-testid="empty-state"]');
+      const persisted = await page.evaluate(() => window.localStorage.getItem('openpdf-studio-export-count'));
+      if (persisted !== null) {
+        throw new Error(`the export counter persisted in localStorage while keeping was off: ${persisted}`);
+      }
       await page.setInputFiles('.toolbar input[type="file"]', {
         name: 'report.pdf',
         mimeType: 'application/pdf',
@@ -155,6 +159,40 @@ export async function counter(report, { browser, base, sample }) {
         page.getByRole('button', { name: 'Export document' }).click(),
       );
       const secondName = second.suggestedFilename();
+      if (secondName !== firstName || secondName !== 'report-edited.pdf') {
+        throw new Error(
+          `expected "${firstName}" ("report-edited.pdf") after reload with keeping off, got "${secondName}".`,
+        );
+      }
+    });
+
+    await report.check('the counter of the export survives a reload of the page when keeping is on', async () => {
+      const keptPage = await context.newPage();
+      await keptPage.goto(base, { waitUntil: 'networkidle' });
+      await keptPage.getByRole('switch', { name: 'Keep unsaved work in this browser' }).click();
+      await keptPage.setInputFiles('.toolbar input[type="file"]', {
+        name: 'report.pdf',
+        mimeType: 'application/pdf',
+        buffer: sample,
+      });
+      await keptPage.waitForSelector('.sheet__canvas');
+      const first = await downloadFrom(keptPage, () =>
+        keptPage.getByRole('button', { name: 'Export document' }).click(),
+      );
+      const firstName = first.suggestedFilename();
+
+      await keptPage.reload({ waitUntil: 'networkidle' });
+      await keptPage.waitForSelector('[data-testid="empty-state"]');
+      await keptPage.setInputFiles('.toolbar input[type="file"]', {
+        name: 'report.pdf',
+        mimeType: 'application/pdf',
+        buffer: sample,
+      });
+      await keptPage.waitForSelector('.sheet__canvas');
+      const second = await downloadFrom(keptPage, () =>
+        keptPage.getByRole('button', { name: 'Export document' }).click(),
+      );
+      const secondName = second.suggestedFilename();
       if (secondName === firstName) {
         throw new Error(
           `the second export of the same document is named "${secondName}" and carries no counter of its own.`,
@@ -163,6 +201,7 @@ export async function counter(report, { browser, base, sample }) {
       if (secondName !== 'report-edited-2.pdf') {
         throw new Error(`the second export of the same document is named "${secondName}".`);
       }
+      await keptPage.close();
     });
   } finally {
     await context.close();
