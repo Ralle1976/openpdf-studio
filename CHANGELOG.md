@@ -105,15 +105,21 @@ cut on a tree that holds them.
     `tests/state/keepSwitch.test.ts`, `tests/ui/keepSwitch.test.tsx`): added
     read-modify-write against `localStorage` and single-transaction `readwrite`
     RMW against the IndexedDB fallback on every vault mutation (`save`,
-    `rename`, `remove`, `setDefault`), tracked pending creates, edits,
-    deletion tombstones, and default selections until persistence is confirmed
-    (preventing rollbacks on `QuotaExceededError` or during async IDB writes
-    while discarding edits to entries deleted in another tab), distinguished
-    confirmed-empty IndexedDB from read errors during hydration, checked
-    IndexedDB on `reload()` even with pending local operations, preserved
-    concurrent `localStorage` writes on IDB fallback, ensured `Keeper.turnOn()`
-    persists `'on'` before reloading the vault, and subscribed to cross-tab
-    `storage` events plus feature-guarded `BroadcastChannel` notifications.
+    `rename`, `remove`, `setDefault`) without out-of-transaction
+    `deleteDatabase` races on empty vaults, tracked pending creates, edits,
+    deletion tombstones, clear tombstones, and default selections until
+    persistence is confirmed (preventing rollbacks on `QuotaExceededError` or
+    during async IDB writes while discarding edits to entries deleted in
+    another tab), executed `clear()` unconditionally in FIFO queue order so
+    follow-up mutations or reloads never skip wiping IndexedDB, distinguished
+    confirmed-empty IndexedDB from read errors during hydration (keeping
+    pending operations and reporting read errors without shadowing an
+    unreadable IDB vault), reconciled unhydrated commits and concurrent
+    `localStorage` writes during IDB fallback before removing `localStorage`,
+    checked IndexedDB on `reload()` even with pending local operations, ensured
+    `Keeper.turnOn()` persists `'on'` before reloading the vault, and
+    subscribed to cross-tab `storage` events plus feature-guarded
+    `BroadcastChannel` notifications.
 
 - **Security Hardening Batch (#54–#63)** (`src/ui/Workbench.tsx`,
   `src/ui/KeepSwitch.tsx`, `src/ui/EmptyState.tsx`, `src/state/actions.ts`,

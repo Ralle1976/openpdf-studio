@@ -31,11 +31,13 @@ function installFakeIndexedDb() {
   const openedNames: string[] = [];
   const deletedNames: string[] = [];
   const transactions: Array<{ mode: string; ops: string[] }> = [];
+  let abortedUpgrades = 0;
   const state = {
     failReads: false,
     failWrites: false,
     pauseWrites: false,
     onBeforeWriteComplete: null as (() => void) | null,
+    onAfterWriteComplete: null as (() => void) | null,
   };
   const pausedWriteCallbacks: Array<() => void> = [];
 
@@ -47,7 +49,13 @@ function installFakeIndexedDb() {
   const fakeIdb = {
     open(name: string) {
       openedNames.push(name);
-      const req: Record<string, unknown> = { result: null, onupgradeneeded: null, onsuccess: null, onerror: null };
+      const req: Record<string, unknown> = {
+        result: null,
+        transaction: null,
+        onupgradeneeded: null,
+        onsuccess: null,
+        onerror: null,
+      };
       queueMicrotask(() => {
         let stores = databases.get(name);
         const needsUpgrade = !stores;
@@ -75,6 +83,7 @@ function installFakeIndexedDb() {
                 state.onBeforeWriteComplete?.();
                 commitAction();
                 (tx.oncomplete as (() => void) | null)?.();
+                state.onAfterWriteComplete?.();
               };
               if (state.pauseWrites) {
                 pausedWriteCallbacks.push(finish);
@@ -135,7 +144,22 @@ function installFakeIndexedDb() {
           },
         };
         req.result = db;
-        if (needsUpgrade) (req.onupgradeneeded as (() => void) | null)?.();
+        if (needsUpgrade) {
+          let upgradeAborted = false;
+          req.transaction = {
+            abort: () => {
+              upgradeAborted = true;
+              abortedUpgrades += 1;
+              databases.delete(name);
+            },
+          };
+          (req.onupgradeneeded as (() => void) | null)?.();
+          req.transaction = null;
+          if (upgradeAborted) {
+            (req.onerror as (() => void) | null)?.();
+            return;
+          }
+        }
         (req.onsuccess as (() => void) | null)?.();
       });
       return req;
@@ -150,7 +174,17 @@ function installFakeIndexedDb() {
   };
 
   vi.stubGlobal('indexedDB', fakeIdb);
-  return { databases, openedNames, deletedNames, transactions, state, flushPausedWrites };
+  return {
+    databases,
+    openedNames,
+    deletedNames,
+    transactions,
+    get abortedUpgrades() {
+      return abortedUpgrades;
+    },
+    state,
+    flushPausedWrites,
+  };
 }
 
 function installFakeBroadcastChannel() {
@@ -547,10 +581,13 @@ describe('signatureVaultStore', () => {
     await flushMicrotasks();
     expect(afterDelete.getState().items.map((x) => x.name)).toEqual(['IDB Sig Renamed']);
 
-    // Removing the final item while localStorage is full clears IDB too.
+    // Removing the final item while localStorage is full deletes the IDB record atomically
+    // without calling deleteDatabase outside the transaction (M4).
+    const deletesBeforeFinalRemove = idb.deletedNames.length;
     afterDelete.remove(second.id);
     await flushMicrotasks();
-    expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+    expect(await readVaultFromIndexedDb()).toBeNull();
+    expect(idb.deletedNames.length).toBe(deletesBeforeFinalRemove);
     expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(false);
   });
 
@@ -1117,7 +1154,7 @@ describe('signatureVaultStore', () => {
     expect(fresh.getState().items.map((x) => x.id)).toContain(idbSig.id);
   });
 
-  it('M2: does not blindly remove localStorage on IDB success if another tab wrote to localStorage meanwhile (#53)', async () => {
+  it('M2 / B1: reconciles concurrent localStorage writes during IDB fallback so A, B, and follow-up C all survive under full quota (#53)', async () => {
     const idb = installFakeIndexedDb();
     const backing = makeMemoryStorage();
     let rejectTabA = false;
@@ -1145,7 +1182,7 @@ describe('signatureVaultStore', () => {
     await flushMicrotasks();
 
     // localStorage refuses Tab A's next write; while Tab A's IDB write is in flight,
-    // Tab B writes a new signature directly to localStorage.
+    // Tab B writes B directly to localStorage.
     rejectTabA = true;
     let tabBWrote: string | null = null;
     idb.state.onBeforeWriteComplete = () => {
@@ -1154,19 +1191,326 @@ describe('signatureVaultStore', () => {
       tabBWrote = fromB.id;
     };
 
-    tabA.save({ name: 'Tab A IDB', kind: 'signature', mode: 'type', text: 'A' });
+    const sigA = tabA.save({ name: 'Tab A IDB', kind: 'signature', mode: 'type', text: 'A' });
     await flushMicrotasks();
 
     expect(tabBWrote).not.toBeNull();
-    // Tab B's concurrent localStorage write MUST NOT have been deleted by Tab A's IDB fallback.
-    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(true);
-    const localAfter = createSignatureVaultStore(backing, {
+    // Reload right after A + concurrent B must see Init, A, AND B (no dual-store divergence).
+    const midReload = createSignatureVaultStore(storageA, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    await flushMicrotasks();
+    const midIds = midReload.getState().items.map((x) => x.id);
+    expect(midIds).toContain(initial.id);
+    expect(midIds).toContain(sigA.id);
+    expect(midIds).toContain(tabBWrote!);
+
+    // Follow-up mutation C while quota is STILL full must keep Init, A, B, AND C.
+    const sigC = tabA.save({ name: 'Follow-up C', kind: 'signature', mode: 'type', text: 'C' });
+    await flushMicrotasks();
+    expect(tabA.getPersistError()).toBeNull();
+
+    const finalReload = createSignatureVaultStore(storageA, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    await flushMicrotasks();
+    const finalIds = finalReload.getState().items.map((x) => x.id);
+    expect(finalIds).toContain(initial.id);
+    expect(finalIds).toContain(sigA.id);
+    expect(finalIds).toContain(tabBWrote!);
+    expect(finalIds).toContain(sigC.id);
+  });
+
+  it('B1 (repeated concurrent writes): keeps localStorage, pendingOps, and persistError until divergence resolves (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    let rejectTabA = false;
+    const storageA: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: (key, value) => {
+        if (rejectTabA) throw new Error('QuotaExceededError');
+        backing.setItem(key, value);
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    const tabA = createSignatureVaultStore(storageA, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    const tabB = createSignatureVaultStore(backing, {
       canPersist: () => true,
       useIndexedDb: false,
       listenToStorage: false,
-    }).getState();
-    expect(localAfter.items.map((x) => x.id)).toContain(initial.id);
-    expect(localAfter.items.map((x) => x.id)).toContain(tabBWrote!);
+    });
+
+    const initial = tabA.save({ name: 'Initial', kind: 'signature', mode: 'type', text: 'Init' });
+    await flushMicrotasks();
+
+    // Tab B writes twice: once during RMW #1 and again during RMW #2.
+    rejectTabA = true;
+    const tabBIds: string[] = [];
+    idb.state.onBeforeWriteComplete = () => {
+      if (tabBIds.length < 2) {
+        const idx = tabBIds.length + 1;
+        const fromB = tabB.save({ name: `Tab B ${idx}`, kind: 'signature', mode: 'type', text: `B${idx}` });
+        tabBIds.push(fromB.id);
+      } else {
+        idb.state.onBeforeWriteComplete = null;
+      }
+    };
+
+    const sigA = tabA.save({ name: 'Tab A', kind: 'signature', mode: 'type', text: 'A' });
+    await flushMicrotasks();
+
+    // While localStorage keeps racing, Tab A must NOT delete localStorage or clear persistError.
+    expect(tabBIds).toHaveLength(2);
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(true);
+    expect(tabA.getPersistError()).toBe('QuotaExceededError');
+
+    // Once Tab B stops racing, follow-up mutation C under full quota reconciles every entry.
+    idb.state.onBeforeWriteComplete = null;
+    const sigC = tabA.save({ name: 'Tab A C', kind: 'signature', mode: 'type', text: 'C' });
+    await flushMicrotasks();
+    expect(tabA.getPersistError()).toBeNull();
+
+    const fresh = createSignatureVaultStore(storageA, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    await flushMicrotasks();
+    const ids = fresh.getState().items.map((x) => x.id);
+    expect(ids).toContain(initial.id);
+    expect(ids).toContain(sigA.id);
+    expect(ids).toContain(tabBIds[0]!);
+    expect(ids).toContain(tabBIds[1]!);
+    expect(ids).toContain(sigC.id);
+  });
+
+  it('B2 (privacy): clear() while an IDB write is paused is never skipped by follow-up save() or reload() (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    const quotaStorage: VaultStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: () => undefined,
+    };
+
+    // Case 1: save(Old) paused -> clear() -> save(New) -> Old must never return.
+    const store1 = createSignatureVaultStore(quotaStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    await flushMicrotasks();
+
+    idb.state.pauseWrites = true;
+    const oldSig = store1.save({ name: 'Cleared Secret', kind: 'signature', mode: 'type', text: 'Secret' });
+    await flushMicrotasks();
+    store1.clear();
+    const newSig = store1.save({ name: 'Fresh Sig', kind: 'signature', mode: 'type', text: 'Fresh' });
+
+    idb.state.pauseWrites = false;
+    idb.flushPausedWrites();
+    await flushMicrotasks();
+    idb.flushPausedWrites();
+    await flushMicrotasks();
+
+    expect(store1.getState().items.map((x) => x.id)).toEqual([newSig.id]);
+    const direct1 = await readVaultFromIndexedDb();
+    expect(direct1?.items.map((x) => x.id)).toEqual([newSig.id]);
+    expect(direct1?.items.map((x) => x.id)).not.toContain(oldSig.id);
+
+    // Case 2: save(Old2) paused -> clear() -> reload() -> Old2 must never return.
+    idb.state.pauseWrites = true;
+    store1.save({ name: 'Cleared Secret 2', kind: 'signature', mode: 'type', text: 'Secret 2' });
+    await flushMicrotasks();
+    store1.clear();
+    store1.reload();
+
+    idb.state.pauseWrites = false;
+    idb.flushPausedWrites();
+    await flushMicrotasks();
+    idb.flushPausedWrites();
+    await flushMicrotasks();
+
+    expect(store1.getState().items).toEqual([]);
+    expect(await readVaultFromIndexedDb()).toBeNull();
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+  });
+
+  it('B3: hydrateFromIndexedDb read error with pending create keeps pending ops, reports error, and never shadows a foreign IDB vault (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    const quotaStorage: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    // Tab A starts with Keeping OFF and creates a RAM signature (pending create).
+    let keepingA = false;
+    const tabA = createSignatureVaultStore(backing, {
+      canPersist: () => keepingA,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    await flushMicrotasks();
+    const ramSig = tabA.save({ name: 'Tab A RAM', kind: 'signature', mode: 'type', text: 'RAM' });
+
+    // Tab B holds a foreign vault in IndexedDB (localStorage stays empty).
+    const tabB = createSignatureVaultStore(quotaStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    const foreignSig = tabB.save({ name: 'Foreign IDB', kind: 'signature', mode: 'type', text: 'Foreign' });
+    await flushMicrotasks();
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(false);
+
+    // Transient IDB read error when Tab A turns Keeping ON and reloads:
+    // MUST NOT write only ramSig to localStorage (which would shadow & wipe foreignSig).
+    idb.state.failReads = true;
+    keepingA = true;
+    tabA.reload();
+    await flushMicrotasks();
+
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(false);
+    expect(tabA.getPersistError()).not.toBeNull();
+    expect(tabA.getState().items.map((x) => x.id)).toEqual([ramSig.id]);
+
+    // Once IDB recovers, retry merges both ramSig and foreignSig without losing either.
+    idb.state.failReads = false;
+    tabA.reload();
+    await flushMicrotasks();
+
+    expect(tabA.getPersistError()).toBeNull();
+    const ids = tabA.getState().items.map((x) => x.id);
+    expect(ids).toContain(ramSig.id);
+    expect(ids).toContain(foreignSig.id);
+
+    const fresh = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    await flushMicrotasks();
+    expect(fresh.getState().items.map((x) => x.id)).toContain(ramSig.id);
+    expect(fresh.getState().items.map((x) => x.id)).toContain(foreignSig.id);
+  });
+
+  it('M4: removing the last IDB entry deletes only the key inside the transaction and never races deleteDatabase against a peer tab (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    const quotaStorage: VaultStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: () => undefined,
+    };
+
+    const tabA = createSignatureVaultStore(quotaStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    const only = tabA.save({ name: 'Only Sig', kind: 'signature', mode: 'type', text: 'Only' });
+    await flushMicrotasks();
+
+    // Immediately after Tab A's delete transaction commits, Tab B writes a brand-new signature.
+    // An out-of-transaction deleteDatabase() would wipe Tab B's new signature.
+    const tabB = createSignatureVaultStore(quotaStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    await flushMicrotasks();
+
+    let peerSigId: string | null = null;
+    const deletesBefore = idb.deletedNames.length;
+    idb.state.onAfterWriteComplete = () => {
+      idb.state.onAfterWriteComplete = null;
+      const peer = tabB.save({ name: 'Peer New Sig', kind: 'signature', mode: 'type', text: 'Peer' });
+      peerSigId = peer.id;
+    };
+
+    tabA.remove(only.id);
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    expect(peerSigId).not.toBeNull();
+    expect(idb.deletedNames.length).toBe(deletesBefore);
+    const direct = await readVaultFromIndexedDb();
+    expect(direct?.items.map((x) => x.id)).toEqual([peerSigId!]);
+  });
+
+  it('M5: commit() after failed hydration reconciles with IndexedDB instead of blindly overwriting localStorage and wiping IDB (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    const quotaStorage: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    // Tab B persists a foreign vault in IndexedDB while localStorage is empty.
+    const tabB = createSignatureVaultStore(quotaStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    const foreignSig = tabB.save({ name: 'Foreign Vault', kind: 'signature', mode: 'type', text: 'Foreign' });
+    await flushMicrotasks();
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(false);
+
+    // Tab A starts while IDB reads fail transiently, so initial hydration fails.
+    idb.state.failReads = true;
+    const tabA = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    await flushMicrotasks();
+    expect(tabA.getState().items).toEqual([]);
+
+    // IDB recovers and Tab A saves a small signature that fits in localStorage.
+    // commit() must NOT blindly wipe IDB before reconciling Foreign Vault.
+    idb.state.failReads = false;
+    const localSig = tabA.save({ name: 'Local Sig', kind: 'signature', mode: 'type', text: 'Local' });
+    await flushMicrotasks();
+
+    const idsA = tabA.getState().items.map((x) => x.id);
+    expect(idsA).toContain(localSig.id);
+    expect(idsA).toContain(foreignSig.id);
+
+    const fresh = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    await flushMicrotasks();
+    expect(fresh.getState().items.map((x) => x.id)).toContain(localSig.id);
+    expect(fresh.getState().items.map((x) => x.id)).toContain(foreignSig.id);
+  });
+
+  it('aborts the upgrade transaction when reading a non-existent IndexedDB so no empty database is created', async () => {
+    const idb = installFakeIndexedDb();
+    const result = await readVaultFromIndexedDb();
+    expect(result).toBeNull();
+    expect(idb.abortedUpgrades).toBe(1);
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+    expect(idb.deletedNames).toEqual([]);
   });
 
   it('works cleanly when BroadcastChannel is unavailable (feature-guarded Chrome 80+ fallback)', () => {
