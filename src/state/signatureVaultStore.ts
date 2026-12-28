@@ -14,6 +14,7 @@ import {
   renameSignature,
   serializeSignatureVault,
   setDefaultSignature,
+  SIGNATURE_VAULT_CAP,
   upsertSignature,
 } from '../core/signatureVault';
 import type {
@@ -202,6 +203,38 @@ export async function clearVaultIndexedDb(): Promise<void> {
   });
 }
 
+function mergeUnpersisted(
+  base: SignatureVaultData,
+  pending: readonly SavedSignature[],
+): SignatureVaultData {
+  if (pending.length === 0) return base;
+  const pendingIds = new Set(pending.map((item) => item.id));
+  const baseKept = base.items.filter((item) => !pendingIds.has(item.id));
+  const seenDefaultKinds = new Set(baseKept.filter((item) => item.isDefault).map((item) => item.kind));
+  const adjustedPending = pending.map((item) => {
+    if (!item.isDefault) return item;
+    if (seenDefaultKinds.has(item.kind)) return { ...item, isDefault: false };
+    seenDefaultKinds.add(item.kind);
+    return item;
+  });
+  const combined = [...adjustedPending, ...baseKept];
+  while (combined.length > SIGNATURE_VAULT_CAP) {
+    let evictIdx = -1;
+    let oldestTs = Infinity;
+    for (let i = 0; i < combined.length; i += 1) {
+      const candidate = combined[i]!;
+      if (pendingIds.has(candidate.id) || candidate.isDefault) continue;
+      if (candidate.updatedAt < oldestTs) {
+        oldestTs = candidate.updatedAt;
+        evictIdx = i;
+      }
+    }
+    if (evictIdx === -1) evictIdx = combined.length - 1;
+    combined.splice(evictIdx, 1);
+  }
+  return { version: base.version, items: combined };
+}
+
 function removeFromStorage(storage: VaultStorage | null): void {
   if (!storage) return;
   try {
@@ -233,11 +266,15 @@ export function createSignatureVaultStore(
   let persistError: string | null = null;
   let mutationSeq = 0;
   let idbBacked = false;
+  const unpersistedIds = new Set<string>();
   const listeners = new Set<() => void>();
 
   const emit = () => {
     for (const listener of listeners) listener();
   };
+
+  const unpersistedItems = (): SavedSignature[] =>
+    unpersistedIds.size === 0 ? [] : state.items.filter((item) => unpersistedIds.has(item.id));
 
   const hydrateFromIndexedDb = (seq: number) => {
     if (!useIndexedDb || typeof indexedDB === 'undefined') return;
@@ -246,9 +283,14 @@ export function createSignatureVaultStore(
       const fromIdb = await readVaultFromIndexedDb();
       if (seq !== mutationSeq || !canPersist()) return;
       if (fromIdb && fromIdb.items.length > 0) {
-        idbBacked = true;
-        state = fromIdb;
-        emit();
+        const pending = unpersistedItems();
+        if (pending.length > 0) {
+          commit(mergeUnpersisted(fromIdb, pending));
+        } else {
+          idbBacked = true;
+          state = fromIdb;
+          emit();
+        }
       }
     });
   };
@@ -267,25 +309,33 @@ export function createSignatureVaultStore(
 
   /**
    * Re-reads the backing storage before a mutating write (read-modify-write)
-   * so deletions or edits committed by another tab are never overwritten with
-   * stale in-memory state.
+   * and merges only locally unpersisted entries, so signatures deleted in
+   * another tab are never resurrected even after a prior `persistError`.
    */
   const readLatest = (): { data: SignatureVaultData; changed: boolean } => {
-    if (!backing || !canPersist() || persistError !== null) {
+    if (!backing || !canPersist()) {
       return { data: state, changed: false };
     }
     const read = readFromStorage(backing);
     if (!read.ok) return { data: state, changed: false };
     if (!read.present && idbBacked) return { data: state, changed: false };
     if (read.present) idbBacked = false;
-    const changed = serializeSignatureVault(read.vault) !== serializeSignatureVault(state);
-    return { data: changed ? read.vault : state, changed };
+    const merged = mergeUnpersisted(read.vault, unpersistedItems());
+    const changed = serializeSignatureVault(merged) !== serializeSignatureVault(state);
+    return { data: changed ? merged : state, changed };
   };
 
-  const commit = (next: SignatureVaultData) => {
+  const commit = (next: SignatureVaultData, addedUnpersistedId?: string) => {
     mutationSeq += 1;
     const seq = mutationSeq;
     state = next;
+    if (addedUnpersistedId) unpersistedIds.add(addedUnpersistedId);
+    if (unpersistedIds.size > 0) {
+      const presentIds = new Set(next.items.map((item) => item.id));
+      for (const id of unpersistedIds) {
+        if (!presentIds.has(id)) unpersistedIds.delete(id);
+      }
+    }
     persistError = null;
     if (canPersist()) {
       let wroteLocal = false;
@@ -299,6 +349,7 @@ export function createSignatureVaultStore(
       }
       if (wroteLocal) {
         idbBacked = false;
+        unpersistedIds.clear();
         // Drop any older IndexedDB mirror so deleted signatures cannot return on reload.
         if (useIndexedDb && typeof indexedDB !== 'undefined') {
           enqueueIdb(async () => {
@@ -313,6 +364,7 @@ export function createSignatureVaultStore(
             await clearVaultIndexedDb();
             if (seq !== mutationSeq || !canPersist()) return;
             idbBacked = false;
+            unpersistedIds.clear();
             removeFromStorage(backing);
             persistError = null;
             emit();
@@ -323,6 +375,7 @@ export function createSignatureVaultStore(
           if (ok) {
             // Remove the stale localStorage copy so reloads hydrate the newer IndexedDB state.
             idbBacked = true;
+            unpersistedIds.clear();
             removeFromStorage(backing);
             persistError = null;
             emit();
@@ -341,7 +394,20 @@ export function createSignatureVaultStore(
     const seq = mutationSeq;
     if (canPersist()) {
       const local = readFromStorage(backing);
-      const changed = serializeSignatureVault(local.vault) !== serializeSignatureVault(state);
+      const pending = unpersistedItems();
+      if (pending.length > 0) {
+        const base = !local.present && idbBacked ? state : local.vault;
+        if (local.present) idbBacked = false;
+        commit(mergeUnpersisted(base, pending));
+        return state;
+      }
+      if (!local.present && idbBacked) {
+        hydrateFromIndexedDb(seq);
+        return state;
+      }
+      const changed =
+        serializeSignatureVault(local.vault) !== serializeSignatureVault(state) ||
+        persistError !== null;
       persistError = null;
       if (local.present) idbBacked = false;
       if (changed) {
@@ -351,11 +417,13 @@ export function createSignatureVaultStore(
       if (!local.present) hydrateFromIndexedDb(seq);
     } else {
       const hadItems = state.items.length > 0;
+      const hadError = persistError !== null;
       idbBacked = false;
+      unpersistedIds.clear();
       persistError = null;
       removeFromStorage(backing);
       if (useIndexedDb) enqueueIdb(() => clearVaultIndexedDb());
-      if (hadItems) {
+      if (hadItems || hadError) {
         state = createEmptyVault();
         emit();
       }
@@ -397,8 +465,12 @@ export function createSignatureVaultStore(
     },
     save: (input, now) => {
       const { data: base } = readLatest();
+      const existedInStorage =
+        input.id !== undefined &&
+        base.items.some((item) => item.id === input.id) &&
+        !unpersistedIds.has(input.id);
       const { vault, saved } = upsertSignature(base, input, now);
-      commit(vault);
+      commit(vault, existedInStorage ? undefined : saved.id);
       return saved;
     },
     rename: (id, name, now) => {
@@ -434,6 +506,7 @@ export function createSignatureVaultStore(
     clear: () => {
       mutationSeq += 1;
       idbBacked = false;
+      unpersistedIds.clear();
       state = createEmptyVault();
       persistError = null;
       if (backing) {

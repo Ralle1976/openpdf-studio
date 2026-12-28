@@ -454,4 +454,222 @@ describe('signatureVaultStore', () => {
     expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
     expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(false);
   });
+
+  it('preserves and persists RAM signatures when Keeping switches OFF -> ON without resurrecting deleted ones (#53)', () => {
+    const storage = makeMemoryStorage();
+    let keepingOn = false;
+    const store = createSignatureVaultStore(storage, {
+      canPersist: () => keepingOn,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+
+    const ramSig = store.save({
+      name: 'RAM Signature',
+      kind: 'signature',
+      mode: 'type',
+      text: 'RAM Signature',
+    });
+    expect(store.getState().items.map((x) => x.name)).toEqual(['RAM Signature']);
+    expect(storage.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(false);
+
+    // Another tab turns Keeping ON and stores an existing signature first.
+    keepingOn = true;
+    const otherTab = createSignatureVaultStore(storage, {
+      canPersist: () => keepingOn,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+    const otherSig = otherTab.save({
+      name: 'Other Tab Sig',
+      kind: 'signature',
+      mode: 'type',
+      text: 'Other Tab Sig',
+    });
+
+    // Reloading on OFF -> ON must keep RAM Signature, merge Other Tab Sig, and persist both.
+    store.reload();
+    expect(store.getState().items.map((x) => x.id)).toContain(ramSig.id);
+    expect(store.getState().items.map((x) => x.id)).toContain(otherSig.id);
+    expect(store.getPersistError()).toBeNull();
+
+    const persisted = createSignatureVaultStore(storage, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+    expect(persisted.getState().items.map((x) => x.id)).toContain(ramSig.id);
+    expect(persisted.getState().items.map((x) => x.id)).toContain(otherSig.id);
+    // Exactly one default of kind 'signature' after merge.
+    expect(persisted.getState().items.filter((x) => x.isDefault)).toHaveLength(1);
+
+    // Once persisted, deleting ramSig in another tab must NOT resurrect it on reload.
+    otherTab.remove(ramSig.id);
+    store.reload();
+    expect(store.getState().items.map((x) => x.id)).toEqual([otherSig.id]);
+  });
+
+  it('preserves and persists RAM signatures on cross-tab storage event when Keeping turns ON (#53)', () => {
+    // Tab B starts with Keeping OFF and saves a signature in RAM.
+    const tabB = createSignatureVaultStore(window.localStorage, {
+      canPersist: isKeepingEnabled,
+      useIndexedDb: false,
+    });
+
+    try {
+      const ramSig = tabB.save({
+        name: 'Tab B RAM',
+        kind: 'signature',
+        mode: 'type',
+        text: 'Tab B RAM',
+      });
+      expect(window.localStorage.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toBeNull();
+
+      // Tab A turns Keeping ON and writes its own signature.
+      window.localStorage.setItem(KEEP_SETTING_KEY, 'on');
+      const tabA = createSignatureVaultStore(window.localStorage, {
+        canPersist: isKeepingEnabled,
+        useIndexedDb: false,
+      });
+      try {
+        const tabASig = tabA.save({
+          name: 'Tab A Stored',
+          kind: 'signature',
+          mode: 'type',
+          text: 'Tab A Stored',
+        });
+
+        // Browser delivers the Keeping storage event to Tab B.
+        window.dispatchEvent(
+          new StorageEvent('storage', {
+            key: KEEP_SETTING_KEY,
+            newValue: 'on',
+          }),
+        );
+
+        expect(tabB.getState().items.map((x) => x.id)).toContain(ramSig.id);
+        expect(tabB.getState().items.map((x) => x.id)).toContain(tabASig.id);
+
+        // Fresh reader sees both persisted in localStorage.
+        const fresh = createSignatureVaultStore(window.localStorage, {
+          canPersist: isKeepingEnabled,
+          useIndexedDb: false,
+          listenToStorage: false,
+        });
+        expect(fresh.getState().items.map((x) => x.id)).toContain(ramSig.id);
+        expect(fresh.getState().items.map((x) => x.id)).toContain(tabASig.id);
+      } finally {
+        tabA.dispose();
+      }
+    } finally {
+      tabB.dispose();
+    }
+  });
+
+  it('retains unpersisted RAM signatures and persistError across reload on QuotaExceededError, and merges cleanly on recovery (#53)', () => {
+    const backing = makeMemoryStorage();
+    let rejectWrites = false;
+    const flakyStorage: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: (key, value) => {
+        if (rejectWrites) throw new Error('QuotaExceededError');
+        backing.setItem(key, value);
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    const tabA = createSignatureVaultStore(flakyStorage, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+    const tabB = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+
+    const shared = tabA.save({ name: 'Shared', kind: 'signature', mode: 'type', text: 'Shared' });
+
+    // Storage hits quota in Tab A while saving a new signature.
+    rejectWrites = true;
+    const unsaved = tabA.save({ name: 'Unsaved RAM', kind: 'signature', mode: 'type', text: 'Unsaved RAM' });
+    expect(tabA.getPersistError()).toBe('QuotaExceededError');
+    expect(tabA.getState().items.map((x) => x.id)).toEqual([unsaved.id, shared.id]);
+
+    // Meanwhile Tab B deletes "Shared" and writes "From Tab B".
+    tabB.remove(shared.id);
+    const fromB = tabB.save({ name: 'From Tab B', kind: 'signature', mode: 'type', text: 'From Tab B' });
+
+    // Reload while quota is STILL exceeded: keeps Unsaved RAM, drops deleted Shared, keeps persistError.
+    tabA.reload();
+    expect(tabA.getState().items.map((x) => x.id)).toContain(unsaved.id);
+    expect(tabA.getState().items.map((x) => x.id)).toContain(fromB.id);
+    expect(tabA.getState().items.map((x) => x.id)).not.toContain(shared.id);
+    expect(tabA.getPersistError()).toBe('QuotaExceededError');
+
+    // Once quota frees up, reload persists Unsaved RAM + From Tab B and clears persistError.
+    rejectWrites = false;
+    tabA.reload();
+    expect(tabA.getPersistError()).toBeNull();
+    const afterRecovery = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+    expect(afterRecovery.getState().items.map((x) => x.id)).toContain(unsaved.id);
+    expect(afterRecovery.getState().items.map((x) => x.id)).toContain(fromB.id);
+    expect(afterRecovery.getState().items.map((x) => x.id)).not.toContain(shared.id);
+  });
+
+  it('reads current storage before writing after persistError so signatures deleted by another tab are never resurrected (#53)', () => {
+    const backing = makeMemoryStorage();
+    let rejectWrites = false;
+    const flakyStorage: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: (key, value) => {
+        if (rejectWrites) throw new Error('QuotaExceededError');
+        backing.setItem(key, value);
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    const tabA = createSignatureVaultStore(flakyStorage, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+    const tabB = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+
+    const deletedElsewhere = tabA.save({ name: 'Deleted Elsewhere', kind: 'signature', mode: 'type', text: 'Del' });
+
+    // Tab A fails to persist a new signature -> persistError is set, localOnly is unpersisted.
+    rejectWrites = true;
+    const localOnly = tabA.save({ name: 'Local Only', kind: 'signature', mode: 'type', text: 'Local' });
+    expect(tabA.getPersistError()).toBe('QuotaExceededError');
+
+    // Tab B deletes "Deleted Elsewhere" and adds "Kept By B".
+    tabB.remove(deletedElsewhere.id);
+    const keptByB = tabB.save({ name: 'Kept By B', kind: 'signature', mode: 'type', text: 'B' });
+
+    // Storage becomes writable again and Tab A saves another signature.
+    rejectWrites = false;
+    const localSecond = tabA.save({ name: 'Local Second', kind: 'signature', mode: 'type', text: 'Local 2' });
+    expect(tabA.getPersistError()).toBeNull();
+
+    const finalState = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    }).getState();
+    const ids = finalState.items.map((x) => x.id);
+    expect(ids).toContain(localSecond.id);
+    expect(ids).toContain(localOnly.id);
+    expect(ids).toContain(keptByB.id);
+    expect(ids).not.toContain(deletedElsewhere.id);
+  });
 });

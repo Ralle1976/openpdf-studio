@@ -95,15 +95,19 @@ cut on a tree that holds them.
     `tests/core/formCalc.test.ts`, `tests/ui/formCheck.test.tsx`): shared a
     document-wide step budget (`FORM_STEP_BUDGET = 250_000`) and wall-clock
     deadline (`FORM_TIME_BUDGET_MS = 250`) across all calculation and validation
-    passes, skipped rules that already failed in pass 1, and bounded every text
-    leaving the sandbox (`MAX_ALERT_LENGTH = 500`, `MAX_MESSAGE_ARG_LENGTH = 200`,
-    `MAX_ISSUE_DETAIL_LENGTH = 1_000`) in both English and German UI hints.
+    passes, skipped rules that already failed in pass 1, avoided caching
+    timed-out resolutions so transient stalls recover on retry, and bounded
+    every text leaving the sandbox (`MAX_ALERT_LENGTH = 500`,
+    `MAX_MESSAGE_ARG_LENGTH = 200`, `MAX_ISSUE_DETAIL_LENGTH = 1_000`) in both
+    English and German UI hints.
   - *Multi-tab signature vault synchronization* (`src/state/signatureVaultStore.ts`,
-    `src/state/keeper.ts`, `tests/state/signatureVaultStore.test.ts`): added
-    read-modify-write against backing storage on every vault mutation (`save`,
-    `rename`, `remove`, `setDefault`) and subscribed to cross-tab `storage`
-    events for vault and keeping-switch changes so a signature deleted in one
-    tab is never written back by another tab.
+    `src/state/keeper.ts`, `tests/state/signatureVaultStore.test.ts`,
+    `tests/ui/keepSwitch.test.tsx`): added read-modify-write against backing
+    storage on every vault mutation (`save`, `rename`, `remove`, `setDefault`),
+    tracked unpersisted RAM entries so switching keeping from OFF to ON or
+    recovering from `QuotaExceededError` merges and persists them cleanly
+    without resurrecting signatures deleted in another tab, and subscribed to
+    cross-tab `storage` events for vault and keeping-switch changes.
 
 - **Security Hardening Batch (#54–#63)** (`src/ui/Workbench.tsx`,
   `src/ui/KeepSwitch.tsx`, `src/ui/EmptyState.tsx`, `src/state/actions.ts`,

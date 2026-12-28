@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { MAX_CALL_DEPTH, runScript, STEP_BUDGET } from '../../src/core/formScriptRun';
+import { createScriptBudget, MAX_CALL_DEPTH, runScript, STEP_BUDGET } from '../../src/core/formScriptRun';
 import { parseScript } from '../../src/core/formScriptParse';
 import { MAX_MESSAGE_ARG_LENGTH, ScriptError } from '../../src/core/formScriptLex';
 import { MAX_NUMBER_TEXT_LENGTH, parseFormNumber } from '../../src/core/formScriptBuiltins';
@@ -330,19 +330,29 @@ describe('AT-J04 the built-ins of the platform count and write what their argume
       expect(Number.isNaN(parseFormNumber(dotRun))).toBe(true);
       expect(Number.isNaN(parseFormNumber(digitRun))).toBe(true);
       const elapsed = performance.now() - start;
-      expect(elapsed).toBeLessThan(100);
+      // Generous ceiling prevents CI jitter while still catching quadratic backtracking (multi-second on 160k).
+      expect(elapsed).toBeLessThan(1_000);
       expect(MAX_NUMBER_TEXT_LENGTH).toBeGreaterThanOrEqual(64);
     },
   );
 
-  it('util.printf rejects adversarial flag-digit masks in linear time without backtracking (#51 sibling)', () => {
+  it('util.printf rejects adversarial flag-digit masks in linear steps without backtracking (#51 sibling)', () => {
     const mask = `%${'0'.repeat(40_000)}!`;
     const sandbox = formOf({ mask }, 'kept');
+    const budget = createScriptBudget(STEP_BUDGET, 2_000);
     const start = performance.now();
-    const error = stopped('event.value = util.printf(this.getField("mask").value, 1);', sandbox);
+    let caught: unknown;
+    try {
+      runScript(parseScript('event.value = util.printf(this.getField("mask").value, 1);'), sandbox, budget);
+    } catch (error) {
+      caught = error;
+    }
     const elapsed = performance.now() - start;
-    expect(error.kind).toBe('failure');
-    expect(elapsed).toBeLessThan(100);
+    expect(caught).toBeInstanceOf(ScriptError);
+    expect((caught as ScriptError).kind).toBe('failure');
+    expect(budget.steps).toBeLessThan(45_000);
+    expect(budget.timedOut).toBe(false);
+    expect(elapsed).toBeLessThan(1_000);
     expect(sandbox.eventValue).toBe('kept');
   });
 

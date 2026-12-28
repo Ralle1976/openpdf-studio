@@ -110,8 +110,16 @@ export function resolveForm(
     parsed = parseFields(fields);
     parsedOf.set(fields, parsed);
   }
-  const result = resolve(fields, parsed, values, options);
-  if (!options) {
+  const budget =
+    options?.budget ??
+    createScriptBudget(
+      options?.stepBudget ?? FORM_STEP_BUDGET,
+      options?.timeBudgetMs ?? FORM_TIME_BUDGET_MS,
+      options?.now,
+    );
+  const result = resolve(fields, parsed, values, budget);
+  // Skip caching a wall-clock timeout so a transient stall recovers on the next call.
+  if (!options && !budget.timedOut) {
     let byValues = resolvedBy.get(fields);
     if (!byValues) {
       byValues = new WeakMap();
@@ -227,15 +235,8 @@ function resolve(
   fields: readonly FormField[],
   parsed: Parsed,
   values: FormValues,
-  options?: ResolveFormOptions,
+  budget: ScriptBudget,
 ): ResolvedForm {
-  const budget =
-    options?.budget ??
-    createScriptBudget(
-      options?.stepBudget ?? FORM_STEP_BUDGET,
-      options?.timeBudgetMs ?? FORM_TIME_BUDGET_MS,
-      options?.now,
-    );
   const issues: FormIssue[] = [...parsed.stopped];
   const { order, circles, blocked } = orderOf(parsed.rules);
   const names = (group: readonly Rule[]) =>
