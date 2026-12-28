@@ -10,8 +10,9 @@ import { textArgument } from './formScriptBuiltins';
 import { charge, joined, MAX_STRING_LENGTH, toNumber, toText } from './formScriptValues';
 import type { Value } from './formScriptValues';
 
-/** The flags, the width, the precision and the kind of one conversion. */
-const CONVERSION = /^%([-+0,#]*)(\d*)(?:\.(\d+))?([dfsxXceg%])/;
+/** The flags, the width, the precision and the kind of one conversion.
+ * Width starts at `[1-9]` so `'0'` stays disjoint from flags (no quadratic backtracking). */
+const CONVERSION = /%([-+0,#]*)([1-9]\d*)?(?:\.(\d+))?([dfsxXceg%])/y;
 
 /** The most decimals the engine writes; above a hundred it throws its own error. */
 const MOST_PLACES = 100;
@@ -34,7 +35,8 @@ export function utilPrintf(args: readonly Value[]): Value {
       index += 1;
       continue;
     }
-    const found = CONVERSION.exec(mask.slice(index));
+    CONVERSION.lastIndex = index;
+    const found = CONVERSION.exec(mask);
     if (!found) {
       throw ScriptError.of('failure', 'util.printf does not read its mask from "{mask}"', {
         mask: mask.slice(index, index + 8),
@@ -46,7 +48,7 @@ export function utilPrintf(args: readonly Value[]): Value {
       out.push('%');
       continue;
     }
-    out.push(converted(rest[next++], flags ?? '', Number(width), precision, kind!));
+    out.push(converted(rest[next++], flags ?? '', Number(width ?? ''), precision, kind!));
   }
   return joined(out);
 }

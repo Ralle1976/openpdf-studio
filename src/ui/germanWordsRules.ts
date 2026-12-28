@@ -36,6 +36,8 @@ export const germanRules: Record<string, string> = {
   // — Why a script did not run (§11.1): the sentences the sandbox throws, a gap
   // for what the script named. The gate of the words reads them where they stand.
   'the run took more than {budget} steps': 'Der Lauf brauchte mehr als {budget} Schritte',
+  'the form took more than {budget} steps': 'Das Formular brauchte mehr als {budget} Schritte',
+  'the form took longer than {limit} ms': 'Das Formular brauchte länger als {limit} ms',
   'the calls nest deeper than {depth}': 'Die Aufrufe sind tiefer als {depth} Ebenen verschachtelt',
   'the statements nest deeper than {depth}': 'Die Statements sind tiefer als {depth} Ebenen verschachtelt',
   'the operators nest deeper than {depth}': 'Die Operatoren sind tiefer als {depth} Ebenen verschachtelt',

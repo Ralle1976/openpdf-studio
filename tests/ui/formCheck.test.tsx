@@ -176,6 +176,22 @@ describe('the group of the form rules (AT-J08)', () => {
     });
   });
 
+  it('renders bounded hints in both English and German for oversized alerts and member failures (#52)', () => {
+    const huge = 'z'.repeat(200_000);
+    const fields = [
+      field('hugeAlert', { script: { validate: 'app.alert(event.value); event.rc = false;' } }),
+      field('hugeMember', { script: { validate: 'event.value = event.value.noSuchMember;' } }),
+    ];
+    const form = resolveForm(fields, { hugeAlert: huge, hugeMember: huge });
+
+    render(tree(<FormCheckPanel fields={fields} form={form} />, 'de'));
+    const deHints = entries();
+    expect(deHints.hugeAlert![0]).toBe('Ungültig');
+    expect(deHints.hugeAlert![1]!.length).toBeLessThan(1200);
+    expect(deHints.hugeMember![0]).toBe('Nicht gelaufen');
+    expect(deHints.hugeMember![1]!.length).toBeLessThan(1200);
+  });
+
   it('AT-J08 writes the word of a kind and its hint in colours that stand AA on the card', () => {
     const read = (path: string): string => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
     const css = read('../../src/styles/panels/formcheck.css');

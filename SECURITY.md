@@ -50,9 +50,12 @@ parser and an interpreter of its own, which know a subset of the language and
 refuse the rest before a statement runs — no `eval`, no `Function`, no member
 above the roots the sandbox offers, and no way to the page, the network or the
 file system. A run stops at a budget of steps, a depth of calls and a size of
-text and arrays, and a field whose script stopped keeps its value (§11.1 of
-`docs/SPEC_WALL.md`; a test proves that no file of `src` calls `eval` or
-`Function`).
+text and arrays; a whole form resolution also stops at a document-wide budget
+of steps and a wall-clock deadline, number parsing runs in linear time with a
+length bound, and every text that leaves the sandbox (alerts, error arguments
+and issue details) is bounded in length. A field whose script stopped keeps
+its value (§11.1 of `docs/SPEC_WALL.md`; a test proves that no file of `src`
+calls `eval` or `Function`).
 
 Since the same version the workbench **inspects the signatures** a document
 carries. It hashes the bytes the byte range names and verifies the signature

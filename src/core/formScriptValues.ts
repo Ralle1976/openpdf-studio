@@ -7,7 +7,7 @@
  * through nothing else: there is no prototype to walk up and no constructor to
  * call. The conversions follow JavaScript where a calculation depends on them.
  */
-import { ScriptError } from './formScriptLex';
+import { MAX_MESSAGE_ARG_LENGTH, ScriptError, truncateText } from './formScriptLex';
 import type { ScriptReason } from './formScriptLex';
 import type { StatementNode } from './formScriptAst';
 
@@ -151,9 +151,15 @@ export function describe(value: Value): ScriptReason {
   if (value === null) return { word: 'null', args: {} };
   if (value === undefined) return { word: 'undefined', args: {} };
   if (Array.isArray(value)) return { word: 'an array', args: {} };
-  if (isFieldRef(value)) return { word: 'the field "{name}"', args: { name: value.field } };
+  if (isFieldRef(value)) {
+    return { word: 'the field "{name}"', args: { name: truncateText(value.field, MAX_MESSAGE_ARG_LENGTH) } };
+  }
   if (isHostObject(value) || isUserFunction(value)) return { word: 'a function', args: {} };
-  return { word: VALUE_WORDS[typeof value as 'boolean' | 'number' | 'string'], args: { value: JSON.stringify(value) } };
+  const quoted =
+    typeof value === 'string'
+      ? truncateText(JSON.stringify(truncateText(value, MAX_MESSAGE_ARG_LENGTH - 2)), MAX_MESSAGE_ARG_LENGTH)
+      : JSON.stringify(value);
+  return { word: VALUE_WORDS[typeof value as 'boolean' | 'number' | 'string'], args: { value: quoted } };
 }
 
 /** Whether two values are equal by `==`: the types count less than the values. */

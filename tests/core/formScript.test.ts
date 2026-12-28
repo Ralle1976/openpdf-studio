@@ -4,10 +4,12 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { MAX_CALL_DEPTH, runScript, STEP_BUDGET } from '../../src/core/formScriptRun';
+import { createScriptBudget, MAX_CALL_DEPTH, runScript, STEP_BUDGET } from '../../src/core/formScriptRun';
 import { parseScript } from '../../src/core/formScriptParse';
-import { ScriptError } from '../../src/core/formScriptLex';
+import { MAX_MESSAGE_ARG_LENGTH, ScriptError } from '../../src/core/formScriptLex';
+import { MAX_NUMBER_TEXT_LENGTH, parseFormNumber } from '../../src/core/formScriptBuiltins';
 import type { Sandbox } from '../../src/core/formScriptBuiltins';
+import { MAX_ALERT_LENGTH } from '../../src/core/formScriptHost';
 import { MAX_ARRAY_LENGTH, MAX_STRING_LENGTH, toText } from '../../src/core/formScriptValues';
 import type { Value } from '../../src/core/formScriptValues';
 
@@ -317,5 +319,53 @@ describe('AT-J04 the built-ins of the platform count and write what their argume
     expect(printed('%s has %d apples', '"Ann", 3')).toBe('Ann has 3 apples');
     expect(printed('%x', '255')).toBe('ff');
     expect(printed('100%%', '')).toBe('100%');
+  });
+
+  it.each([20_000, 40_000, 80_000, 160_000])(
+    'parseFormNumber handles adversarial %i-char input without quadratic backtracking (#51)',
+    (n) => {
+      const dotRun = `.${'x'.repeat(n)}1`;
+      const digitRun = `${'1'.repeat(n)}x`;
+      const start = performance.now();
+      expect(Number.isNaN(parseFormNumber(dotRun))).toBe(true);
+      expect(Number.isNaN(parseFormNumber(digitRun))).toBe(true);
+      const elapsed = performance.now() - start;
+      // Generous ceiling prevents CI jitter while still catching quadratic backtracking (multi-second on 160k).
+      expect(elapsed).toBeLessThan(1_000);
+      expect(MAX_NUMBER_TEXT_LENGTH).toBeGreaterThanOrEqual(64);
+    },
+  );
+
+  it('util.printf rejects adversarial flag-digit masks in linear steps without backtracking (#51 sibling)', () => {
+    const mask = `%${'0'.repeat(40_000)}!`;
+    const sandbox = formOf({ mask }, 'kept');
+    const budget = createScriptBudget(STEP_BUDGET, 2_000);
+    const start = performance.now();
+    let caught: unknown;
+    try {
+      runScript(parseScript('event.value = util.printf(this.getField("mask").value, 1);'), sandbox, budget);
+    } catch (error) {
+      caught = error;
+    }
+    const elapsed = performance.now() - start;
+    expect(caught).toBeInstanceOf(ScriptError);
+    expect((caught as ScriptError).kind).toBe('failure');
+    expect(budget.steps).toBeLessThan(45_000);
+    expect(budget.timedOut).toBe(false);
+    expect(elapsed).toBeLessThan(1_000);
+    expect(sandbox.eventValue).toBe('kept');
+  });
+
+  it('caps alert text and error message arguments leaving the sandbox (#52)', () => {
+    const huge = 'a'.repeat(100_000);
+    const alertBox = formOf({}, huge);
+    run('app.alert(event.value);', alertBox);
+    expect(alertBox.alerts).toHaveLength(1);
+    expect(alertBox.alerts[0]!.length).toBeLessThanOrEqual(MAX_ALERT_LENGTH);
+
+    const failBox = formOf({}, huge);
+    const error = stopped('event.value = event.value.noSuchMember;', failBox);
+    expect(error.kind).toBe('failure');
+    expect(error.detail.length).toBeLessThanOrEqual(MAX_MESSAGE_ARG_LENGTH + 80);
   });
 });

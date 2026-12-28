@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { FormField, FormScripts } from '../../src/core/acroform';
-import { resolveForm } from '../../src/core/formCalc';
+import { FORM_STEP_BUDGET, FORM_TIME_BUDGET_MS, resolveForm } from '../../src/core/formCalc';
 import type { FormIssue } from '../../src/core/formCalc';
+import { MAX_ISSUE_DETAIL_LENGTH } from '../../src/core/formScriptLex';
+import { createScriptBudget } from '../../src/core/formScriptRun';
 
 function field(name: string, overrides: Partial<FormField> = {}): FormField {
   return {
@@ -171,5 +173,112 @@ describe('AT-J06 the rules of a form say what is missing and what is refused', (
     expect(resolveForm(fields, { plain: 'x' })).not.toBe(resolved);
     const values = { plain: 'x' };
     expect(resolveForm(fields, values)).toBe(resolveForm(fields, values));
+  });
+});
+
+describe('sandbox resilience: ReDoS, document budgets, wall-clock deadline and output caps (#51, #52)', () => {
+  it('resolves a field with a 160,000-character adversarial value in bounded steps and linear time (#51)', () => {
+    const evil = `.${'x'.repeat(160_000)}1`;
+    const fields = [calculating('target', 'event.value = 1;')];
+    const budget = createScriptBudget(FORM_STEP_BUDGET, FORM_TIME_BUDGET_MS * 4);
+    const start = performance.now();
+    const resolved = resolveForm(fields, { target: evil }, { budget });
+    const elapsed = performance.now() - start;
+
+    expect(resolved.values.target).toBe('1');
+    expect(resolved.issues).toEqual([]);
+    expect(budget.timedOut).toBe(false);
+    expect(budget.steps).toBeLessThan(1_000);
+    expect(elapsed).toBeLessThan(1_000);
+  });
+
+  it('bounds total steps across a document with many budget-burning fields (#52)', () => {
+    const fields = Array.from({ length: 200 }, (_, i) => calculating(`f${i}`, 'while (true) {}'));
+    const budget = createScriptBudget(FORM_STEP_BUDGET, FORM_TIME_BUDGET_MS * 8);
+    const start = performance.now();
+    const resolved = resolveForm(fields, {}, { budget });
+    const elapsed = performance.now() - start;
+
+    expect(budget.steps).toBeLessThanOrEqual(FORM_STEP_BUDGET);
+    expect(resolved.issues).toHaveLength(200);
+    expect(resolved.issues.every((issue) => issue.kind === 'not run')).toBe(true);
+    expect(resolved.issues.some((issue) => issue.detail.includes(String(FORM_STEP_BUDGET)))).toBe(true);
+    expect(elapsed).toBeLessThan(2_000);
+  });
+
+  it('stops remaining rules when the wall-clock deadline expires and reports them as not run (#52)', () => {
+    let clock = 0;
+    const fakeNow = () => {
+      clock += 30;
+      return clock;
+    };
+    const fields = Array.from({ length: 40 }, (_, i) =>
+      calculating(`slow${i}`, 'var s = 0; for (var j = 0; j < 2000; j++) { s += j; } event.value = s;'),
+    );
+    const resolved = resolveForm(fields, {}, {
+      stepBudget: 10_000_000,
+      timeBudgetMs: 100,
+      now: fakeNow,
+    });
+
+    const timedOut = resolved.issues.filter(
+      (issue) => issue.kind === 'not run' && issue.detail.includes('100 ms'),
+    );
+    expect(timedOut.length).toBeGreaterThan(0);
+    expect(resolved.calculated.size).toBeLessThan(fields.length);
+  });
+
+  it('does not cache a timed-out form resolution so a transient stall recovers on retry (#52)', () => {
+    const fields = [calculating('sum', 'event.value = 21 + 21;')];
+    const values = {};
+
+    let calls = 0;
+    const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => {
+      calls += 1;
+      // First call sets deadline = 0 + 250; second call jumps past the deadline to simulate a GC pause.
+      if (calls === 1) return 0;
+      if (calls === 2) return FORM_TIME_BUDGET_MS + 50;
+      return 1_000;
+    });
+
+    try {
+      const timedOut = resolveForm(fields, values);
+      expect(timedOut.issues).toHaveLength(1);
+      expect(timedOut.issues[0]!.kind).toBe('not run');
+      expect(timedOut.issues[0]!.detail).toContain(`${FORM_TIME_BUDGET_MS} ms`);
+
+      // Retry with the exact same references once the clock is steady: must recompute and succeed.
+      const recovered = resolveForm(fields, values);
+      expect(recovered.issues).toEqual([]);
+      expect(recovered.values.sum).toBe('42');
+      expect(recovered).not.toBe(timedOut);
+
+      // Successful non-timed-out result IS cached normally.
+      expect(resolveForm(fields, values)).toBe(recovered);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('caps issue details from huge alerts and failed member lookups (#52)', () => {
+    const huge = 'x'.repeat(1_000_000);
+    const fields = [
+      field('badMember', { script: { validate: 'event.value = event.value.noSuchMember;' } }),
+      field('oneAlert', { script: { validate: 'app.alert(event.value); event.rc = false;' } }),
+      field('manyAlerts', {
+        script: {
+          validate: 'for (var i = 0; i < 40; i++) { app.alert(event.value); } event.rc = false;',
+        },
+      }),
+    ];
+    const resolved = resolveForm(fields, { badMember: huge, oneAlert: huge, manyAlerts: huge });
+    const byField = issuesOf(resolved.issues);
+
+    expect(byField.badMember!.kind).toBe('not run');
+    expect(byField.badMember!.detail.length).toBeLessThanOrEqual(MAX_ISSUE_DETAIL_LENGTH);
+    expect(byField.oneAlert!.kind).toBe('invalid');
+    expect(byField.oneAlert!.detail.length).toBeLessThanOrEqual(MAX_ISSUE_DETAIL_LENGTH);
+    expect(byField.manyAlerts!.kind).toBe('invalid');
+    expect(byField.manyAlerts!.detail.length).toBeLessThanOrEqual(MAX_ISSUE_DETAIL_LENGTH);
   });
 });

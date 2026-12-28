@@ -148,6 +148,27 @@ describe('the switch of the keeping', () => {
     expect(setting.writes).toEqual([false]);
     expect(isOn(control)).toBe(true);
   });
+
+  it('Issue #53: turning keeping ON keeps and persists a signature saved while keeping was OFF', () => {
+    mountWorkbench(makeSlot());
+    const control = screen.getByRole('switch', { name: NAME });
+    expect(isOn(control)).toBe(false);
+
+    const saved = signatureVaultStore.save({
+      name: 'Session RAM Sig',
+      kind: 'signature',
+      mode: 'type',
+      text: 'Session RAM Sig',
+      inkColor: '#14171d',
+    });
+    expect(signatureVaultStore.getState().items.map((x) => x.id)).toEqual([saved.id]);
+    expect(localStorage.getItem('openpdf-studio-signature-vault')).toBeNull();
+
+    fireEvent.click(control);
+    expect(isOn(control)).toBe(true);
+    expect(signatureVaultStore.getState().items.map((x) => x.id)).toEqual([saved.id]);
+    expect(localStorage.getItem('openpdf-studio-signature-vault')).toContain('Session RAM Sig');
+  });
 });
 
 describe('the way out of everything', () => {

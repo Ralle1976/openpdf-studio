@@ -5,6 +5,7 @@ import { KEEP_QUIET_MS, KEEP_WARNING } from '../../src/core/keep';
 import type { Keeper } from '../../src/state/keeper';
 import { isKept, keepWarning, needsLeaveGuard } from '../../src/state/keepRecord';
 import { isDirty } from '../../src/state/selectors';
+import { signatureVaultStore } from '../../src/state/signatureVaultStore';
 import { makeDocState } from './fixture';
 import {
   asks,
@@ -214,5 +215,31 @@ describe('throwing the switch in this tab', () => {
     // The record is read and found empty, and a session with nothing to keep
     // gives the slot back.
     expect(storage.log.slice(before)).toEqual(['claim', 'read', 'giveUp']);
+  });
+
+  it('persists the keeping setting to "on" before reloading the signature vault on turnOn()', () => {
+    const order: string[] = [];
+    let isOff = true;
+    const setting = {
+      off: () => isOff,
+      turn: (off: boolean) => {
+        isOff = off;
+        order.push(`setting:${off ? 'off' : 'on'}`);
+      },
+    };
+    const reloadSpy = vi.spyOn(signatureVaultStore, 'reload').mockImplementation(() => {
+      order.push('vault:reload');
+      return signatureVaultStore.getState();
+    });
+    try {
+      const view = start(makeSlot(), opening(), setting);
+      running = view.keeper;
+      order.length = 0;
+
+      view.keeper.turnOn();
+      expect(order).toEqual(['setting:on', 'vault:reload']);
+    } finally {
+      reloadSpy.mockRestore();
+    }
   });
 });
