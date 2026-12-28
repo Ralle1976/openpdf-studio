@@ -46,6 +46,8 @@ export interface VaultStorage {
 export interface SignatureVaultStoreOptions {
   /** Guard controlling whether browser storage reads/writes are permitted. */
   canPersist?: () => boolean;
+  /** Subscribe to cross-tab `window` `storage` events (defaults to true for `window.localStorage`). */
+  listenToStorage?: boolean;
 }
 
 export interface SignatureVaultStore {
@@ -59,6 +61,8 @@ export interface SignatureVaultStore {
   setDefault: (id: string, now?: number) => void;
   clear: () => void;
   reload: () => SignatureVaultData;
+  /** Detaches any cross-tab `storage` listener registered by this store instance. */
+  dispose: () => void;
 }
 
 function defaultStorage(): VaultStorage | null {
@@ -72,13 +76,20 @@ function defaultStorage(): VaultStorage | null {
   return null;
 }
 
-function readFromStorage(storage: VaultStorage | null): SignatureVaultData {
-  if (!storage) return createEmptyVault();
+function tryReadFromStorage(
+  storage: VaultStorage | null,
+): { ok: true; data: SignatureVaultData } | { ok: false } {
+  if (!storage) return { ok: false };
   try {
-    return parseSignatureVault(storage.getItem(SIGNATURE_VAULT_STORAGE_KEY));
+    return { ok: true, data: parseSignatureVault(storage.getItem(SIGNATURE_VAULT_STORAGE_KEY)) };
   } catch {
-    return createEmptyVault();
+    return { ok: false };
   }
+}
+
+function readFromStorage(storage: VaultStorage | null): SignatureVaultData {
+  const result = tryReadFromStorage(storage);
+  return result.ok ? result.data : createEmptyVault();
 }
 
 /**
@@ -200,7 +211,8 @@ export function createSignatureVaultStore(
   options?: SignatureVaultStoreOptions,
 ): SignatureVaultStore {
   const usesBrowserDefault = storage === undefined;
-  const backing: VaultStorage | null = usesBrowserDefault ? defaultStorage() : storage;
+  const browserStorage = defaultStorage();
+  const backing: VaultStorage | null = usesBrowserDefault ? browserStorage : storage;
   const canPersist = options?.canPersist ?? (usesBrowserDefault ? isKeepingEnabled : () => true);
 
   let state: SignatureVaultData;
@@ -218,6 +230,21 @@ export function createSignatureVaultStore(
     for (const listener of listeners) listener();
   };
 
+  /**
+   * Re-reads the backing storage before a mutating write (read-modify-write)
+   * so deletions or edits committed by another tab are never overwritten with
+   * stale in-memory state.
+   */
+  const readLatest = (): { data: SignatureVaultData; changed: boolean } => {
+    if (!backing || !canPersist() || persistError !== null) {
+      return { data: state, changed: false };
+    }
+    const read = tryReadFromStorage(backing);
+    if (!read.ok) return { data: state, changed: false };
+    const changed = serializeSignatureVault(read.data) !== serializeSignatureVault(state);
+    return { data: changed ? read.data : state, changed };
+  };
+
   const commit = (next: SignatureVaultData) => {
     state = next;
     persistError = null;
@@ -231,6 +258,50 @@ export function createSignatureVaultStore(
     emit();
   };
 
+  const reload = (): SignatureVaultData => {
+    if (canPersist()) {
+      const next = readFromStorage(backing);
+      const changed = serializeSignatureVault(next) !== serializeSignatureVault(state);
+      persistError = null;
+      if (changed) {
+        state = next;
+        emit();
+      }
+    } else {
+      const hadItems = state.items.length > 0;
+      persistError = null;
+      removeFromStorage(backing);
+      if (usesBrowserDefault) void clearVaultIndexedDb();
+      if (hadItems) {
+        state = createEmptyVault();
+        emit();
+      }
+    }
+    return state;
+  };
+
+  const shouldListen =
+    options?.listenToStorage ??
+    (typeof window !== 'undefined' &&
+      typeof window.addEventListener === 'function' &&
+      (usesBrowserDefault || (browserStorage !== null && backing === browserStorage)));
+
+  const onStorage = (event: StorageEvent): void => {
+    if (event.storageArea && backing && event.storageArea !== backing) return;
+    if (
+      event.key !== null &&
+      event.key !== SIGNATURE_VAULT_STORAGE_KEY &&
+      event.key !== KEEP_SETTING_KEY
+    ) {
+      return;
+    }
+    reload();
+  };
+
+  if (shouldListen && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('storage', onStorage);
+  }
+
   return {
     getState: () => state,
     getPersistError: () => persistError,
@@ -242,21 +313,40 @@ export function createSignatureVaultStore(
       };
     },
     save: (input, now) => {
-      const { vault, saved } = upsertSignature(state, input, now);
+      const { data: base } = readLatest();
+      const { vault, saved } = upsertSignature(base, input, now);
       commit(vault);
       return saved;
     },
     rename: (id, name, now) => {
-      const next = renameSignature(state, id, name, now);
-      if (next !== state) commit(next);
+      const { data: base, changed } = readLatest();
+      const next = renameSignature(base, id, name, now);
+      if (next !== base) {
+        commit(next);
+      } else if (changed) {
+        state = base;
+        emit();
+      }
     },
     remove: (id) => {
-      const next = deleteSignature(state, id);
-      if (next !== state) commit(next);
+      const { data: base, changed } = readLatest();
+      const next = deleteSignature(base, id);
+      if (next !== base) {
+        commit(next);
+      } else if (changed) {
+        state = base;
+        emit();
+      }
     },
     setDefault: (id, now) => {
-      const next = setDefaultSignature(state, id, now);
-      if (next !== state) commit(next);
+      const { data: base, changed } = readLatest();
+      const next = setDefaultSignature(base, id, now);
+      if (next !== base) {
+        commit(next);
+      } else if (changed) {
+        state = base;
+        emit();
+      }
     },
     clear: () => {
       state = createEmptyVault();
@@ -272,16 +362,11 @@ export function createSignatureVaultStore(
       if (usesBrowserDefault) void clearVaultIndexedDb();
       emit();
     },
-    reload: () => {
-      if (canPersist()) {
-        state = readFromStorage(backing);
-      } else {
-        state = createEmptyVault();
-        removeFromStorage(backing);
-        if (usesBrowserDefault) void clearVaultIndexedDb();
+    reload,
+    dispose: () => {
+      if (shouldListen && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('storage', onStorage);
       }
-      emit();
-      return state;
     },
   };
 }

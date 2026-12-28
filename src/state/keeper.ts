@@ -240,6 +240,7 @@ export class Keeper {
     this.cleared = true;
     this.generation += 1;
     this.starting = null;
+    signatureVaultStore.reload();
     this.publish('checking');
     if (this.running) this.begin();
   }

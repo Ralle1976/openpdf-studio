@@ -33,6 +33,60 @@ import type { UserFunction, Value } from './formScriptValues';
 export const STEP_BUDGET = 50_000;
 /** The calls one run may stack: a function that calls itself without an end stops here. */
 export const MAX_CALL_DEPTH = 24;
+/** How many steps elapse between wall-clock deadline checks. */
+const CLOCK_CHECK_STRIDE = 256;
+
+const defaultNow = (): number =>
+  typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+
+/** Shared document-wide step and wall-clock budget across all script runs of one form resolution. */
+export interface ScriptBudget {
+  /** Total steps spent so far across the document resolution. */
+  steps: number;
+  /** Maximum total steps allowed across the document resolution. */
+  readonly maxSteps: number;
+  /** Wall-clock limit in milliseconds (reported when exceeded). */
+  readonly timeLimitMs: number;
+  /** Deadline timestamp on the same clock as `now()`. */
+  readonly deadline: number;
+  /** Monotonic clock in milliseconds. */
+  readonly now: () => number;
+  /** Steps remaining before the next clock check. */
+  nextClockCheck: number;
+  /** Latched once the deadline passes so subsequent fields stop immediately without extra clock calls. */
+  timedOut: boolean;
+}
+
+/** Creates a shared document-wide step and wall-clock budget for one resolution pass. */
+export function createScriptBudget(
+  maxSteps: number,
+  timeLimitMs: number,
+  now: () => number = defaultNow,
+): ScriptBudget {
+  return {
+    steps: 0,
+    maxSteps,
+    timeLimitMs,
+    deadline: now() + timeLimitMs,
+    now,
+    nextClockCheck: CLOCK_CHECK_STRIDE,
+    timedOut: false,
+  };
+}
+
+/** Throws a limit `ScriptError` if the shared document budget has run out of steps or time. */
+export function checkBudget(budget: ScriptBudget): void {
+  if (budget.timedOut) {
+    throw ScriptError.of('limit', 'the form took longer than {limit} ms', { limit: budget.timeLimitMs });
+  }
+  if (budget.steps >= budget.maxSteps) {
+    throw ScriptError.of('limit', 'the form took more than {budget} steps', { budget: budget.maxSteps });
+  }
+  if (budget.now() >= budget.deadline) {
+    budget.timedOut = true;
+    throw ScriptError.of('limit', 'the form took longer than {limit} ms', { limit: budget.timeLimitMs });
+  }
+}
 
 const ASSIGNMENTS = new Set(['=', '+=', '-=', '*=', '/=', '%=']);
 
@@ -79,6 +133,7 @@ interface Run {
   steps: number;
   depth: number;
   returned: Value;
+  budget: ScriptBudget | null;
 }
 
 /**
@@ -89,11 +144,12 @@ interface Run {
  * when the script fails or stops at a limit; what it wrote until then is not
  * a result — the caller keeps the value the field had.
  */
-export function runScript(program: ScriptProgram, sandbox: Sandbox): void {
+export function runScript(program: ScriptProgram, sandbox: Sandbox, budget?: ScriptBudget): void {
+  if (budget) checkBudget(budget);
   // What a run writes stands in a copy first: a run that stops leaves no half of a value behind.
   const working: Sandbox = { ...sandbox, alerts: [], range: null };
   const globals = new Scope(null, rootObjects(working));
-  const run: Run = { sandbox: working, globals, steps: 0, depth: 0, returned: undefined };
+  const run: Run = { sandbox: working, globals, steps: 0, depth: 0, returned: undefined, budget: budget ?? null };
   // What a script builds or walks is charged to the same budget as its steps.
   setMeter((steps) => tick(run, steps));
   try {
@@ -119,6 +175,25 @@ export function runScript(program: ScriptProgram, sandbox: Sandbox): void {
 /** Counts `steps` of the run; one where none are named. */
 function tick(run: Run, steps = 1): void {
   run.steps += steps;
+  if (run.budget) {
+    if (run.budget.steps + steps > run.budget.maxSteps) {
+      run.budget.steps = run.budget.maxSteps;
+      throw ScriptError.of('limit', 'the form took more than {budget} steps', {
+        budget: run.budget.maxSteps,
+      });
+    }
+    run.budget.steps += steps;
+    run.budget.nextClockCheck -= steps;
+    if (run.budget.nextClockCheck <= 0) {
+      run.budget.nextClockCheck = CLOCK_CHECK_STRIDE;
+      if (run.budget.now() >= run.budget.deadline) {
+        run.budget.timedOut = true;
+        throw ScriptError.of('limit', 'the form took longer than {limit} ms', {
+          limit: run.budget.timeLimitMs,
+        });
+      }
+    }
+  }
   if (run.steps > STEP_BUDGET) {
     throw ScriptError.of('limit', 'the run took more than {budget} steps', { budget: STEP_BUDGET });
   }

@@ -15,12 +15,15 @@ import {
   textArgument,
 } from './formScriptBuiltins';
 import type { Sandbox } from './formScriptBuiltins';
+import { truncateText } from './formScriptLex';
 import { utilPrintf } from './formScriptPrintf';
 import { emptyArray, toNumber, toText } from './formScriptValues';
 import type { HostObject, Value } from './formScriptValues';
 
 /** The most alerts a run keeps; the first ones say what is wrong. */
 const MOST_ALERTS = 20;
+/** The longest text one alert may carry out of the sandbox. */
+export const MAX_ALERT_LENGTH = 500;
 
 /** An object with members and nothing to call. */
 function members(get: (member: string) => Value | undefined): HostObject {
@@ -158,7 +161,10 @@ export function rootObjects(sandbox: Sandbox): Map<string, Value> {
       member === 'alert'
         ? call((args) => {
             // The alert is no dialog here: its text becomes the hint of the field.
-            if (sandbox.alerts.length < MOST_ALERTS) sandbox.alerts.push(args.length === 0 ? '' : toText(args[0]!));
+            if (sandbox.alerts.length < MOST_ALERTS) {
+              const raw = args.length === 0 ? '' : toText(args[0]!);
+              sandbox.alerts.push(truncateText(raw, MAX_ALERT_LENGTH));
+            }
             return 0;
           })
         : undefined,

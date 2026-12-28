@@ -35,16 +35,43 @@ export interface ScriptReason {
   readonly args: Readonly<Record<string, string | number | ScriptReason>>;
 }
 
+/** The longest text one argument of a sandbox message may carry. */
+export const MAX_MESSAGE_ARG_LENGTH = 200;
+/** The longest detail text a form issue or sandbox message may hand out. */
+export const MAX_ISSUE_DETAIL_LENGTH = 1_000;
+
+/** Cuts a text at `maxLength` characters with a trailing ellipsis so no unbounded string leaves the sandbox. */
+export function truncateText(text: string, maxLength: number): string {
+  if (text.length <= maxLength) return text;
+  if (maxLength <= 1) return text.slice(0, Math.max(0, maxLength));
+  return `${text.slice(0, maxLength - 1)}…`;
+}
+
+function boundReason(reason: ScriptReason): ScriptReason {
+  const keys = Object.keys(reason.args);
+  if (keys.length === 0) return reason;
+  const bounded: Record<string, string | number | ScriptReason> = {};
+  for (const key of keys) {
+    const arg = reason.args[key]!;
+    if (typeof arg === 'string') bounded[key] = truncateText(arg, MAX_MESSAGE_ARG_LENGTH);
+    else if (typeof arg === 'object') bounded[key] = boundReason(arg);
+    else bounded[key] = arg;
+  }
+  return { word: reason.word, args: bounded };
+}
+
 /**
  * Speaks a reason in a language: the word as the language names it, and the
  * gaps filled with what they name. A gap the args do not name stays as it is.
  */
 export function say(reason: ScriptReason, t: (word: string) => string = (word) => word): string {
-  return t(reason.word).replace(/\{(\w+)\}/g, (gap, name: string) => {
+  const spoken = t(reason.word).replace(/\{(\w+)\}/g, (gap, name: string) => {
     const arg = reason.args[name];
     if (typeof arg === 'object') return say(arg, t);
+    if (typeof arg === 'string') return truncateText(arg, MAX_MESSAGE_ARG_LENGTH);
     return arg === undefined ? gap : String(arg);
   });
+  return truncateText(spoken, MAX_ISSUE_DETAIL_LENGTH);
 }
 
 export class ScriptError extends Error {
@@ -67,7 +94,7 @@ export class ScriptError extends Error {
    * what is not a word of the workbench fills a gap.
    */
   static of(kind: ScriptErrorKind, word: string, args: ScriptReason['args'] = {}): ScriptError {
-    return new ScriptError(kind, { word, args });
+    return new ScriptError(kind, boundReason({ word, args }));
   }
 }
 

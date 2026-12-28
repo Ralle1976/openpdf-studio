@@ -82,6 +82,29 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **Form Script Sandbox Hardening & Multi-Tab Signature Vault Sync** (#51, #52, #53):
+  - *Linear number parsing and `util.printf` mask scan* (`src/core/formScriptBuiltins.ts`,
+    `src/core/formScriptPrintf.ts`, `tests/core/formScript.test.ts`): replaced the
+    quadratic regexes in `parseFormNumber()` with linear character scans plus a
+    length cap (`MAX_NUMBER_TEXT_LENGTH = 128`), and switched `util.printf` to a
+    sticky non-backtracking conversion regex with disjoint flag/width classes.
+  - *Document-wide step budget, wall-clock deadline and output caps*
+    (`src/core/formScriptRun.ts`, `src/core/formCalc.ts`,
+    `src/core/formScriptHost.ts`, `src/core/formScriptLex.ts`,
+    `src/core/formScriptValues.ts`, `src/ui/germanWordsRules.ts`,
+    `tests/core/formCalc.test.ts`, `tests/ui/formCheck.test.tsx`): shared a
+    document-wide step budget (`FORM_STEP_BUDGET = 250_000`) and wall-clock
+    deadline (`FORM_TIME_BUDGET_MS = 250`) across all calculation and validation
+    passes, skipped rules that already failed in pass 1, and bounded every text
+    leaving the sandbox (`MAX_ALERT_LENGTH = 500`, `MAX_MESSAGE_ARG_LENGTH = 200`,
+    `MAX_ISSUE_DETAIL_LENGTH = 1_000`) in both English and German UI hints.
+  - *Multi-tab signature vault synchronization* (`src/state/signatureVaultStore.ts`,
+    `src/state/keeper.ts`, `tests/state/signatureVaultStore.test.ts`): added
+    read-modify-write against backing storage on every vault mutation (`save`,
+    `rename`, `remove`, `setDefault`) and subscribed to cross-tab `storage`
+    events for vault and keeping-switch changes so a signature deleted in one
+    tab is never written back by another tab.
+
 - **The Document as it is Shown, the Jump to the First Page, the Version in
   the Bar, the Video Guides and the Lines of the Help** (#37, #38, #39, #40,
   #41; `docs/qa/shown-document-audit.md`, `tests/config/shownDocumentProof.test.ts`):

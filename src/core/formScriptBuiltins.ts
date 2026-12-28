@@ -45,6 +45,66 @@ const SEPARATORS: readonly (readonly [string, string])[] = [
   ['', ','],
 ];
 
+/** The longest trimmed text that can still be read as a formatted form number. */
+export const MAX_NUMBER_TEXT_LENGTH = 128;
+
+function isAsciiDigit(code: number): boolean {
+  return code >= 48 && code <= 57;
+}
+
+function isWhitespaceChar(char: string): boolean {
+  return char.trim().length === 0;
+}
+
+/** Strips leading/trailing currency signs or words in a single linear scan without regex backtracking. */
+function stripCurrencyAffixes(text: string): string {
+  let start = 0;
+  while (start < text.length) {
+    const ch = text[start]!;
+    const code = text.charCodeAt(start);
+    if (
+      isAsciiDigit(code) ||
+      ch === '.' ||
+      ch === ',' ||
+      ch === '+' ||
+      ch === '(' ||
+      ch === '-' ||
+      isWhitespaceChar(ch)
+    ) {
+      break;
+    }
+    start += 1;
+  }
+  let end = text.length;
+  while (end > start) {
+    const ch = text[end - 1]!;
+    const code = text.charCodeAt(end - 1);
+    if (isAsciiDigit(code) || ch === '.' || ch === ',' || ch === ')' || isWhitespaceChar(ch)) {
+      break;
+    }
+    end -= 1;
+  }
+  return text.slice(start, end);
+}
+
+/** True when `text` consists only of ASCII digits with at most one dot and at least one digit. */
+function isPlainDecimal(text: string): boolean {
+  let digits = 0;
+  let dots = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (isAsciiDigit(code)) {
+      digits += 1;
+    } else if (code === 46) {
+      dots += 1;
+      if (dots > 1) return false;
+    } else {
+      return false;
+    }
+  }
+  return digits > 0;
+}
+
 /**
  * The number a field value counts as, read the way a number field is written.
  *
@@ -59,9 +119,11 @@ export function parseFormNumber(value: Value): number {
   if (value === null || value === undefined) return Number.NaN;
   if (Array.isArray(value)) return value.length === 1 ? parseFormNumber(value[0]!) : Number.NaN;
 
-  let text = toText(value).trim();
+  const raw = toText(value);
   // The text is walked by its signs.
-  charge(text.length);
+  charge(raw.length);
+  let text = raw.trim();
+  if (text.length === 0 || text.length > MAX_NUMBER_TEXT_LENGTH) return Number.NaN;
   let negative = false;
   if (text.startsWith('(') && text.endsWith(')')) {
     negative = true;
@@ -73,10 +135,7 @@ export function parseFormNumber(value: Value): number {
     text = text.slice(0, -1).trim();
   }
   // The sign of the money, or the word of it, stands before or after the digits and is no digit.
-  text = text
-    .replace(/^[^\d\s.,+(-]+/, '')
-    .replace(/[^\d\s.,)]+$/, '')
-    .replaceAll(/\s+/g, '');
+  text = stripCurrencyAffixes(text).replaceAll(/\s+/g, '');
   if (text.startsWith('-')) {
     negative = !negative;
     text = text.slice(1);
@@ -100,8 +159,8 @@ export function parseFormNumber(value: Value): number {
     // Two groups of three behind a dot group thousands; one group alone is a decimal.
     text = text.replaceAll('.', '');
   }
-  if (!/^\d*\.?\d*$/.test(text)) return Number.NaN;
-  const number = text === '' || text === '.' ? Number.NaN : Number(text);
+  if (!isPlainDecimal(text)) return Number.NaN;
+  const number = Number(text);
   if (Number.isNaN(number)) return number;
   const scaled = percent ? number / 100 : number;
   return negative ? -scaled : scaled;

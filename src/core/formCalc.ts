@@ -12,13 +12,30 @@ import type { FormField, FormValues } from './acroform';
 import { parseFormNumber } from './formScriptBuiltins';
 import type { Sandbox } from './formScriptBuiltins';
 import type { ScriptProgram } from './formScriptAst';
-import { say, ScriptError } from './formScriptLex';
+import { MAX_ISSUE_DETAIL_LENGTH, say, ScriptError, truncateText } from './formScriptLex';
 import type { ScriptReason } from './formScriptLex';
 import { orderOf } from './formOrder';
 import { parseScript } from './formScriptParse';
-import { runScript } from './formScriptRun';
+import { checkBudget, createScriptBudget, runScript } from './formScriptRun';
+import type { ScriptBudget } from './formScriptRun';
 import { toText } from './formScriptValues';
 import type { Value } from './formScriptValues';
+
+/** Maximum total interpreter steps across all scripts in one form resolution. */
+export const FORM_STEP_BUDGET = 250_000;
+/** Maximum wall-clock duration in milliseconds for one form resolution. */
+export const FORM_TIME_BUDGET_MS = 250;
+
+export interface ResolveFormOptions {
+  /** Override the document-wide step budget (defaults to `FORM_STEP_BUDGET`). */
+  stepBudget?: number;
+  /** Override the wall-clock deadline in milliseconds (defaults to `FORM_TIME_BUDGET_MS`). */
+  timeBudgetMs?: number;
+  /** Custom monotonic clock in milliseconds (for deterministic testing). */
+  now?: () => number;
+  /** Optional shared budget object (mutated with consumed steps and timeout flag). */
+  budget?: ScriptBudget;
+}
 
 export type FormIssueKind = 'empty' | 'invalid' | 'not run' | 'unsettled' | 'circle';
 
@@ -78,22 +95,30 @@ const reasonOf = (error: unknown): ScriptReason =>
  * The result is remembered for the same fields and the same values, so the
  * page and the panel may ask for it on every change without cost.
  */
-export function resolveForm(fields: readonly FormField[], values: FormValues): ResolvedForm {
-  const known = resolvedBy.get(fields)?.get(values);
-  if (known) return known;
+export function resolveForm(
+  fields: readonly FormField[],
+  values: FormValues,
+  options?: ResolveFormOptions,
+): ResolvedForm {
+  if (!options) {
+    const known = resolvedBy.get(fields)?.get(values);
+    if (known) return known;
+  }
 
   let parsed = parsedOf.get(fields);
   if (!parsed) {
     parsed = parseFields(fields);
     parsedOf.set(fields, parsed);
   }
-  const result = resolve(fields, parsed, values);
-  let byValues = resolvedBy.get(fields);
-  if (!byValues) {
-    byValues = new WeakMap();
-    resolvedBy.set(fields, byValues);
+  const result = resolve(fields, parsed, values, options);
+  if (!options) {
+    let byValues = resolvedBy.get(fields);
+    if (!byValues) {
+      byValues = new WeakMap();
+      resolvedBy.set(fields, byValues);
+    }
+    byValues.set(values, result);
   }
-  byValues.set(values, result);
   return result;
 }
 
@@ -145,14 +170,22 @@ interface Pass {
 }
 
 /** Every calculation once, in its order, over the values as they stand at its start. */
-function runPass(order: readonly Rule[], fields: readonly FormField[], start: FormValues): Pass {
+function runPass(
+  order: readonly Rule[],
+  fields: readonly FormField[],
+  start: FormValues,
+  budget: ScriptBudget,
+  skip?: ReadonlySet<string>,
+): Pass {
   const values = new Map(fields.map((field) => [field.name, fieldValue(field, start)]));
   const stopped = new Map<string, ScriptReason>();
   for (const rule of order) {
     const name = rule.field.name;
+    if (skip?.has(name)) continue;
     try {
-      let text = toText(runFor(rule.program, name, valueOf(values.get(name)!), values).eventValue);
-      if (rule.format) text = toText(runFor(rule.format, name, text, values).eventValue);
+      checkBudget(budget);
+      let text = toText(runFor(rule.program, name, valueOf(values.get(name)!), values, budget).eventValue);
+      if (rule.format) text = toText(runFor(rule.format, name, text, values, budget).eventValue);
       values.set(name, text);
     } catch (error) {
       stopped.set(name, reasonOf(error));
@@ -162,7 +195,13 @@ function runPass(order: readonly Rule[], fields: readonly FormField[], start: Fo
 }
 
 /** Runs one script for a field; the fields of the form are read from the values as they stand. */
-function runFor(program: ScriptProgram, name: string, value: Value, values: ReadonlyMap<string, string>): Sandbox {
+function runFor(
+  program: ScriptProgram,
+  name: string,
+  value: Value,
+  values: ReadonlyMap<string, string>,
+  budget: ScriptBudget,
+): Sandbox {
   const sandbox: Sandbox = {
     eventValue: value,
     eventRc: true,
@@ -174,7 +213,7 @@ function runFor(program: ScriptProgram, name: string, value: Value, values: Read
       return text === undefined ? null : { value: valueOf(text), valueAsString: text };
     },
   };
-  runScript(program, sandbox);
+  runScript(program, sandbox, budget);
   return sandbox;
 }
 
@@ -184,10 +223,23 @@ function valueOf(text: string): Value {
   return Number.isFinite(number) ? number : text;
 }
 
-function resolve(fields: readonly FormField[], parsed: Parsed, values: FormValues): ResolvedForm {
+function resolve(
+  fields: readonly FormField[],
+  parsed: Parsed,
+  values: FormValues,
+  options?: ResolveFormOptions,
+): ResolvedForm {
+  const budget =
+    options?.budget ??
+    createScriptBudget(
+      options?.stepBudget ?? FORM_STEP_BUDGET,
+      options?.timeBudgetMs ?? FORM_TIME_BUDGET_MS,
+      options?.now,
+    );
   const issues: FormIssue[] = [...parsed.stopped];
   const { order, circles, blocked } = orderOf(parsed.rules);
-  const names = (group: readonly Rule[]) => group.map((rule) => rule.field.name).join(', ');
+  const names = (group: readonly Rule[]) =>
+    truncateText(group.map((rule) => rule.field.name).join(', '), MAX_ISSUE_DETAIL_LENGTH);
   for (const circle of circles) {
     for (const member of circle) issues.push({ field: member.field.name, kind: 'circle', detail: names(circle) });
   }
@@ -197,8 +249,9 @@ function resolve(fields: readonly FormField[], parsed: Parsed, values: FormValue
   }
 
   // The second run starts where the first ended: a value that still moves does not come to rest.
-  const first = runPass(order, fields, values);
-  const second = runPass(order, fields, Object.fromEntries(first.values));
+  // Rules that already stopped in the first pass are not re-run in the second pass.
+  const first = runPass(order, fields, values, budget);
+  const second = runPass(order, fields, Object.fromEntries(first.values), budget, new Set(first.stopped.keys()));
   const out: FormValues = { ...values };
   const calculated = new Set<string>();
   for (const rule of order) {
@@ -223,12 +276,13 @@ function resolve(fields: readonly FormField[], parsed: Parsed, values: FormValue
     const name = field.name;
     const text = shown.get(name) ?? '';
     try {
-      const sandbox = runFor(program, name, text, shown);
+      checkBudget(budget);
+      const sandbox = runFor(program, name, text, shown, budget);
       if (!sandbox.eventRc) {
         issues.push({
           field: name,
           kind: 'invalid',
-          detail: sandbox.alerts.join('\n'),
+          detail: truncateText(sandbox.alerts.join('\n'), MAX_ISSUE_DETAIL_LENGTH),
           ...(sandbox.range ? { range: sandbox.range } : {}),
         });
       }

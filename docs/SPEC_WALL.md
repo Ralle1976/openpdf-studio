@@ -1536,12 +1536,19 @@ an edit: Undo and Redo are not touched by a calculation.
   names and through nothing else: there is no prototype, no `constructor`, no
   `globalThis`, no `document`, no `window` and no `eval` inside.
 - Every run has a budget of steps, a limit of call depth and a limit of nesting depth
-  of the tree. A run over a limit stops and is reported as not run.
+  of the tree. A whole form resolution shares a document-wide budget of steps and a
+  wall-clock deadline across all calculations and validations; once either limit is
+  reached, the remaining rules stop and are reported as not run.
 - What a script makes the platform build or walk is charged to the budget of steps as
   well: the signs of a text that is built, compared or read as a number, the places of
   an array that is built or copied, the names of a list a built-in reads. Sixty-four
   signs or places are a step, and eight names. A text or an array past its size stops
-  the run before it is built, and `util.printf` writes at most a hundred decimals.
+  the run before it is built, number parsing runs linearly with a length bound so no
+  field value backtracks quadratically, and `util.printf` writes at most a hundred
+  decimals without backtracking on flag digits.
+- Every text that leaves the sandbox — an `app.alert` entry, a message argument in
+  `describe()` or `ScriptError`, and the detail of a form issue — is capped in length
+  before it reaches the interface.
 - Why the sandbox refuses a script, or why a run stops, is a sentence with its
   gaps. It stands as a literal where the sandbox refuses, and it goes through one
   door: the gate of the words reads it there, and the panel speaks it in the
