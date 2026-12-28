@@ -48,6 +48,8 @@ export interface SignatureVaultStoreOptions {
   canPersist?: () => boolean;
   /** Subscribe to cross-tab `window` `storage` events (defaults to true for `window.localStorage`). */
   listenToStorage?: boolean;
+  /** Enable the IndexedDB fallback layer when `localStorage` refuses writes (defaults to true for browser default storage). */
+  useIndexedDb?: boolean;
 }
 
 export interface SignatureVaultStore {
@@ -76,20 +78,31 @@ function defaultStorage(): VaultStorage | null {
   return null;
 }
 
-function tryReadFromStorage(
-  storage: VaultStorage | null,
-): { ok: true; data: SignatureVaultData } | { ok: false } {
-  if (!storage) return { ok: false };
+interface StorageReadResult {
+  ok: boolean;
+  present: boolean;
+  vault: SignatureVaultData;
+}
+
+function readFromStorage(storage: VaultStorage | null): StorageReadResult {
+  if (!storage) return { ok: false, present: false, vault: createEmptyVault() };
   try {
-    return { ok: true, data: parseSignatureVault(storage.getItem(SIGNATURE_VAULT_STORAGE_KEY)) };
+    const raw = storage.getItem(SIGNATURE_VAULT_STORAGE_KEY);
+    if (raw === null) return { ok: true, present: false, vault: createEmptyVault() };
+    return { ok: true, present: true, vault: parseSignatureVault(raw) };
   } catch {
-    return { ok: false };
+    return { ok: false, present: false, vault: createEmptyVault() };
   }
 }
 
-function readFromStorage(storage: VaultStorage | null): SignatureVaultData {
-  const result = tryReadFromStorage(storage);
-  return result.ok ? result.data : createEmptyVault();
+/**
+ * Serializes all async IndexedDB operations across store instances so a stale
+ * fallback write can never overtake a subsequent clear or localStorage sync.
+ */
+let idbQueue: Promise<void> = Promise.resolve();
+
+function enqueueIdb(task: () => Promise<void>): void {
+  idbQueue = idbQueue.then(task, task);
 }
 
 /**
@@ -214,21 +227,43 @@ export function createSignatureVaultStore(
   const browserStorage = defaultStorage();
   const backing: VaultStorage | null = usesBrowserDefault ? browserStorage : storage;
   const canPersist = options?.canPersist ?? (usesBrowserDefault ? isKeepingEnabled : () => true);
+  const useIndexedDb = options?.useIndexedDb ?? usesBrowserDefault;
 
-  let state: SignatureVaultData;
-  if (canPersist()) {
-    state = readFromStorage(backing);
-  } else {
-    state = createEmptyVault();
-    removeFromStorage(backing);
-    if (usesBrowserDefault) void clearVaultIndexedDb();
-  }
+  let state: SignatureVaultData = createEmptyVault();
   let persistError: string | null = null;
+  let mutationSeq = 0;
+  let idbBacked = false;
   const listeners = new Set<() => void>();
 
   const emit = () => {
     for (const listener of listeners) listener();
   };
+
+  const hydrateFromIndexedDb = (seq: number) => {
+    if (!useIndexedDb || typeof indexedDB === 'undefined') return;
+    enqueueIdb(async () => {
+      if (seq !== mutationSeq || !canPersist()) return;
+      const fromIdb = await readVaultFromIndexedDb();
+      if (seq !== mutationSeq || !canPersist()) return;
+      if (fromIdb && fromIdb.items.length > 0) {
+        idbBacked = true;
+        state = fromIdb;
+        emit();
+      }
+    });
+  };
+
+  if (canPersist()) {
+    const local = readFromStorage(backing);
+    state = local.vault;
+    // Distinguish a missing localStorage key (fallback may live in IndexedDB)
+    // from an intentionally empty vault written to localStorage.
+    if (!local.present) hydrateFromIndexedDb(mutationSeq);
+  } else {
+    state = createEmptyVault();
+    removeFromStorage(backing);
+    if (useIndexedDb) enqueueIdb(() => clearVaultIndexedDb());
+  }
 
   /**
    * Re-reads the backing storage before a mutating write (read-modify-write)
@@ -239,39 +274,87 @@ export function createSignatureVaultStore(
     if (!backing || !canPersist() || persistError !== null) {
       return { data: state, changed: false };
     }
-    const read = tryReadFromStorage(backing);
+    const read = readFromStorage(backing);
     if (!read.ok) return { data: state, changed: false };
-    const changed = serializeSignatureVault(read.data) !== serializeSignatureVault(state);
-    return { data: changed ? read.data : state, changed };
+    if (!read.present && idbBacked) return { data: state, changed: false };
+    if (read.present) idbBacked = false;
+    const changed = serializeSignatureVault(read.vault) !== serializeSignatureVault(state);
+    return { data: changed ? read.vault : state, changed };
   };
 
   const commit = (next: SignatureVaultData) => {
+    mutationSeq += 1;
+    const seq = mutationSeq;
     state = next;
     persistError = null;
-    if (backing && canPersist()) {
-      try {
-        backing.setItem(SIGNATURE_VAULT_STORAGE_KEY, serializeSignatureVault(next));
-      } catch (err) {
-        persistError = err instanceof Error ? err.message : 'Storage write failed';
+    if (canPersist()) {
+      let wroteLocal = false;
+      if (backing) {
+        try {
+          backing.setItem(SIGNATURE_VAULT_STORAGE_KEY, serializeSignatureVault(next));
+          wroteLocal = true;
+        } catch (err) {
+          persistError = err instanceof Error ? err.message : 'Storage write failed';
+        }
+      }
+      if (wroteLocal) {
+        idbBacked = false;
+        // Drop any older IndexedDB mirror so deleted signatures cannot return on reload.
+        if (useIndexedDb && typeof indexedDB !== 'undefined') {
+          enqueueIdb(async () => {
+            if (seq !== mutationSeq) return;
+            await clearVaultIndexedDb();
+          });
+        }
+      } else if (useIndexedDb && typeof indexedDB !== 'undefined') {
+        enqueueIdb(async () => {
+          if (seq !== mutationSeq || !canPersist()) return;
+          if (next.items.length === 0) {
+            await clearVaultIndexedDb();
+            if (seq !== mutationSeq || !canPersist()) return;
+            idbBacked = false;
+            removeFromStorage(backing);
+            persistError = null;
+            emit();
+            return;
+          }
+          const ok = await writeVaultToIndexedDb(next);
+          if (seq !== mutationSeq || !canPersist()) return;
+          if (ok) {
+            // Remove the stale localStorage copy so reloads hydrate the newer IndexedDB state.
+            idbBacked = true;
+            removeFromStorage(backing);
+            persistError = null;
+            emit();
+          } else if (!persistError) {
+            persistError = 'Storage write failed';
+            emit();
+          }
+        });
       }
     }
     emit();
   };
 
   const reload = (): SignatureVaultData => {
+    mutationSeq += 1;
+    const seq = mutationSeq;
     if (canPersist()) {
-      const next = readFromStorage(backing);
-      const changed = serializeSignatureVault(next) !== serializeSignatureVault(state);
+      const local = readFromStorage(backing);
+      const changed = serializeSignatureVault(local.vault) !== serializeSignatureVault(state);
       persistError = null;
+      if (local.present) idbBacked = false;
       if (changed) {
-        state = next;
+        state = local.vault;
         emit();
       }
+      if (!local.present) hydrateFromIndexedDb(seq);
     } else {
       const hadItems = state.items.length > 0;
+      idbBacked = false;
       persistError = null;
       removeFromStorage(backing);
-      if (usesBrowserDefault) void clearVaultIndexedDb();
+      if (useIndexedDb) enqueueIdb(() => clearVaultIndexedDb());
       if (hadItems) {
         state = createEmptyVault();
         emit();
@@ -349,6 +432,8 @@ export function createSignatureVaultStore(
       }
     },
     clear: () => {
+      mutationSeq += 1;
+      idbBacked = false;
       state = createEmptyVault();
       persistError = null;
       if (backing) {
@@ -359,7 +444,7 @@ export function createSignatureVaultStore(
           persistError = err instanceof Error ? err.message : 'Storage clear failed';
         }
       }
-      if (usesBrowserDefault) void clearVaultIndexedDb();
+      if (useIndexedDb) enqueueIdb(() => clearVaultIndexedDb());
       emit();
     },
     reload,

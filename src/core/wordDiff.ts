@@ -9,7 +9,7 @@
  * — with the words of both sides, so each sheet can mark it in its colour.
  */
 import type { Rect, TextSpan } from './types';
-import { lcsMatches } from './pdfDiff';
+import { lcsMatches, MAX_DIFF_LINES_PER_PAGE, PdfDiffBudgetError } from './pdfDiff';
 import type { ComparePageSource, DiffLine } from './pdfDiff';
 
 export interface DiffWord {
@@ -176,13 +176,18 @@ export function wordsOfPage(spans: readonly TextSpan[]): DiffWord[] {
 function wordMatches(left: readonly DiffWord[], right: readonly DiffWord[]): { i: number; j: number }[] {
   const m = left.length;
   const n = right.length;
-  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  if (m === 0 || n === 0 || m * n > CELL_BUDGET) return [];
+  const cols = n + 1;
+  const dp = new Uint32Array((m + 1) * cols);
   for (let i = m - 1; i >= 0; i -= 1) {
+    const leftKey = left[i]!.key;
+    const row = i * cols;
+    const nextRow = (i + 1) * cols;
     for (let j = n - 1; j >= 0; j -= 1) {
-      dp[i]![j] =
-        left[i]!.key === right[j]!.key
-          ? 1 + dp[i + 1]![j + 1]!
-          : Math.max(dp[i + 1]![j]!, dp[i]![j + 1]!);
+      dp[row + j] =
+        leftKey === right[j]!.key
+          ? 1 + dp[nextRow + j + 1]!
+          : Math.max(dp[nextRow + j]!, dp[row + j + 1]!);
     }
   }
   const pairs: { i: number; j: number }[] = [];
@@ -193,7 +198,7 @@ function wordMatches(left: readonly DiffWord[], right: readonly DiffWord[]): { i
       pairs.push({ i, j });
       i += 1;
       j += 1;
-    } else if (dp[i + 1]![j]! >= dp[i]![j + 1]!) {
+    } else if (dp[(i + 1) * cols + j]! >= dp[i * cols + (j + 1)]!) {
       i += 1;
     } else {
       j += 1;
@@ -300,6 +305,9 @@ export function comparePdfWords(
   for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
     const leftLines = wordLines(leftByIndex.get(pageIndex)?.spans ?? []);
     const rightLines = wordLines(rightByIndex.get(pageIndex)?.spans ?? []);
+    if (leftLines.length > MAX_DIFF_LINES_PER_PAGE || rightLines.length > MAX_DIFF_LINES_PER_PAGE) {
+      throw new PdfDiffBudgetError(pageIndex, leftLines.length, rightLines.length, MAX_DIFF_LINES_PER_PAGE);
+    }
 
     // Equal lines anchor the pages; the walk between the anchors aligns words.
     const anchors = lcsMatches(leftLines.map(anchorLine), rightLines.map(anchorLine));

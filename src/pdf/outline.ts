@@ -8,6 +8,7 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 import { uid } from '../core/ids';
+import { MAX_OUTLINE_DEPTH } from '../core/outline';
 import type { OutlineEntry } from '../core/outline';
 
 /** A bookmark as pdf.js hands it over. */
@@ -31,6 +32,7 @@ export async function readOutline(viewer: PDFDocumentProxy): Promise<OutlineEntr
 async function buildEntries(
   nodes: readonly RawNode[],
   viewer: PDFDocumentProxy,
+  depth = 0,
 ): Promise<OutlineEntry[]> {
   const entries: OutlineEntry[] = [];
   for (const node of nodes) {
@@ -38,7 +40,10 @@ async function buildEntries(
       id: uid('outline'),
       title: node.title?.trim() || 'Untitled',
       pageIndex: await resolvePage(viewer, node.dest),
-      children: await buildEntries(node.items ?? [], viewer),
+      children:
+        depth >= MAX_OUTLINE_DEPTH
+          ? []
+          : await buildEntries(node.items ?? [], viewer, depth + 1),
     });
   }
   return entries;

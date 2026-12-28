@@ -5,7 +5,7 @@ import { PdfError } from '../pdf/document';
 import { useSession } from './context';
 import { describeError } from './describeError';
 import { keptOnOpened } from './keepRecord';
-import { nextDocumentId, openDocument } from './opening';
+import { assertFileSizeLimit, nextDocumentId, openDocument } from './opening';
 import { openSessionFile } from './sessionFile';
 import type { SealedWork } from './types';
 import { questionFor } from './waiting';
@@ -49,6 +49,7 @@ export function useOpeningActions() {
               new Uint8Array(await file.slice(0, SESSION_MAGIC.length).arrayBuffer()),
             )
           ) {
+            assertFileSizeLimit(file);
             const brought = await openSessionFile(
               new Uint8Array(await file.arrayBuffer()),
               (id, docFile) => openDocument(id, docFile),

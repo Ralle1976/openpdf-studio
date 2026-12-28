@@ -14,8 +14,8 @@ import type { PDFContext, PDFObject, PDFPageLeaf } from '@cantoo/pdf-lib';
 
 import { walk } from './walk';
 
-/** Address schemes a reader runs as code instead of opening as a page. */
-const SCRIPT_SCHEMES: readonly string[] = ['javascript', 'vbscript', 'livescript', 'mocha', 'data'];
+/** Address schemes a reader may safely open as a link target. */
+const ALLOWED_URI_SCHEMES: ReadonlySet<string> = new Set(['http', 'https', 'mailto', 'ftp']);
 
 /**
  * The entries that hold one action or a list of actions. `Next` is what a
@@ -129,13 +129,21 @@ function carriesScript(context: PDFContext, action: PDFDict): boolean {
 }
 
 /**
- * Whether an address starts with a scheme that runs code. Readers ignore
- * spaces, control characters and case inside the scheme, so a scheme that is
- * broken up by them counts as well.
+ * Whether an address carries an unsafe or disguised scheme.
+ *
+ * Readers ignore spaces, control characters and case inside a scheme, and some
+ * decode percent escapes before dispatching. Only explicit safe schemes
+ * (`http`, `https`, `mailto`, `ftp`) are allowed through — any percent-encoded,
+ * malformed, script or unknown scheme is dropped.
  */
 function isScriptAddress(address: string): boolean {
-  const scheme = address.slice(0, Math.max(0, address.indexOf(':')));
-  return SCRIPT_SCHEMES.includes(scheme.replace(/[\s\u0000-\u001f\u007f]/g, '').toLowerCase());
+  const compact = address.replace(/[\s\u0000-\u001f\u007f]/g, '');
+  const colon = compact.indexOf(':');
+  if (colon <= 0) return true;
+  const rawScheme = compact.slice(0, colon);
+  if (rawScheme.includes('%')) return true;
+  const scheme = rawScheme.toLowerCase();
+  return !ALLOWED_URI_SCHEMES.has(scheme);
 }
 
 function resolve(context: PDFContext, object: PDFObject | undefined): PDFObject | undefined {

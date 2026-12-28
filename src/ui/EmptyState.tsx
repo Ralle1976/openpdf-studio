@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 
 import { BUILD_LABEL } from '../core/buildInfo';
+import type { ClearOutcome } from '../state/keeper';
 import type { HelpCenterTab } from './HelpCenterModal';
 import { DropPdfIcon, ShieldLocalIcon } from './icons';
 import { KeepSwitch } from './KeepSwitch';
@@ -27,8 +28,8 @@ interface EmptyStateProps {
   /** The keeping is turned off; the switch of the keeping stands under the box. */
   off: boolean;
   onKeeping: (off: boolean) => void;
-  /** Everything of the session was thrown away at the user's word; the word of it stands under the box. */
-  cleared?: boolean;
+  /** Result of clearing the session, or false/null when nothing was cleared yet. */
+  cleared?: ClearOutcome | boolean | null;
   /** Work kept on a sealed file waits for its password: the session file is the way it leaves this browser. */
   onSaveSession?: () => void;
   /** Opens the Help & Orus Video Academy dialog directly on the requested tab. */
@@ -49,7 +50,7 @@ export function EmptyState({
   onError,
   off,
   onKeeping,
-  cleared = false,
+  cleared = null,
   onSaveSession,
   onOpenHelp,
   notice,
@@ -120,7 +121,19 @@ export function EmptyState({
 
           {cleared && (
             <p role="status" className="stage__cleared">
-              {t('All documents were closed. Nothing is kept in this browser.')}
+              {cleared === true || cleared === 'cleared'
+                ? t('All documents were closed. Nothing is kept in this browser.')
+                : cleared === 'held-by-other-tab'
+                  ? t(
+                      'All documents were closed, but another tab holds the browser storage slot. The kept copy stays until that tab closes and this tab comes back into view.',
+                    )
+                  : cleared === 'unsupported'
+                    ? t(
+                        'All documents were closed, but this browser cannot lock the storage slot to clear it. Clear this site data in your browser settings if a kept copy remains.',
+                      )
+                    : t(
+                        'All documents were closed, but the kept copy in this browser could not be discarded right now. It will be discarded when this tab comes back into view.',
+                      )}
             </p>
           )}
 

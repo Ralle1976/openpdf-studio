@@ -4,8 +4,10 @@ import {
   countOutline,
   findOutline,
   flattenOutline,
+  MAX_OUTLINE_DEPTH,
   outlineForPage,
 } from '../../src/core/outline';
+import { indentOutlineEntry } from '../../src/core/outlineEdit';
 import type { OutlineEntry } from '../../src/core/outline';
 
 function entry(id: string, title: string, pageIndex: number | null, children: OutlineEntry[] = []): OutlineEntry {
@@ -43,5 +45,20 @@ describe('the outline', () => {
   it('AT-O05 reports nothing for an empty tree', () => {
     expect(countOutline([])).toBe(0);
     expect(flattenOutline([])).toEqual([]);
+  });
+
+  it('caps indentOutlineEntry at MAX_OUTLINE_DEPTH so authored trees stay readable', () => {
+    let nodes: OutlineEntry[] = [entry('root-0', 'Root', 0)];
+    let cursor = nodes[0]!;
+    for (let d = 1; d < MAX_OUTLINE_DEPTH; d += 1) {
+      const child = entry(`n-${d}`, `Depth ${d}`, 0);
+      cursor.children.push(child);
+      cursor = child;
+    }
+    cursor.children.push(entry('prev-leaf', 'Prev', 0), entry('target-leaf', 'Target', 0));
+    const indented = indentOutlineEntry(nodes, 'target-leaf');
+    // target-leaf is already at MAX_OUTLINE_DEPTH; indenting it further must be a no-op.
+    const prev = findOutline(indented, 'prev-leaf');
+    expect(prev?.children).toEqual([]);
   });
 });

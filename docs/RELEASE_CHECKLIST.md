@@ -74,6 +74,16 @@ runs them for the first time needs `npx playwright install chromium`.
       them (`git log --format='%h %s' --invert-grep --grep='Signed-off-by'
       <range>` prints the commits that have none; the subject of a commit does
       not show a sign-off)
+- [ ] Both GitHub Actions workflows (`.github/workflows/ci.yml` and
+      `.github/workflows/zero-leak-hygiene.yml`) pin every `uses:` action to a
+      40-character commit SHA, declare `permissions: contents: read`, and pass
+      `persist-credentials: false` on checkout
+- [ ] Branch protection / rulesets on `main` require `build-test-hygiene` and
+      `zero-leak-guard` (with up-to-date branch enforcement), block force
+      pushes, and require pull requests:
+      `node scripts/check-branch-protection.mjs` (reads
+      `gh api repos/Ralle1976/openpdf-studio/branches/main/protection` and
+      `gh api repos/Ralle1976/openpdf-studio/rulesets`)
 - [ ] The Git hooks are armed in the clone that cuts the release:
       `git config core.hooksPath .githooks` — the `pre-commit`, `commit-msg`
       and `pre-push` hooks run the zero-leak gate themselves
@@ -128,12 +138,18 @@ is meant to stand there.
 
 - [ ] The bundle was built from that tree with `npm run build`, after G1–G4
       were green on it
-- [ ] The bundle was put there by hand
+- [ ] The bundle was put there by hand, and the host carries the security
+      headers documented in [`docs/HOST_SECURITY_HEADERS.md`](HOST_SECURITY_HEADERS.md)
+      (`Strict-Transport-Security`, `X-Content-Type-Options: nosniff`,
+      `Referrer-Policy`, page `Content-Security-Policy` with
+      `frame-ancestors 'none'`, worker CSP on both worker scripts, HTML vs
+      `/assets/` `Cache-Control`, and HTTP-to-HTTPS redirect)
 - [ ] `npm run live:smoke -- <address> --expect-this-build` is green: the
-      target answers, hands out `robots.txt` and `sitemap.xml` as files of
-      their own, opens a document, writes it out with every page, asks the
-      network for nothing outside its own origin, and carries the build of
-      that tree
+      target answers, carries the required host security headers on `/` and
+      both worker scripts, redirects HTTP to HTTPS, hands out `robots.txt` and
+      `sitemap.xml` as files of their own, opens a document, writes it out with
+      every page, asks the network for nothing outside its own origin, and
+      carries the build of that tree
 - [ ] The target was opened in a browser and a document was opened in it by
       hand
 

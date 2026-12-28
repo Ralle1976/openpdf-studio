@@ -10,7 +10,8 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useActions } from '../../src/state/actions';
-import { PdfError } from '../../src/pdf/document';
+import { SESSION_MAGIC } from '../../src/core/sessionFile';
+import { MAX_FILE_BYTES, PdfError } from '../../src/pdf/document';
 import { initialState } from '../../src/state/reducer';
 import { makeDocState } from './fixture';
 
@@ -62,5 +63,22 @@ describe('opening files together', () => {
     await actions.openFiles([notes(), new File(['more'], 'more.txt', { type: 'text/plain' })]);
 
     expect(dispatched()).toEqual(['error/set']);
+  });
+
+  it('Issue #55: refuses an oversized .opsession file before reading its full arrayBuffer', async () => {
+    const header = new TextEncoder().encode(SESSION_MAGIC);
+    const fullRead = vi.fn(() => Promise.resolve(new ArrayBuffer(0)));
+    const hugeSession = {
+      name: 'huge.opsession',
+      size: MAX_FILE_BYTES + 1,
+      slice: () => new Blob([header]),
+      arrayBuffer: fullRead,
+    } as unknown as File;
+
+    await actions.openFiles([hugeSession]);
+
+    expect(fullRead).not.toHaveBeenCalled();
+    expect(dispatched()).toEqual(['error/set']);
+    expect(dispatch.mock.calls[0]?.[0].message).toContain('200 MB');
   });
 });

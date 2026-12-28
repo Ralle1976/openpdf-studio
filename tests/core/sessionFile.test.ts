@@ -163,4 +163,48 @@ describe('a file that is not a session the studio wrote', () => {
     );
     refuses(beyond, 'files');
   });
+
+  it('Issue #62: binds record document keys to envelope files (refuses missing or duplicated file keys)', () => {
+    // 1) Record names a file key the envelope does not carry.
+    const missingKeyRecord = aRecord();
+    missingKeyRecord.documents[0]!.file = 'file-missing';
+    const missingKeyEnvelope = anEnvelope(
+      { record: missingKeyRecord as unknown, files: [{ key: 'file-0', length: 12 }] },
+      [aFile('%PDF-1.7 one')],
+    );
+    refuses(missingKeyEnvelope, 'files');
+
+    // 2) Record names the same file key for two different documents.
+    const dupKeyRecord = aRecord();
+    dupKeyRecord.documents.push({
+      ...dupKeyRecord.documents[0]!,
+      name: 'b.pdf',
+      file: 'file-0',
+    });
+    const dupKeyEnvelope = anEnvelope(
+      { record: dupKeyRecord as unknown, files: [{ key: 'file-0', length: 12 }] },
+      [aFile('%PDF-1.7 one')],
+    );
+    refuses(dupKeyEnvelope, 'files');
+
+    // 3) Record names distinct keys each carried once in the envelope.
+    const twoDocRecord = aRecord();
+    const one = aFile('%PDF-1.7 first');
+    const two = aFile('%PDF-1.7 second');
+    twoDocRecord.documents[0]!.sizeBytes = one.byteLength;
+    twoDocRecord.documents.push({
+      ...twoDocRecord.documents[0]!,
+      name: 'b.pdf',
+      file: 'file-1',
+      sizeBytes: two.byteLength,
+    });
+    const validBytes = writeSessionFile(twoDocRecord, [
+      { key: 'file-0', bytes: one },
+      { key: 'file-1', bytes: two },
+    ]);
+    const parsed = readSessionFile(validBytes);
+    expect(parsed.record.documents.map((d) => d.file)).toEqual(['file-0', 'file-1']);
+    expect(parsed.files.get('file-0')).toEqual(one);
+    expect(parsed.files.get('file-1')).toEqual(two);
+  });
 });

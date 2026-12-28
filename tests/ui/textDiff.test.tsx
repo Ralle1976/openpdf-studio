@@ -16,6 +16,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../../src/App';
 import { AA_BODY, contrastRatio } from '../../src/core/contrast';
+import { PdfDiffBudgetError } from '../../src/core/pdfDiff';
 import { diffReportPdf } from '../../src/pdf/diffReport';
 import { offerRevisionDiffPair } from '../../src/pdf/templates';
 import { downloadPdf, downloadText } from '../../src/state/delivery';
@@ -96,8 +97,10 @@ const demoPair = vi.hoisted(() => ({
   v2Bytes: new Uint8Array([2]),
 }));
 
+const compareWordsMock = vi.hoisted(() => vi.fn(() => Promise.resolve(wordReport)));
+
 vi.mock('../../src/pdf/compareWords', () => ({
-  comparePdfWords: () => Promise.resolve(wordReport),
+  comparePdfWords: compareWordsMock,
   renderPageWordDiff: drawn,
 }));
 
@@ -388,5 +391,13 @@ describe('the dialog of the text compare', () => {
     expect(contrastRatio(names(css, '.textdiff__failed', 'color'), names(dialogs, '.dialog__panel--sheet .dialog__actions', 'background'))).toBeGreaterThanOrEqual(AA_BODY);
     expect(contrastRatio(names(css, '.textdiff__empty', 'color'), names(css, '.textdiff__sheet', 'background'))).toBeGreaterThanOrEqual(AA_BODY);
     expect(contrastRatio(names(css, '.textdiff__summary', 'color'), token('surface'))).toBeGreaterThanOrEqual(AA_BODY);
+  });
+
+  it('Issue #61: catches PdfDiffBudgetError in TextDiffView and surfaces the line-budget alert', async () => {
+    compareWordsMock.mockRejectedValueOnce(new PdfDiffBudgetError(0, 6000, 6000, 5000));
+    openWords();
+    expect(
+      await screen.findByText('The pages could not be compared because one page exceeds the line budget.'),
+    ).toBeTruthy();
   });
 });

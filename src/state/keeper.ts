@@ -37,6 +37,8 @@ import { initialState } from './reducer';
 import { signatureVaultStore } from './signatureVaultStore';
 import type { Action, SessionState } from './types';
 
+export type ClearOutcome = 'cleared' | 'held-by-other-tab' | 'sweep-failed' | 'unsupported';
+
 export interface KeeperHooks {
   dispatch: (action: Action) => void;
   /** Opens a kept file the way the workbench opens one. */
@@ -52,7 +54,7 @@ export class Keeper {
   private running = false;
   /** Counts starts and stops; a step of an earlier run is dropped. */
   private generation = 0;
-  private starting: Promise<void> | null = null;
+  private starting: Promise<ClearOutcome | void> | null = null;
   /** The slot is held and was read. */
   private ready = false;
   /** The record could not be read; nothing is written until it is thrown away. */
@@ -163,8 +165,7 @@ export class Keeper {
   /** The user turns the keeping off: nothing is kept from now on, and the copy in the slot is discarded. */
   async turnOff(): Promise<void> {
     if (this.off) return;
-    this.setting.turn(true);
-    await this.switchOff();
+    await this.switchOff(true);
   }
 
   /** The user turns the keeping on again: what is unsaved at that moment is written at once. */
@@ -180,18 +181,19 @@ export class Keeper {
    * the switch is thrown, and what the slot holds is discarded without being
    * read — also a record that could not be read, and one that a start with the
    * switch already off left standing because another tab held the slot.
+   *
+   * Resolves only once the sweep attempt finishes, reporting whether the slot
+   * was actually cleared or stayed behind.
    */
-  async clearAll(): Promise<void> {
-    if (!this.running) return;
+  async clearAll(): Promise<ClearOutcome> {
+    if (!this.running) return 'cleared';
     if (this.frozen) {
       this.frozen = false;
       this.clearFirst = false;
       this.hooks.dispatch({ type: 'notice/set', notice: null });
     }
     if (!this.off) {
-      this.setting.turn(true);
-      await this.switchOff();
-      return;
+      return await this.switchOff(true);
     }
     // The keeping already stands off: the slot is asked for once more, so that
     // what it holds is thrown away. A slot that another tab holds stays for
@@ -201,16 +203,26 @@ export class Keeper {
     this.cleared = false;
     this.starting = null;
     this.release();
-    this.begin();
+    const outcome = await this.begin();
+    return outcome ?? 'sweep-failed';
   }
 
   /** The switch is off, here or in another tab. */
-  private async switchOff(): Promise<void> {
-    if (this.off) return;
+  private async switchOff(persistOff = false): Promise<ClearOutcome> {
+    if (this.off) {
+      if (this.starting) {
+        const outcome = await this.starting;
+        if (outcome) return outcome;
+      }
+      return this.cleared ? 'cleared' : 'sweep-failed';
+    }
+    // Flip `this.off` before persisting the setting so a synchronous storage
+    // listener cannot re-enter `switchOff()` and race with this sweep.
     this.off = true;
     this.cleared = false;
     this.generation += 1;
     const generation = this.generation;
+    if (persistOff) this.setting.turn(true);
     if (this.frozen) this.hooks.dispatch({ type: 'notice/set', notice: null });
     this.frozen = false;
     this.clearFirst = false;
@@ -224,8 +236,9 @@ export class Keeper {
     this.starting = null;
     this.publish('off');
     await this.writer.settled();
-    if (generation !== this.generation || !this.off) return;
-    this.begin();
+    if (generation !== this.generation || !this.off) return 'sweep-failed';
+    const outcome = await this.begin();
+    return outcome ?? 'sweep-failed';
   }
 
   /** Ends the wait of work kept on a sealed file: its copy in the slot is thrown away with the rest. */
@@ -254,36 +267,48 @@ export class Keeper {
     else void this.switchOff();
   };
 
-  private begin(): void {
-    if (this.starting || !this.running || this.frozen) return;
+  private begin(): Promise<ClearOutcome | void> {
+    if (this.starting) return this.starting;
+    if (!this.running || this.frozen) return Promise.resolve();
     this.asked = workSignature(this.state);
     const run = this.enter(this.generation).finally(() => {
       if (this.starting === run) this.starting = null;
     });
     this.starting = run;
+    return run;
   }
 
   /** Asks for the slot, reads it and brings back what it holds. */
-  private async enter(generation: number): Promise<void> {
-    const claim = await this.slot.claim();
+  private async enter(generation: number): Promise<ClearOutcome | void> {
+    let claim: Awaited<ReturnType<KeepSlot['claim']>>;
+    try {
+      claim = await this.slot.claim();
+    } catch {
+      if (generation !== this.generation) return;
+      if (this.off) {
+        this.publish('off');
+        return 'sweep-failed';
+      }
+      this.fail();
+      return;
+    }
     if (generation !== this.generation) return;
 
     if (claim === 'unsupported') {
       // A browser without a lock cannot clear the slot: a start that can, does.
       if (this.off) {
         this.publish('off');
-        return;
+        return 'unsupported';
       }
       this.fail();
       return;
     }
     if (claim === 'taken') {
       this.publish(this.off ? 'off' : 'blocked');
-      return;
+      return this.off ? 'held-by-other-tab' : undefined;
     }
     if (this.off) {
-      await this.sweep(generation);
-      return;
+      return await this.sweep(generation);
     }
 
     let stored: unknown;
@@ -324,17 +349,18 @@ export class Keeper {
   }
 
   /** Discards what the slot holds without reading it: the keeping is off. */
-  private async sweep(generation: number): Promise<void> {
+  private async sweep(generation: number): Promise<ClearOutcome> {
     try {
       await this.slot.commit(null);
     } catch {
       // The copy stays for now; it is discarded when the tab comes into view.
       this.release();
-      return;
+      return 'sweep-failed';
     }
-    if (generation !== this.generation) return;
+    if (generation !== this.generation) return 'sweep-failed';
     this.cleared = true;
     this.release();
+    return 'cleared';
   }
 
   /** Decides, now that the slot is held and was read, whether there is something to write. */

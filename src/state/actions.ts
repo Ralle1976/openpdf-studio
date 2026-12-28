@@ -22,6 +22,7 @@ import { clearQuestion, closeQuestion, switchQuestion, throwAwayQuestion } from 
 import { useSession } from './context';
 import { describeError } from './describeError';
 import { clearExportCounts } from './exportCounter';
+import type { ClearOutcome } from './keeper';
 import { signatureVaultStore } from './signatureVaultStore';
 import { useExportActions } from './exportActions';
 import { downloadSessionFile } from './delivery';
@@ -125,11 +126,12 @@ export function useActions() {
     dispatch({ type: 'notice/set', notice: null });
   }, [dispatch, keeper, state]);
 
-  /** Throws the switch of the keeping (§4.20); a tab that keeps a copy asks first. */
+  /** Throws the switch of the keeping (§4.20); a tab that keeps a copy or saved signatures asks first. */
   const setKeepingOff = useCallback(
     (off: boolean) => {
       const waiting = waitingKept(state).map((kept) => kept.name);
-      if (off && keepsWork(state) && !window.confirm(switchQuestion(waiting))) return;
+      const hasSignatures = signatureVaultStore.getState().items.length > 0;
+      if (off && (keepsWork(state) || hasSignatures) && !window.confirm(switchQuestion(waiting))) return;
       if (off) void keeper.turnOff();
       else keeper.turnOn();
     },
@@ -142,19 +144,29 @@ export function useActions() {
    * else is asked about first; the keeping is emptied before the documents
    * close, so no write of a closing document lands in the slot.
    */
-  const clearAll = useCallback((): boolean => {
+  const clearAll = useCallback(async (): Promise<ClearOutcome | null> => {
     const notice = keptNotice(state);
     const waiting = waitingKept(state).map((kept) => kept.name);
+    const hasSignatures = signatureVaultStore.getState().items.length > 0;
     const asks =
-      unsavedDocuments(state).length > 0 || (notice !== null && notice.unreadable) || waiting.length > 0;
-    if (asks && !window.confirm(clearQuestion(waiting))) return false;
+      unsavedDocuments(state).length > 0 ||
+      (notice !== null && notice.unreadable) ||
+      waiting.length > 0 ||
+      hasSignatures;
+    if (asks && !window.confirm(clearQuestion(waiting))) return null;
     signatureVaultStore.clear();
     clearExportCounts();
-    void keeper.clearAll();
+    dispatch({ type: 'exportPassword/set', password: '' });
+    let outcome: ClearOutcome = 'sweep-failed';
+    try {
+      outcome = await keeper.clearAll();
+    } catch {
+      outcome = 'sweep-failed';
+    }
     for (const id of Object.keys(state.docs)) dispatch({ type: 'doc/close', id });
     dispatch({ type: 'notice/set', notice: null });
     dispatch({ type: 'error/set', message: null });
-    return true;
+    return outcome;
   }, [dispatch, keeper, state]);
 
   const addMarkup = useCallback(

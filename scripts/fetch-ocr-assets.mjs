@@ -30,17 +30,13 @@
  *   (Chrome 91+, Firefox 89+, Safari 16.4+); the plain core serves the floor
  *   of §8 (Chrome 80) that has not.
  * - `lang/eng.traineddata.gz`, `lang/deu.traineddata.gz` — the fast language
- *   data of tesseract-ocr (tessdata_fast, Apache-2.0), gzipped here so the
- *   workbench can check the gzip signature before it hands the bytes over.
- *
- * The worker and the cores come from `node_modules` (the versions
- * `package.json` names). The language data is downloaded from the
- * tesseract-ocr repository when it is not already there — the tree carries
- * the files, so a build needs no network; the download exists for the one who
- * renews them.
+ *   data of tesseract-ocr (tessdata_fast, Apache-2.0), pinned to a commit SHA
+ *   and verified by SHA-256 before gzipping so the renewal path cannot pull
+ *   unverified upstream bytes.
  */
+import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -53,27 +49,48 @@ const LANG = join(OCR, 'lang');
 export const ENGINE_VERSION = '6.0.1';
 export const CORE_VERSION = '6.1.2';
 
-/** The tongues the proof reads, and where their fast data comes from. */
+/** Pinned commit SHA of https://github.com/tesseract-ocr/tessdata_fast. */
+export const TESSDATA_FAST_COMMIT = '87416418657359cb625c412a48b6e1d6d41c29bd';
+
+/** The tongues the proof reads, pinned to an immutable commit SHA and raw SHA-256. */
 export const LANGUAGES = [
-  { code: 'eng', url: 'https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata' },
-  { code: 'deu', url: 'https://github.com/tesseract-ocr/tessdata_fast/raw/main/deu.traineddata' },
+  {
+    code: 'eng',
+    url: `https://github.com/tesseract-ocr/tessdata_fast/raw/${TESSDATA_FAST_COMMIT}/eng.traineddata`,
+    rawSha256: '7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2',
+  },
+  {
+    code: 'deu',
+    url: `https://github.com/tesseract-ocr/tessdata_fast/raw/${TESSDATA_FAST_COMMIT}/deu.traineddata`,
+    rawSha256: '19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d',
+  },
 ];
 
-/**
- * The lines of the worker that carry a fault or a door, and what they say in
- * the tree.
- *
- * The first is a fault: the worker builds the language string of `Init` from
- * the entries it was given, and an entry that is not a string must contribute
- * its name, but upstream contributes its bytes. The second is a door: the
- * address of the core and the address of the language data that upstream
- * falls back to lie on a public CDN. The workbench always hands both
- * (AT-V05), and in the tree the worker has nowhere else to look — started
- * without its addresses it finds nothing beside itself and says so.
- *
- * Every match is exact and is counted: if an upstream build changes a line,
- * the script stops instead of guessing.
- */
+/** Expected SHA-256 digests of every shipped asset under `public/ocr/`. */
+export const ASSET_SHA256 = {
+  'engine/worker.min.js': '1ae21bdd97fdb976decbf3a3da388da04be52b8ba59320dafaa16a6a51539d61',
+  'engine/tesseract-core-simd-lstm.wasm.js': '9d7c43fb206dc9f48475228b46bf35f888fa9e6259da2e67d5a75c77049f2dc7',
+  'engine/tesseract-core-lstm.wasm.js': '775a35df6f2ae100e02609443e6bd5cafcd07983dd6175454ca4a432a7730687',
+  'lang/eng.traineddata.gz': '22d975baf864a9d30757dccd47020e08c433ba4b2324d1edbfc645df996a15be',
+  'lang/deu.traineddata.gz': 'f5bb2017edf9026b96f6eaf19520051bdd7527041b5cde7744c82c43b31dd13e',
+};
+
+/** Computes the lowercase hex SHA-256 digest of a buffer or string. */
+export function sha256Hex(data) {
+  return createHash('sha256').update(data).digest('hex');
+}
+
+/** Refuses any asset whose SHA-256 digest differs from the pinned value. */
+export function assertSha256(data, expected, label) {
+  const actual = sha256Hex(data);
+  if (actual !== expected) {
+    throw new Error(
+      `SHA-256 mismatch for ${label}: expected ${expected}, got ${actual}. Refusing unverified asset.`,
+    );
+  }
+  return actual;
+}
+
 const WORKER_FIXES = [
   {
     from: 'return"string"==typeof t?t:t.data})).join("+")',
@@ -109,32 +126,40 @@ export function correctWorker(upstream) {
   return WORKER_NOTICE + corrected;
 }
 
-/** Copies a file of the engine out of `node_modules`, byte for byte. */
-function copyEngineFile(source, destination) {
+/** Copies a file of the engine out of `node_modules`, byte for byte, verifying its SHA-256. */
+function copyEngineFile(source, destination, assetKey) {
+  const bytes = readFileSync(source);
+  assertSha256(bytes, ASSET_SHA256[assetKey], assetKey);
   mkdirSync(dirname(destination), { recursive: true });
-  writeFileSync(destination, readFileSync(source));
+  writeFileSync(destination, bytes);
   return statSync(destination).size;
 }
 
-/** Writes the corrected worker into the tree. */
+/** Writes the corrected worker into the tree, verifying its SHA-256. */
 function writeWorker(source) {
   const corrected = correctWorker(readFileSync(source, 'utf8'));
+  const bytes = Buffer.from(corrected, 'utf8');
+  assertSha256(bytes, ASSET_SHA256['engine/worker.min.js'], 'engine/worker.min.js');
   mkdirSync(ENGINE, { recursive: true });
-  writeFileSync(join(ENGINE, 'worker.min.js'), corrected);
-  return Buffer.byteLength(corrected);
+  writeFileSync(join(ENGINE, 'worker.min.js'), bytes);
+  return bytes.byteLength;
 }
 
-/** Fetches one language file unless the tree already carries it. */
+/** Fetches one language file unless the tree already carries it, verifying SHA-256. */
 async function fetchLanguage(language) {
+  const assetKey = `lang/${language.code}.traineddata.gz`;
   const destination = join(LANG, `${language.code}.traineddata.gz`);
   if (existsSync(destination)) {
-    return { bytes: readFileSync(destination), fetched: false };
+    const bytes = readFileSync(destination);
+    assertSha256(bytes, ASSET_SHA256[assetKey], assetKey);
+    return { bytes, fetched: false };
   }
   const response = await fetch(language.url);
   if (!response.ok) {
     throw new Error(`The download of ${language.code} failed: ${response.status} ${response.url}`);
   }
   const plain = Buffer.from(await response.arrayBuffer());
+  assertSha256(plain, language.rawSha256, `${language.code}.traineddata`);
   return { bytes: gzipSync(plain), fetched: true };
 }
 
@@ -164,6 +189,7 @@ export async function fetchOcrAssets() {
     bytes: copyEngineFile(
       join(ROOT, 'node_modules', 'tesseract.js-core', name),
       join(ENGINE, name),
+      `engine/${name}`,
     ),
   }));
 
@@ -189,14 +215,14 @@ export function writeNotice() {
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('fetch-ocr-assets.mjs')) {
   const report = await fetchOcrAssets();
   writeNotice();
-  console.log(`engine/worker.min.js        ${report.workerSize} bytes (corrected by exact match)`);
+  console.log(`engine/worker.min.js        ${report.workerSize} bytes (corrected by exact match, SHA-256 verified)`);
   for (const core of report.cores) {
-    console.log(`engine/${core.name.padEnd(32)} ${core.bytes} bytes`);
+    console.log(`engine/${core.name.padEnd(32)} ${core.bytes} bytes (SHA-256 verified)`);
   }
   for (const language of report.languages) {
     console.log(
       `lang/${language.code}.traineddata.gz   ${language.bytes} bytes` +
-        (language.fetched ? ' (downloaded)' : ' (already in the tree)'),
+        (language.fetched ? ' (downloaded, SHA-256 verified)' : ' (already in the tree, SHA-256 verified)'),
     );
   }
   console.log('NOTICE.md written');

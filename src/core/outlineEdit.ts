@@ -2,6 +2,7 @@
  * Immutable bookmark / outline tree editing operations (Wave P4).
  */
 import { uid } from './ids';
+import { MAX_OUTLINE_DEPTH } from './outline';
 import type { OutlineEntry } from './outline';
 
 function cloneOutline(entries: readonly OutlineEntry[]): OutlineEntry[] {
@@ -112,16 +113,28 @@ export function indentOutlineEntry(
   return next;
 }
 
-function indentInList(list: OutlineEntry[], id: string): boolean {
+function subtreeHeight(entry: OutlineEntry): number {
+  if (entry.children.length === 0) return 0;
+  let deepest = 0;
+  for (const child of entry.children) {
+    const h = 1 + subtreeHeight(child);
+    if (h > deepest) deepest = h;
+  }
+  return deepest;
+}
+
+function indentInList(list: OutlineEntry[], id: string, depth = 0): boolean {
   const index = list.findIndex((entry) => entry.id === id);
   if (index !== -1) {
     if (index === 0) return true;
+    const item = list[index]!;
+    if (depth + 1 + subtreeHeight(item) > MAX_OUTLINE_DEPTH) return true;
     const prev = list[index - 1]!;
-    const [item] = list.splice(index, 1);
-    prev.children.push(item!);
+    list.splice(index, 1);
+    prev.children.push(item);
     return true;
   }
-  return list.some((entry) => indentInList(entry.children, id));
+  return list.some((entry) => indentInList(entry.children, id, depth + 1));
 }
 
 /**

@@ -236,13 +236,21 @@ export function radioBoxes(rect: Rect, count: number): Rect[] {
 /** The options a new radio group carries, top to bottom. */
 export const RADIO_DEFAULT_OPTIONS = ['Yes', 'No'] as const;
 
+/** Maximum length of a user-authored placed field name. */
+export const MAX_PLACED_FIELD_NAME_LENGTH = 256;
+
 /**
  * The name a field carries in the file: a dot separates the names inside a
  * form, so the input of the user loses its dots, and an empty name falls
  * back to the kind of the field.
  */
 export function normalizeFieldName(name: string, fallback: string): string {
-  const cleaned = name.replaceAll('.', ' ').trim();
+  const cleaned = name
+    .replaceAll('.', ' ')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim()
+    .slice(0, MAX_PLACED_FIELD_NAME_LENGTH)
+    .trim();
   return cleaned.length > 0 ? cleaned : fallback;
 }
 
@@ -279,10 +287,12 @@ export function renameField(
   values: FormValues,
 ): { name: string; values: FormValues } {
   if (wanted === undefined || wanted === name) return { name, values };
-  if (taken.includes(wanted)) return { name, values };
+  const bounded = wanted.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, MAX_PLACED_FIELD_NAME_LENGTH);
+  if (bounded.length === 0 || bounded === name) return { name, values };
+  if (taken.includes(bounded)) return { name, values };
   const value = values[name];
-  if (value === undefined) return { name: wanted, values };
-  const moved = { ...values, [wanted]: value };
+  if (value === undefined) return { name: bounded, values };
+  const moved = { ...values, [bounded]: value };
   delete moved[name];
-  return { name: wanted, values: moved };
+  return { name: bounded, values: moved };
 }

@@ -107,4 +107,13 @@ describe('Issue #27: Tier-2 privacy for signature vault and export counter', () 
     clearExportCounts();
     expect(window.localStorage.getItem(EXPORT_COUNT_STORAGE_KEY)).toBeNull();
   });
+
+  it('Issue #55: handles Object.prototype filenames like constructor.pdf and toString.pdf without returning NaN', () => {
+    window.localStorage.setItem(KEEP_SETTING_KEY, 'on');
+    expect(nextExportCount('constructor.pdf')).toBe(1);
+    expect(nextExportCount('constructor.pdf')).toBe(2);
+    expect(nextExportCount('toString.pdf')).toBe(1);
+    expect(nextExportCount('__proto__.pdf')).toBe(1);
+    expect(nextExportCount('hasOwnProperty.pdf')).toBe(1);
+  });
 });

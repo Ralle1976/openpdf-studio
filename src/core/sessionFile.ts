@@ -160,6 +160,16 @@ export function readSessionFile(bytes: Uint8Array): SessionFile {
   const start = HEADER_OFFSET + headerLength;
   if (payload > bytes.byteLength - start) throw new SessionFileError('files');
 
+  // Bind the record's document file references to the envelope's file list:
+  // every document must reference a listed file, and no two documents may share one.
+  const referenced = new Set<string>();
+  for (const doc of record.documents) {
+    if (!seen.has(doc.file) || referenced.has(doc.file)) {
+      throw new SessionFileError('files');
+    }
+    referenced.add(doc.file);
+  }
+
   const files = new Map<string, Uint8Array>();
   let at = start;
   for (const { key, length } of listed as ListedFile[]) {

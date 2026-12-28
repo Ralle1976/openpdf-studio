@@ -6,6 +6,7 @@
  * knows about a file before the user touches it is gathered here.
  */
 import { uid } from '../core/ids';
+import { sanitizeDocumentName } from '../core/keptRecord';
 import { loadPdf, MAX_FILE_BYTES, pageRotations, PdfError } from '../pdf/document';
 import { readForm } from '../pdf/formRead';
 import { readMetadata } from '../pdf/metadata';
@@ -28,6 +29,16 @@ export interface OpenedDocument {
   outline: OutlineEntry[];
 }
 
+/** Refuses files above MAX_FILE_BYTES before reading their bytes into memory. */
+export function assertFileSizeLimit(file: Pick<File, 'size'>): void {
+  if (file.size > MAX_FILE_BYTES) {
+    throw new PdfError(
+      'too-large',
+      `The file is ${Math.round(file.size / (1024 * 1024))} MB and larger than the limit of 200 MB.`,
+    );
+  }
+}
+
 /**
  * Reads a file and builds the document it holds.
  *
@@ -37,12 +48,7 @@ export interface OpenedDocument {
 export async function openDocument(id: string, file: File, password?: string): Promise<OpenedDocument> {
   // The limit is checked before the file is read: a file beyond it would be
   // held in the memory of the tab twice.
-  if (file.size > MAX_FILE_BYTES) {
-    throw new PdfError(
-      'too-large',
-      `The file is ${Math.round(file.size / (1024 * 1024))} MB and larger than the limit of 200 MB.`,
-    );
-  }
+  assertFileSizeLimit(file);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const pdf = await loadPdf(bytes, { password, probe: probeReader });
 
@@ -68,7 +74,7 @@ export async function openDocument(id: string, file: File, password?: string): P
 
   const doc: Omit<DocumentState, 'initial'> = {
     id,
-    name: file.name,
+    name: sanitizeDocumentName(file.name),
     sizeBytes: bytes.byteLength,
     source: file,
     pageCount,

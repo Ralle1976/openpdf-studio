@@ -14,6 +14,14 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import {
+  assertAssetCacheHeaders,
+  assertHttpToHttpsRedirect,
+  assertPageSecurityHeaders,
+  assertWorkerSecurityHeaders,
+  extractReaderWorkerPath,
+} from '../../scripts/live-smoke.mjs';
+
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const HTML = readFileSync(join(ROOT, 'index.html'), 'utf8');
 
@@ -66,5 +74,82 @@ describe('the content-security policy of the page', () => {
     expect(connect).toContain("'self'");
     // Beside the origin only the memory of the browser stands: no host.
     expect(connect.filter((source) => !['data:', 'blob:'].includes(source))).toEqual(["'self'"]);
+  });
+
+  it('Issue #58: index.html sets Referrer-Policy and public/hilfe.html carries its own strict CSP', () => {
+    expect(HTML).toMatch(/<meta\s+name="referrer"\s+content="no-referrer"/i);
+
+    const hilfeHtml = readFileSync(join(ROOT, 'public', 'hilfe.html'), 'utf8');
+    expect(hilfeHtml).toMatch(/<meta\s+name="referrer"\s+content="no-referrer"/i);
+    const hilfeCspMatch = hilfeHtml.match(
+      /<meta[\s\S]*?http-equiv="Content-Security-Policy"[\s\S]*?content="([^"]+)"/,
+    );
+    expect(hilfeCspMatch).not.toBeNull();
+    const hilfePolicy = hilfeCspMatch![1]!;
+    expect(hilfePolicy).toContain("default-src 'self'");
+    expect(hilfePolicy).toContain("script-src 'self'");
+    expect(hilfePolicy).toContain("object-src 'none'");
+    expect(hilfePolicy).toContain("base-uri 'none'");
+    expect(hilfePolicy).toContain("form-action 'none'");
+    expect(hilfePolicy).not.toContain("'unsafe-inline'");
+    expect(hilfePolicy).not.toContain("'unsafe-eval'");
+    // Ensure hilfe.html contains no inline style, script, or event handler blocked by its strict CSP.
+    expect(hilfeHtml).not.toMatch(/<style\b/i);
+    expect(hilfeHtml).not.toMatch(/\sstyle\s*=/i);
+    expect(hilfeHtml).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
+    expect(hilfeHtml).not.toMatch(/\son[a-z]+\s*=/i);
+
+    const hostDocs = readFileSync(join(ROOT, 'docs', 'HOST_SECURITY_HEADERS.md'), 'utf8');
+    expect(hostDocs).toContain("frame-ancestors 'none'");
+    expect(hostDocs).toContain("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'");
+  });
+
+  it('Issue #58: live-smoke header assertions fail when any security header is missing and pass when present', () => {
+    const validPageHeaders = {
+      'strict-transport-security': 'max-age=31536000; includeSubDomains',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      'content-security-policy': "frame-ancestors 'none'; upgrade-insecure-requests",
+      'cache-control': 'no-cache',
+    };
+    expect(() => assertPageSecurityHeaders(validPageHeaders, true)).not.toThrow();
+
+    // Negative tests: removing any single required header must fail.
+    for (const key of Object.keys(validPageHeaders)) {
+      const broken = { ...validPageHeaders };
+      delete broken[key as keyof typeof broken];
+      expect(() => assertPageSecurityHeaders(broken, true), `missing ${key}`).toThrow();
+    }
+
+    const validWorkerHeaders = {
+      'content-security-policy': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'",
+      'x-content-type-options': 'nosniff',
+    };
+    expect(() => assertWorkerSecurityHeaders(validWorkerHeaders, 'worker')).not.toThrow();
+    expect(() =>
+      assertWorkerSecurityHeaders({ 'x-content-type-options': 'nosniff' }, 'worker'),
+    ).toThrow();
+    expect(() =>
+      assertWorkerSecurityHeaders(
+        { 'content-security-policy': "default-src 'none'; script-src 'self'", 'x-content-type-options': 'nosniff' },
+        'worker',
+      ),
+    ).toThrow();
+
+    expect(() =>
+      assertAssetCacheHeaders({ 'cache-control': 'public, max-age=31536000, immutable' }),
+    ).not.toThrow();
+    expect(() => assertAssetCacheHeaders({ 'cache-control': 'no-cache' })).toThrow();
+
+    expect(() =>
+      assertHttpToHttpsRedirect(301, 'https://openpdf.ralle1976.cloud/', 'https://openpdf.ralle1976.cloud'),
+    ).not.toThrow();
+    expect(() =>
+      assertHttpToHttpsRedirect(200, null, 'https://openpdf.ralle1976.cloud'),
+    ).toThrow();
+
+    expect(
+      extractReaderWorkerPath('const w = new URL("assets/pdf.worker.min-Ab12Cd34.mjs", import.meta.url);'),
+    ).toBe('assets/pdf.worker.min-Ab12Cd34.mjs');
   });
 });

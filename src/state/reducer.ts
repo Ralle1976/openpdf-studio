@@ -66,10 +66,11 @@ export function reducer(state: SessionState, action: Action): SessionState {
         docs,
         order,
         activeDocId,
-        // Only the change of the active document takes the search away; a
-        // document closed in the background leaves it standing.
+        // Only the change of the active document takes the search and export password
+        // away; a document closed in the background leaves them standing.
         search: state.activeDocId === activeDocId ? state.search : initialState.search,
         mergeQueue: state.mergeQueue.filter((entry) => entry.docId !== action.id),
+        exportPassword: state.activeDocId === action.id ? '' : state.exportPassword,
       };
     }
 
