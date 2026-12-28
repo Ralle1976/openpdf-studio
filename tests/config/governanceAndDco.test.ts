@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { evaluateBranchProtection } from '../../scripts/check-branch-protection.mjs';
+
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 describe('Issue #33 & #34: DCO enforcement and SECURITY.md version parity', () => {
@@ -87,5 +89,95 @@ describe('Issue #33 & #34: DCO enforcement and SECURITY.md version parity', () =
     } finally {
       rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
+  });
+
+  it('Issue #56: both GitHub Actions workflows pin actions by 40-char SHA, set permissions, persist-credentials: false, concurrency, timeout, and safe env interpolation', () => {
+    const workflowFiles = [
+      '.github/workflows/ci.yml',
+      '.github/workflows/zero-leak-hygiene.yml',
+    ];
+    for (const rel of workflowFiles) {
+      const yaml = readFileSync(join(ROOT, rel), 'utf8');
+      const usesLines = [...yaml.matchAll(/^\s*-?\s*uses:\s*([^\s#]+)/gm)].map((m) => m[1]!);
+      expect(usesLines.length, rel).toBeGreaterThanOrEqual(2);
+      for (const ref of usesLines) {
+        expect(ref, `${rel} uses ${ref}`).toMatch(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40}$/);
+      }
+      expect(yaml, rel).toMatch(/permissions:\s*\n\s+contents:\s*read/);
+      expect(yaml, rel).toContain('persist-credentials: false');
+      expect(yaml, rel).toContain('concurrency:');
+      expect(yaml, rel).toMatch(/timeout-minutes:\s*\d+/);
+      expect(yaml, rel).toContain('origin/main..HEAD');
+
+      // No ${{ ... }} expression directly inside any `run:` block.
+      const runBlocks = [...yaml.matchAll(/^\s*run:\s*\|?\n((?:[ \t]+.*\n?)*)/gm)];
+      for (const match of runBlocks) {
+        expect(match[1], `${rel} run block`).not.toContain('${{');
+      }
+    }
+
+    const dependabot = readFileSync(join(ROOT, '.github/dependabot.yml'), 'utf8');
+    expect(dependabot).toContain('package-ecosystem: github-actions');
+  });
+
+  it('Issue #57: evaluateBranchProtection fails when required checks, strict mode, PR, or no-force-push are missing and passes when configured', () => {
+    const empty = evaluateBranchProtection({ protection: null, rulesets: [] });
+    expect(empty.ok).toBe(false);
+    expect(empty.missingChecks).toEqual(['build-test-hygiene', 'zero-leak-guard']);
+
+    const partial = evaluateBranchProtection({
+      protection: { allow_force_pushes: { enabled: false } },
+      rulesets: [
+        {
+          enforcement: 'active',
+          target: 'branch',
+          conditions: { ref_name: { include: ['~DEFAULT_BRANCH'] } },
+          rules: [
+            {
+              type: 'required_status_checks',
+              parameters: {
+                strict_required_status_checks_policy: false,
+                required_status_checks: [{ context: 'build-test-hygiene' }],
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect(partial.ok).toBe(false);
+    expect(partial.missingChecks).toEqual(['zero-leak-guard']);
+    expect(partial.strictRequired).toBe(false);
+
+    const complete = evaluateBranchProtection({
+      protection: { allow_force_pushes: { enabled: false } },
+      rulesets: [
+        {
+          enforcement: 'active',
+          target: 'branch',
+          conditions: { ref_name: { include: ['~DEFAULT_BRANCH'] } },
+          rules: [
+            { type: 'non_fast_forward' },
+            {
+              type: 'required_status_checks',
+              parameters: {
+                strict_required_status_checks_policy: true,
+                required_status_checks: [
+                  { context: 'build-test-hygiene' },
+                  { context: 'zero-leak-guard' },
+                ],
+              },
+            },
+          ],
+        },
+        {
+          enforcement: 'active',
+          target: 'branch',
+          conditions: { ref_name: { include: ['~DEFAULT_BRANCH'] } },
+          rules: [{ type: 'pull_request' }],
+        },
+      ],
+    });
+    expect(complete.ok).toBe(true);
+    expect(complete.errors).toEqual([]);
   });
 });

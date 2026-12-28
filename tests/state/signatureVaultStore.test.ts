@@ -1,8 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  clearVaultIndexedDb,
   createSignatureVaultStore,
+  readVaultFromIndexedDb,
   SIGNATURE_VAULT_STORAGE_KEY,
+  writeVaultToIndexedDb,
 } from '../../src/state/signatureVaultStore';
 import type { VaultStorage } from '../../src/state/signatureVaultStore';
 
@@ -15,6 +18,88 @@ function makeMemoryStorage(): VaultStorage & { data: Map<string, string> } {
     removeItem: (key) => void data.delete(key),
   };
 }
+
+/**
+ * Lightweight in-memory IndexedDB fake tracking created databases and object
+ * stores so Issue #63 tests can watch `open`, `deleteDatabase`, reads, and writes.
+ */
+function installFakeIndexedDb() {
+  const databases = new Map<string, Map<string, Map<string, unknown>>>();
+  const openedNames: string[] = [];
+  const deletedNames: string[] = [];
+
+  const fakeIdb = {
+    open(name: string) {
+      openedNames.push(name);
+      const req: Record<string, unknown> = { result: null, onupgradeneeded: null, onsuccess: null, onerror: null };
+      queueMicrotask(() => {
+        let stores = databases.get(name);
+        const needsUpgrade = !stores;
+        if (!stores) {
+          stores = new Map();
+          databases.set(name, stores);
+        }
+        const db = {
+          objectStoreNames: { contains: (s: string) => stores!.has(s) },
+          createObjectStore: (s: string) => {
+            if (!stores!.has(s)) stores!.set(s, new Map());
+          },
+          close: () => undefined,
+          transaction(storeName: string) {
+            const tx: Record<string, unknown> = { oncomplete: null, onerror: null };
+            const store = stores!.get(storeName);
+            return {
+              ...tx,
+              set oncomplete(fn: (() => void) | null) {
+                tx.oncomplete = fn;
+              },
+              get oncomplete() {
+                return tx.oncomplete as (() => void) | null;
+              },
+              set onerror(fn: (() => void) | null) {
+                tx.onerror = fn;
+              },
+              get onerror() {
+                return tx.onerror as (() => void) | null;
+              },
+              objectStore: () => ({
+                get: (key: string) => {
+                  const getReq: Record<string, unknown> = { result: store?.get(key), onsuccess: null, onerror: null };
+                  queueMicrotask(() => (getReq.onsuccess as (() => void) | null)?.());
+                  return getReq;
+                },
+                put: (value: unknown, key: string) => {
+                  store?.set(key, value);
+                  queueMicrotask(() => (tx.oncomplete as (() => void) | null)?.());
+                },
+              }),
+            };
+          },
+        };
+        req.result = db;
+        if (needsUpgrade) (req.onupgradeneeded as (() => void) | null)?.();
+        (req.onsuccess as (() => void) | null)?.();
+      });
+      return req;
+    },
+    deleteDatabase(name: string) {
+      deletedNames.push(name);
+      databases.delete(name);
+      const req: Record<string, unknown> = { onsuccess: null, onerror: null, onblocked: null };
+      queueMicrotask(() => (req.onsuccess as (() => void) | null)?.());
+      return req;
+    },
+  };
+
+  vi.stubGlobal('indexedDB', fakeIdb);
+  return { databases, openedNames, deletedNames };
+}
+
+const flushMicrotasks = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('signatureVaultStore', () => {
   it('persists save, rename, default, delete, and clear operations across reloads', () => {
@@ -81,5 +166,72 @@ describe('signatureVaultStore', () => {
     expect(saved.name).toBe('Big Scan');
     expect(quotaStore.getState().items).toHaveLength(1);
     expect(quotaStore.getPersistError()).toBe('QuotaExceededError');
+  });
+
+  it('Issue #63: with keeping OFF, openpdf-studio-vault never exists after start, save, and clear', async () => {
+    const idb = installFakeIndexedDb();
+    const storage = makeMemoryStorage();
+    const store = createSignatureVaultStore(storage, {
+      canPersist: () => false,
+      useIndexedDb: true,
+    });
+    store.save({
+      name: 'RAM Only',
+      kind: 'signature',
+      mode: 'type',
+      text: 'RAM Only',
+      inkColor: '#14171d',
+    });
+    store.clear();
+    await flushMicrotasks();
+
+    expect(idb.openedNames).toEqual([]);
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+    expect(idb.deletedNames).toContain('openpdf-studio-vault');
+  });
+
+  it('Issue #63: falls back to IndexedDB when localStorage refuses writes, restores on reload, and clears both', async () => {
+    const idb = installFakeIndexedDb();
+    const quotaStorage: VaultStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: () => undefined,
+    };
+
+    const store = createSignatureVaultStore(quotaStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+    });
+    store.save({
+      name: 'Fallback Sig',
+      kind: 'signature',
+      mode: 'image',
+      imageDataUrl: 'data:image/png;base64,AAAA',
+    });
+    await flushMicrotasks();
+
+    // Fallback succeeded: IndexedDB holds the vault and persistError cleared.
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(true);
+    expect(store.getPersistError()).toBeNull();
+    const directRead = await readVaultFromIndexedDb();
+    expect(directRead?.items.map((x) => x.name)).toEqual(['Fallback Sig']);
+
+    // A fresh store with empty localStorage hydrates from IndexedDB on start/reload.
+    const fresh = createSignatureVaultStore(quotaStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+    });
+    await flushMicrotasks();
+    expect(fresh.getState().items.map((x) => x.name)).toEqual(['Fallback Sig']);
+
+    // Clearing wipes the IndexedDB database completely.
+    fresh.clear();
+    await flushMicrotasks();
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+    expect(await writeVaultToIndexedDb(fresh.getState())).toBe(true);
+    await clearVaultIndexedDb();
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
   });
 });

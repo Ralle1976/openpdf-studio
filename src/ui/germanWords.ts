@@ -108,10 +108,20 @@ export const german: Record<string, string> = {
   'The images could not be turned into a document.':
     'Die Bilder konnten nicht in ein Dokument verwandelt werden.',
   'Keep unsaved work in this browser': 'Ungespeicherte Arbeit in diesem Browser aufbewahren',
-  'Nothing is stored in this browser unless you turn this switch on. A document with unsaved changes is kept in the browser profile until it is exported or discarded. The copy is not encrypted. While the keeping is off, a reload or a closed tab loses the unsaved work.':
-    'In diesem Browser wird nichts gespeichert, solange Sie diesen Schalter nicht einschalten. Ein Dokument mit ungespeicherten Änderungen wird im Browser-Profil aufbewahrt, bis es exportiert oder verworfen wird. Die Kopie ist nicht verschlüsselt. Während das Aufbewahren aus ist, verliert ein Neuladen oder ein geschlossenes Tab die ungespeicherte Arbeit.',
+  'Nothing is stored in this browser unless you turn this switch on. A document with unsaved changes and your saved signatures are kept in the browser profile until exported or discarded. The copy is not encrypted. While the keeping is off, a reload or a closed tab loses the unsaved work.':
+    'In diesem Browser wird nichts gespeichert, solange Sie diesen Schalter nicht einschalten. Ein Dokument mit ungespeicherten Änderungen und Ihre gespeicherten Unterschriften werden im Browser-Profil aufbewahrt, bis sie exportiert oder verworfen werden. Die Kopie ist nicht verschlüsselt. Während das Aufbewahren aus ist, verliert ein Neuladen oder ein geschlossenes Tab die ungespeicherte Arbeit.',
   'All documents were closed. Nothing is kept in this browser.':
     'Alle Dokumente wurden geschlossen. In diesem Browser wird nichts aufbewahrt.',
+  'All documents were closed, but another tab holds the browser storage slot. The kept copy stays until that tab closes and this tab comes back into view.':
+    'Alle Dokumente wurden geschlossen, aber ein anderes Tab hält den Browser-Speicherplatz. Die aufbewahrte Kopie bleibt bestehen, bis jenes Tab geschlossen wird und dieses Tab wieder in den Vordergrund kommt.',
+  'All documents were closed, but this browser cannot lock the storage slot to clear it. Clear this site data in your browser settings if a kept copy remains.':
+    'Alle Dokumente wurden geschlossen, aber dieser Browser kann den Speicherplatz zum Leeren nicht sperren. Löschen Sie die Websitedaten in den Browsereinstellungen, falls noch eine Kopie vorhanden ist.',
+  'All documents were closed, but the kept copy in this browser could not be discarded right now. It will be discarded when this tab comes back into view.':
+    'Alle Dokumente wurden geschlossen, aber die aufbewahrte Kopie konnte gerade nicht verworfen werden. Sie wird verworfen, sobald dieses Tab wieder in den Vordergrund kommt.',
+  'The pages could not be compared because one page exceeds the line budget.':
+    'Die Seiten konnten nicht verglichen werden, weil eine Seite das Zeilenbudget überschreitet.',
+  'The pages could not be compared.':
+    'Die Seiten konnten nicht verglichen werden.',
   'Writes the work that waits for its password into one file, to carry it to another machine.':
     'Schreibt die Arbeit, die auf ihr Passwort wartet, in eine Datei, um sie auf einen anderen Rechner zu tragen.',
 

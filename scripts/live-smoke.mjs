@@ -4,14 +4,17 @@
  *
  * The preview of the workbench stands on a server of its own, and a bundle is
  * put there by hand. That a page answers says little: this script opens the
- * target the way a buyer does, opens a generated document in it, writes the
- * document back out and reads it, and asks what the page asked of the network.
- * Last it names the build the target carries beside the build this tree makes:
- * a target on an older tree is said to be stale, and not live.
+ * target the way a buyer does, checks its live HTTP security headers (HSTS,
+ * nosniff, referrer policy, clickjacking CSP, worker CSP on both workers,
+ * caching and HTTP->HTTPS redirect), opens a generated document in it, writes
+ * the document back out and reads it, and asks what the page asked of the
+ * network. Last it names the build the target carries beside the build this
+ * tree makes: a target on an older tree is said to be stale, and not live.
  *
- * The script changes nothing on the target. It takes the address of the target
- * as its argument; `--expect-this-build` makes a target that carries another
- * build fail the run — the check for after a bundle was put there.
+ * The script changes nothing on the target (GET and HEAD only). It takes the
+ * address of the target as its argument; `--expect-this-build` makes a target
+ * that carries another build fail the run — the check for after a bundle was
+ * put there.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,13 +28,108 @@ import { SILENT } from './visual-proof/pictures.mjs';
 import { sampleDocument } from './visual-proof/sample-document.mjs';
 
 /** The bundles a page names, read out of the text of its HTML. */
-function bundlesOf(html) {
+export function bundlesOf(html) {
   return [...html.matchAll(/assets\/[A-Za-z0-9._-]+\.js\b/g)].map((match) => match[0]);
 }
 
 /** The entry bundle among the bundles of a page or of a build. */
-function entryOf(bundles) {
+export function entryOf(bundles) {
   return bundles.find((name) => name.includes('/index-')) ?? 'no entry bundle';
+}
+
+/** Extracts the hashed pdf.js worker asset path from the entry bundle text. */
+export function extractReaderWorkerPath(bundleJs) {
+  const match = bundleJs.match(/assets\/pdf\.worker[^"'\s`)]+\.m?js/);
+  return match ? match[0] : null;
+}
+
+function getHeader(headers, name) {
+  if (typeof headers?.get === 'function') return headers.get(name);
+  const target = name.toLowerCase();
+  for (const [k, v] of Object.entries(headers ?? {})) {
+    if (k.toLowerCase() === target) return String(v);
+  }
+  return null;
+}
+
+/**
+ * Asserts the host-level security headers on the root HTML document.
+ */
+export function assertPageSecurityHeaders(headers, isHttps) {
+  const missing = [];
+  if (isHttps) {
+    const hsts = getHeader(headers, 'strict-transport-security') ?? '';
+    const maxAge = Number(hsts.match(/max-age=(\d+)/i)?.[1] ?? 0);
+    if (!hsts || maxAge < 31_536_000) {
+      missing.push('Strict-Transport-Security (max-age >= 31536000)');
+    }
+  }
+  const nosniff = (getHeader(headers, 'x-content-type-options') ?? '').trim().toLowerCase();
+  if (nosniff !== 'nosniff') {
+    missing.push('X-Content-Type-Options: nosniff');
+  }
+  const referrer = (getHeader(headers, 'referrer-policy') ?? '').trim();
+  if (!referrer) {
+    missing.push('Referrer-Policy');
+  }
+  const csp = getHeader(headers, 'content-security-policy') ?? '';
+  if (!/frame-ancestors\s+'none'/i.test(csp)) {
+    missing.push("Content-Security-Policy containing frame-ancestors 'none'");
+  }
+  const cache = (getHeader(headers, 'cache-control') ?? '').toLowerCase();
+  if (!cache || (!cache.includes('no-cache') && !cache.includes('no-store') && !cache.includes('max-age=0'))) {
+    missing.push('Cache-Control preventing stale HTML (no-cache / no-store / max-age=0)');
+  }
+  if (missing.length > 0) {
+    throw new Error(`Page header check failed: missing/invalid ${missing.join('; ')}.`);
+  }
+}
+
+/**
+ * Asserts the host-level CSP and nosniff headers on a worker script response.
+ */
+export function assertWorkerSecurityHeaders(headers, label) {
+  const missing = [];
+  const csp = getHeader(headers, 'content-security-policy') ?? '';
+  if (!/default-src\s+'none'/i.test(csp)) {
+    missing.push("Content-Security-Policy containing default-src 'none'");
+  }
+  if (!/script-src[^;]*'self'/i.test(csp) || !/script-src[^;]*'wasm-unsafe-eval'/i.test(csp)) {
+    missing.push("Content-Security-Policy containing script-src 'self' 'wasm-unsafe-eval'");
+  }
+  const nosniff = (getHeader(headers, 'x-content-type-options') ?? '').trim().toLowerCase();
+  if (nosniff !== 'nosniff') {
+    missing.push('X-Content-Type-Options: nosniff');
+  }
+  if (missing.length > 0) {
+    throw new Error(`Worker header check failed (${label}): missing/invalid ${missing.join('; ')}.`);
+  }
+}
+
+/**
+ * Asserts that hashed static assets under `/assets/` are served with long-lived caching.
+ */
+export function assertAssetCacheHeaders(headers) {
+  const cache = (getHeader(headers, 'cache-control') ?? '').toLowerCase();
+  const maxAge = Number(cache.match(/max-age=(\d+)/)?.[1] ?? 0);
+  if (!cache || (!cache.includes('immutable') && maxAge < 86_400)) {
+    throw new Error(`Asset Cache-Control is too short or missing: "${cache || 'none'}".`);
+  }
+}
+
+/**
+ * Asserts that an HTTP request to the target host redirects to HTTPS.
+ */
+export function assertHttpToHttpsRedirect(status, location, expectedOrigin) {
+  if (![301, 302, 307, 308].includes(status)) {
+    throw new Error(`HTTP request answered ${status}, expected a redirect to HTTPS.`);
+  }
+  if (!location || !location.startsWith('https://')) {
+    throw new Error(`HTTP redirect Location "${location ?? 'none'}" does not point to https://.`);
+  }
+  if (expectedOrigin && new URL(location).origin !== expectedOrigin) {
+    throw new Error(`HTTP redirect points to ${new URL(location).origin}, expected ${expectedOrigin}.`);
+  }
 }
 
 /** The bundles this tree builds, learned of the build itself and written nowhere. */
@@ -56,22 +154,67 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  const address = new URL(argument).href;
+  const targetUrl = new URL(argument);
+  const address = targetUrl.href;
+  const isHttps = targetUrl.protocol === 'https:';
   const report = new Report();
   const sample = await sampleDocument();
   const pages = await pagesOf(sample);
 
   let carried = [];
   let canonical = '';
+  let rootHeaders = null;
   await report.check('the target answers with the page of the workbench', async () => {
     const response = await fetch(address);
     if (!response.ok) throw new Error(`the target answers ${response.status}.`);
+    rootHeaders = response.headers;
     const html = await response.text();
     carried = bundlesOf(html);
     if (entryOf(carried) === 'no entry bundle') {
       throw new Error('the page names no bundle of the workbench.');
     }
     canonical = html.match(/<link\s+rel="canonical"\s+href="([^"]+)"/)?.[1] ?? '';
+  });
+
+  await report.check('root page carries HSTS, nosniff, referrer, clickjacking CSP and HTML cache headers', async () => {
+    if (!rootHeaders) throw new Error('no root response headers captured.');
+    assertPageSecurityHeaders(rootHeaders, isHttps);
+  });
+
+  if (isHttps) {
+    await report.check('HTTP redirects to HTTPS', async () => {
+      const httpUrl = new URL(address);
+      httpUrl.protocol = 'http:';
+      const response = await fetch(httpUrl, { method: 'HEAD', redirect: 'manual' });
+      assertHttpToHttpsRedirect(response.status, response.headers.get('location'), targetUrl.origin);
+    });
+  }
+
+  let readerWorkerPath = null;
+  await report.check('hashed entry asset carries long-lived Cache-Control and names the reader worker', async () => {
+    const entry = entryOf(carried);
+    if (entry === 'no entry bundle') throw new Error('no entry bundle found in HTML.');
+    const response = await fetch(new URL(entry, address));
+    if (!response.ok) throw new Error(`${entry} answered ${response.status}.`);
+    assertAssetCacheHeaders(response.headers);
+    const js = await response.text();
+    readerWorkerPath = extractReaderWorkerPath(js);
+    if (!readerWorkerPath) {
+      throw new Error('could not locate hashed pdf.worker asset path in entry bundle.');
+    }
+  });
+
+  await report.check('OCR worker script carries strict worker CSP and nosniff', async () => {
+    const response = await fetch(new URL('ocr/engine/worker.min.js', address), { method: 'HEAD' });
+    if (!response.ok) throw new Error(`ocr/engine/worker.min.js answered ${response.status}.`);
+    assertWorkerSecurityHeaders(response.headers, 'ocr/engine/worker.min.js');
+  });
+
+  await report.check('PDF reader worker script carries strict worker CSP and nosniff', async () => {
+    if (!readerWorkerPath) throw new Error('reader worker path was not discovered.');
+    const response = await fetch(new URL(readerWorkerPath, address), { method: 'HEAD' });
+    if (!response.ok) throw new Error(`${readerWorkerPath} answered ${response.status}.`);
+    assertWorkerSecurityHeaders(response.headers, readerWorkerPath);
   });
 
   // The origin the page says it stands on. The files for the crawlers name that
@@ -177,4 +320,6 @@ async function main() {
   }
 }
 
-await main();
+if (process.argv[1]?.replace(/\\/g, '/').endsWith('live-smoke.mjs')) {
+  await main();
+}

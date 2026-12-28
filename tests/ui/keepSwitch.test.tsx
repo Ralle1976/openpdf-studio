@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { KEEP_WARNING } from '../../src/core/keep';
 import { SessionProvider } from '../../src/state/context';
+import { clearExportCounts } from '../../src/state/exportCounter';
+import { initialState, reducer } from '../../src/state/reducer';
+import { signatureVaultStore } from '../../src/state/signatureVaultStore';
 import { Workbench } from '../../src/ui/Workbench';
+import { makeDocState } from '../state/fixture';
 import { makeSetting, makeSlot } from '../state/keepHarness';
 import type { Storage } from '../state/keepHarness';
 import { KEEP_SETTING_KEY } from '../../src/state/keepSetting';
@@ -22,6 +26,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  signatureVaultStore.clear();
+  clearExportCounts();
   // A test that threw the switch through the real entry left it off for the
   // workbench of the next one.
   localStorage.clear();
@@ -55,6 +61,7 @@ describe('the switch of the keeping', () => {
     // nothing, and the entry of the browser says nothing about them.
     expect(isOn(control)).toBe(false);
     expect(wordOf(control)).toContain('Nothing is stored in this browser unless you turn this switch on');
+    expect(wordOf(control)).toContain('saved signatures');
     expect(wordOf(control)).toContain('kept in the browser profile');
     expect(wordOf(control)).toContain('not encrypted');
     expect(wordOf(control)).toContain('a reload or a closed tab loses the unsaved work');
@@ -156,7 +163,7 @@ describe('the way out of everything', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close everything and clear this browser' }));
 
     await waitFor(() => expect(storage.record()).toBeNull());
-    expect(screen.getByTestId('empty-state')).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('empty-state')).toBeTruthy());
     // The word of the clearing stands under the box of the first screen.
     expect(screen.getByText('All documents were closed. Nothing is kept in this browser.')).toBeTruthy();
     // The entry of the switch went with everything else: nothing of this
@@ -164,6 +171,105 @@ describe('the way out of everything', () => {
     expect(localStorage.getItem(KEEP_SETTING_KEY)).toBeNull();
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('throw away what is kept in this browser'));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('saved signatures'));
+  });
+
+  it('Issue #54: offers Clear all on the start screen while only the vault persists and empties the vault', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    window.localStorage.setItem(KEEP_SETTING_KEY, 'on');
+    signatureVaultStore.save({
+      name: 'Alice',
+      kind: 'signature',
+      mode: 'type',
+      text: 'Alice',
+      inkColor: '#14171d',
+    });
+    expect(signatureVaultStore.getState().items).toHaveLength(1);
+
+    mountWorkbench(makeSlot());
+    const clearButton = screen.getByRole('button', { name: 'Close everything and clear this browser' });
+    expect(clearButton).toBeTruthy();
+
+    fireEvent.click(clearButton);
+    await waitFor(() =>
+      expect(screen.getByText('All documents were closed. Nothing is kept in this browser.')).toBeTruthy(),
+    );
+    expect(signatureVaultStore.getState().items).toHaveLength(0);
+    expect(localStorage.getItem(KEEP_SETTING_KEY)).toBeNull();
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('Issue #54: doc/close resets exportPassword in the reducer', () => {
+    const opened = reducer(initialState, { type: 'doc/open', doc: makeDocState() });
+    const withPassword = reducer(opened, { type: 'exportPassword/set', password: 'secret-pass' });
+    expect(withPassword.exportPassword).toBe('secret-pass');
+    const closed = reducer(withPassword, { type: 'doc/close', id: 'doc-1' });
+    expect(closed.exportPassword).toBe('');
+  });
+
+  it('Issue #54: Clear all does not claim nothing is kept when another tab holds the slot, commit fails, or locks are unsupported', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    // 1) Another tab holds the slot
+    window.localStorage.setItem(KEEP_SETTING_KEY, 'on');
+    const takenSlot = makeSlot();
+    takenSlot.slot.claim = async () => 'taken';
+    const first = mountWorkbench(takenSlot);
+    fireEvent.click(screen.getByRole('button', { name: 'Close everything and clear this browser' }));
+    await waitFor(() =>
+      expect(within(screen.getByTestId('empty-state')).getByRole('status').textContent).toContain(
+        'another tab holds',
+      ),
+    );
+    expect(screen.queryByText('All documents were closed. Nothing is kept in this browser.')).toBeNull();
+    first.unmount();
+
+    // 2) Commit fails
+    window.localStorage.setItem(KEEP_SETTING_KEY, 'on');
+    const failingSlot = makeSlot();
+    failingSlot.slot.commit = async () => {
+      throw new Error('disk full');
+    };
+    const second = mountWorkbench(failingSlot);
+    fireEvent.click(screen.getByRole('button', { name: 'Close everything and clear this browser' }));
+    await waitFor(() =>
+      expect(within(screen.getByTestId('empty-state')).getByRole('status').textContent).toContain(
+        'could not be discarded right now',
+      ),
+    );
+    expect(screen.queryByText('All documents were closed. Nothing is kept in this browser.')).toBeNull();
+    second.unmount();
+
+    // 3) Unsupported lock
+    window.localStorage.setItem(KEEP_SETTING_KEY, 'on');
+    const unsupportedSlot = makeSlot();
+    unsupportedSlot.slot.claim = async () => 'unsupported';
+    const third = mountWorkbench(unsupportedSlot);
+    fireEvent.click(screen.getByRole('button', { name: 'Close everything and clear this browser' }));
+    await waitFor(() =>
+      expect(within(screen.getByTestId('empty-state')).getByRole('status').textContent).toContain(
+        'cannot lock the storage slot',
+      ),
+    );
+    expect(screen.queryByText('All documents were closed. Nothing is kept in this browser.')).toBeNull();
+    third.unmount();
+  });
+
+  it('Issue #54: switch question names saved signatures', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    window.localStorage.setItem(KEEP_SETTING_KEY, 'on');
+    signatureVaultStore.save({
+      name: 'Bob',
+      kind: 'signature',
+      mode: 'type',
+      text: 'Bob',
+      inkColor: '#14171d',
+    });
+    mountWorkbench(makeSlot());
+
+    fireEvent.click(screen.getByRole('switch', { name: NAME }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('saved signatures'));
   });
 
   it('takes nothing away while the question is denied', async () => {

@@ -70,6 +70,7 @@ export function reducer(state: SessionState, action: Action): SessionState {
         // document closed in the background leaves it standing.
         search: state.activeDocId === activeDocId ? state.search : initialState.search,
         mergeQueue: state.mergeQueue.filter((entry) => entry.docId !== action.id),
+        exportPassword: '',
       };
     }
 

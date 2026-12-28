@@ -38,16 +38,38 @@ function profile(): Storage | null {
 }
 
 /**
- * The counts of the profile of the browser.
+ * The counts of the profile of the browser, stored in a prototype-free map so
+ * filenames like `constructor.pdf` or `toString.pdf` never read inherited
+ * properties from `Object.prototype`.
  */
 function stored(store: Storage): Record<string, number> {
+  const out = Object.create(null) as Record<string, number>;
   try {
     const parsed: unknown = JSON.parse(store.getItem(EXPORT_COUNT_STORAGE_KEY) ?? '{}');
-    if (parsed && typeof parsed === 'object') return parsed as Record<string, number>;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      for (const [k, v] of Object.entries(parsed)) {
+        if (typeof v === 'number' && Number.isFinite(v) && Number.isInteger(v) && v >= 0) {
+          out[k] = v;
+        }
+      }
+    }
   } catch {
     // The profile holds nothing that can be read.
   }
-  return {};
+  return out;
+}
+
+/** Whether any export-filename counters currently exist in memory or browser storage. */
+export function hasExportCounts(): boolean {
+  if (memory.size > 0) return true;
+  try {
+    const raw = window.localStorage.getItem(EXPORT_COUNT_STORAGE_KEY);
+    if (!raw) return false;
+    const parsed: unknown = JSON.parse(raw);
+    return Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.keys(parsed).length > 0);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -72,12 +94,13 @@ export function clearExportCounts(): void {
 export function nextExportCount(name: string): number {
   const key = name.replace(/\.pdf$/i, '').toLowerCase();
   const store = profile();
-  const counts = store ? stored(store) : {};
+  const counts = store ? stored(store) : (Object.create(null) as Record<string, number>);
 
   // The page counts on its own as well, so a profile that cannot be written
   // still counts up — and a profile that holds less than the page does is
   // lifted to what the page knows.
-  const count = Math.max(counts[key] ?? 0, memory.get(key) ?? 0) + 1;
+  const persisted = Object.hasOwn(counts, key) ? counts[key]! : 0;
+  const count = Math.max(persisted, memory.get(key) ?? 0) + 1;
   counts[key] = count;
   memory.set(key, count);
 

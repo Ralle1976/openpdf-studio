@@ -2,8 +2,9 @@
  * Reading the record of a kept session (§2.13).
  *
  * A record is read field by field. One that is of another version, or of a
- * shape the studio does not know, is refused whole: it is left as it is and
- * nothing is written over it.
+ * shape or value the studio does not know, is refused whole: it is left as it
+ * is and nothing is written over it. Unknown properties are dropped at the
+ * boundary instead of carried into the session.
  */
 import { BATES_POSITIONS, BATES_SCOPES, normalizeBates } from './bates';
 import type { BatesConfig } from './bates';
@@ -22,257 +23,345 @@ import type { WatermarkConfig } from './watermark';
 
 type Shape = Record<string, unknown>;
 
-type Reader<T> = (value: unknown) => value is T;
+type ParseResult<T> = { ok: true; value: T } | { ok: false };
+type Parser<T> = (value: unknown) => ParseResult<T>;
 
-/** What a reader reads. */
-type Read<T> = T extends (value: unknown) => value is infer R ? R : never;
+const FAIL: ParseResult<never> = { ok: false };
+const ok = <T>(value: T): ParseResult<T> => ({ ok: true, value });
 
-/**
- * Reads the named fields of a shape, or answers null when one of them is
- * missing or of another kind.
- */
-function read<T extends Record<string, (value: unknown) => unknown>>(
-  value: unknown,
-  fields: T,
-): { [K in keyof T]: Read<T[K]> } | null {
-  if (!shape(value)) return null;
-  for (const [key, accept] of Object.entries(fields)) {
-    if (!accept(value[key])) return null;
-  }
-  return value as { [K in keyof T]: Read<T[K]> };
-}
+/** Boundary length caps for strings inside an imported or kept record. */
+export const MAX_DOCUMENT_NAME_LENGTH = 255;
+export const MAX_KEY_LENGTH = 256;
+export const MAX_TEXT_LENGTH = 65_536;
+export const MAX_SVG_PATH_LENGTH = 500_000;
+export const MAX_IMAGE_DATA_URL_LENGTH = 5_000_000;
+const MAX_OUTLINE_DEPTH = 32;
 
-const text = (value: unknown): value is string =>
-  typeof value === 'string' && value.length > 0;
-
-const string = (value: unknown): value is string => typeof value === 'string';
-
-const number = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value);
-
-/** A whole number that is not negative. */
-const count = (value: unknown): value is number =>
-  number(value) && Number.isInteger(value) && value >= 0;
-
-const flag = (value: unknown): value is boolean => typeof value === 'boolean';
-
-/** A field a record of an older version leaves out. */
-const optional =
-  <T>(reader: Reader<T>): Reader<T | undefined> =>
-  (value): value is T | undefined =>
-    value === undefined || reader(value);
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+const IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);/i;
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 const shape = (value: unknown): value is Shape =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const point = (value: unknown): value is Point => read(value, { x: number, y: number }) !== null;
+/**
+ * Reads only the declared own fields of a shape into a fresh object, dropping
+ * unknown properties and refusing when any declared field fails its parser.
+ */
+function read<T extends Record<string, Parser<unknown>>>(
+  value: unknown,
+  fields: T,
+): { [K in keyof T]: T[K] extends Parser<infer R> ? R : never } | null {
+  if (!shape(value)) return null;
+  const out: Record<string, unknown> = {};
+  for (const [key, parse] of Object.entries(fields)) {
+    const raw = Object.hasOwn(value, key) ? value[key] : undefined;
+    const parsed = parse(raw);
+    if (!parsed.ok) return null;
+    if (parsed.value !== undefined) out[key] = parsed.value;
+  }
+  return out as { [K in keyof T]: T[K] extends Parser<infer R> ? R : never };
+}
 
-const rect = (value: unknown): value is Rect =>
-  read(value, { x: number, y: number, width: number, height: number }) !== null;
+const boundedString =
+  (maxLength: number): Parser<string> =>
+  (value) =>
+    typeof value === 'string' && value.length <= maxLength ? ok(value) : FAIL;
 
-const quad = (value: unknown): value is Quad =>
-  read(value, { x1: number, y1: number, x2: number, y2: number }) !== null;
+const boundedText =
+  (maxLength: number): Parser<string> =>
+  (value) =>
+    typeof value === 'string' && value.length > 0 && value.length <= maxLength ? ok(value) : FAIL;
 
-function oneOf<T extends string | number>(values: readonly T[]): Reader<T> {
+const keyText: Parser<string> = (value) =>
+  typeof value === 'string' &&
+  value.length > 0 &&
+  value.length <= MAX_KEY_LENGTH &&
+  !CONTROL_CHARS.test(value)
+    ? ok(value)
+    : FAIL;
+
+const documentName: Parser<string> = (value) => {
+  if (typeof value !== 'string' || value.length === 0 || value.length > MAX_DOCUMENT_NAME_LENGTH) {
+    return FAIL;
+  }
+  if (
+    value.includes('/') ||
+    value.includes('\\') ||
+    value.includes('..') ||
+    CONTROL_CHARS.test(value)
+  ) {
+    return FAIL;
+  }
+  return ok(value);
+};
+
+const imageDataUrl: Parser<string> = (value) =>
+  typeof value === 'string' &&
+  value.length <= MAX_IMAGE_DATA_URL_LENGTH &&
+  IMAGE_DATA_URL.test(value) &&
+  !CONTROL_CHARS.test(value)
+    ? ok(value)
+    : FAIL;
+
+const string = boundedString(MAX_TEXT_LENGTH);
+const svgPath = boundedString(MAX_SVG_PATH_LENGTH);
+
+const number: Parser<number> = (value) =>
+  typeof value === 'number' && Number.isFinite(value) ? ok(value) : FAIL;
+
+/** A whole number that is not negative. */
+const count: Parser<number> = (value) =>
+  typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value >= 0
+    ? ok(value)
+    : FAIL;
+
+const flag: Parser<boolean> = (value) => (typeof value === 'boolean' ? ok(value) : FAIL);
+
+/** A field a record of an older version leaves out. */
+function optional<T>(parser: Parser<T>): Parser<T | undefined> {
+  return (value) => (value === undefined ? ok(undefined) : parser(value));
+}
+
+/** A parser that also takes null. */
+function nullable<T>(parser: Parser<T>): Parser<T | null> {
+  return (value) => (value === null ? ok(null) : parser(value));
+}
+
+function oneOf<T extends string | number>(values: readonly T[]): Parser<T> {
   const known: readonly unknown[] = values;
-  return (value): value is T => known.includes(value);
+  return (value) => (known.includes(value) ? ok(value as T) : FAIL);
 }
 
-function listOf<T>(item: Reader<T>): Reader<T[]> {
-  return (value): value is T[] => Array.isArray(value) && value.every(item);
+function listOf<T>(item: Parser<T>): Parser<T[]> {
+  return (value) => {
+    if (!Array.isArray(value)) return FAIL;
+    const out: T[] = [];
+    for (const entry of value) {
+      const parsed = item(entry);
+      if (!parsed.ok) return FAIL;
+      out.push(parsed.value);
+    }
+    return ok(out);
+  };
 }
 
-const values = (value: unknown): value is FormValues =>
-  shape(value) && Object.values(value).every(string);
+const parsePoint: Parser<Point> = (value) => {
+  const parsed = read(value, { x: number, y: number });
+  return parsed ? ok(parsed) : FAIL;
+};
 
-const metadata = (value: unknown): value is PdfMetadata =>
-  read(value, Object.fromEntries(METADATA_FIELDS.map((field) => [field, string]))) !== null;
+const parseRect: Parser<Rect> = (value) => {
+  const parsed = read(value, { x: number, y: number, width: number, height: number });
+  return parsed ? ok(parsed) : FAIL;
+};
 
-function parseMarkup(value: unknown): value is Markup {
-  return (
-    read(value, {
-      id: text,
-      kind: oneOf(MARKUP_KINDS),
-      rect,
-      color: text,
-      opacity: number,
-      text: string,
-      author: string,
-      quads: listOf(quad),
-    }) !== null
-  );
-}
+const parseQuad: Parser<Quad> = (value) => {
+  const parsed = read(value, { x1: number, y1: number, x2: number, y2: number });
+  return parsed ? ok(parsed) : FAIL;
+};
+
+const parseFormValues: Parser<FormValues> = (value) => {
+  if (!shape(value)) return FAIL;
+  const out: FormValues = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (DANGEROUS_KEYS.has(k) || k.length > MAX_KEY_LENGTH || CONTROL_CHARS.test(k)) return FAIL;
+    if (typeof v !== 'string' || v.length > MAX_TEXT_LENGTH) return FAIL;
+    out[k] = v;
+  }
+  return ok(out);
+};
+
+const parseMetadata: Parser<PdfMetadata> = (value) => {
+  const fields = Object.fromEntries(METADATA_FIELDS.map((field) => [field, string])) as Record<
+    keyof PdfMetadata,
+    Parser<string>
+  >;
+  const parsed = read(value, fields);
+  return parsed ? ok(parsed as PdfMetadata) : FAIL;
+};
+
+const parseMarkup: Parser<Markup> = (value) => {
+  const parsed = read(value, {
+    id: keyText,
+    kind: oneOf(MARKUP_KINDS),
+    rect: parseRect,
+    color: keyText,
+    opacity: number,
+    text: string,
+    author: string,
+    quads: listOf(parseQuad),
+  });
+  return parsed ? ok(parsed as Markup) : FAIL;
+};
 
 const signatureFontPreset = oneOf(SIGNATURE_FONT_PRESETS);
 const quickMarkKind = oneOf(QUICK_MARKS);
 
-function parseBurn(value: unknown): value is BurnLayer {
-  return (
-    read(value, {
-      id: text,
-      kind: oneOf(BURN_KINDS),
-      pageId: text,
-      rect,
-      text: string,
-      subline: optional(string),
-      color: text,
-      fontSize: number,
-      opacity: number,
-      angle: number,
-      strokes: listOf(listOf(point)),
-      author: string,
-      imageDataUrl: optional(text),
-      svgPath: optional(string),
-      fontPreset: optional(signatureFontPreset),
-      strokeWidth: optional(number),
-      aspectRatio: optional(number),
-      quickMark: optional(quickMarkKind),
-      lockAspect: optional(flag),
-    }) !== null
-  );
-}
+const parseBurn: Parser<BurnLayer> = (value) => {
+  const parsed = read(value, {
+    id: keyText,
+    kind: oneOf(BURN_KINDS),
+    pageId: keyText,
+    rect: parseRect,
+    text: string,
+    subline: optional(string),
+    color: keyText,
+    fontSize: number,
+    opacity: number,
+    angle: number,
+    strokes: listOf(listOf(parsePoint)),
+    author: string,
+    imageDataUrl: optional(imageDataUrl),
+    svgPath: optional(svgPath),
+    fontPreset: optional(signatureFontPreset),
+    strokeWidth: optional(number),
+    aspectRatio: optional(number),
+    quickMark: optional(quickMarkKind),
+    lockAspect: optional(flag),
+  });
+  return parsed ? ok(parsed as BurnLayer) : FAIL;
+};
 
 const fieldKind = oneOf(['text', 'checkbox', 'dropdown', 'radio', 'signature'] as const);
 const textEditFamily = oneOf(['sans', 'serif', 'mono'] as const);
 
-function parsePlacedField(value: unknown): value is PlacedField {
-  return (
-    read(value, {
-      id: text,
-      kind: fieldKind,
-      name: text,
-      options: listOf(string),
-      rect,
-      required: optional(flag),
-      defaultValue: optional(string),
-    }) !== null
-  );
-}
+const parsePlacedField: Parser<PlacedField> = (value) => {
+  const parsed = read(value, {
+    id: keyText,
+    kind: fieldKind,
+    name: boundedText(MAX_KEY_LENGTH),
+    options: listOf(string),
+    rect: parseRect,
+    required: optional(flag),
+    defaultValue: optional(string),
+  });
+  return parsed ? ok(parsed as PlacedField) : FAIL;
+};
 
-function parseTextEdit(value: unknown): value is TextEdit {
-  return (
-    read(value, {
-      id: text,
-      pageId: text,
-      rect,
-      sourceRect: rect,
-      anchor: point,
-      text: string,
-      originalText: string,
-      fontSize: number,
-      color: text,
-      bgColor: text,
-      fontFamily: textEditFamily,
-      bold: flag,
-      italic: flag,
-      angle: number,
-    }) !== null
-  );
-}
+const parseTextEdit: Parser<TextEdit> = (value) => {
+  const parsed = read(value, {
+    id: keyText,
+    pageId: keyText,
+    rect: parseRect,
+    sourceRect: parseRect,
+    anchor: parsePoint,
+    text: string,
+    originalText: string,
+    fontSize: number,
+    color: keyText,
+    bgColor: keyText,
+    fontFamily: textEditFamily,
+    bold: flag,
+    italic: flag,
+    angle: number,
+  });
+  return parsed ? ok(parsed as TextEdit) : FAIL;
+};
 
-function parseEntry(value: unknown): value is PageEntry {
-  return (
-    read(value, {
-      id: text,
-      sourceIndex: count,
-      rotation: oneOf(ROTATIONS),
-      deleted: flag,
-      markups: listOf(parseMarkup),
-      burns: listOf(parseBurn),
-      fields: optional(listOf(parsePlacedField)),
-      textEdits: optional(listOf(parseTextEdit)),
-      // A record of an older version carries no crop; one that carries a
-      // crop must carry a rectangle of numbers.
-      crop: optional(rect),
-    }) !== null
-  );
-}
+const parseEntry: Parser<PageEntry> = (value) => {
+  const parsed = read(value, {
+    id: keyText,
+    sourceIndex: count,
+    rotation: oneOf(ROTATIONS),
+    deleted: flag,
+    markups: listOf(parseMarkup),
+    burns: listOf(parseBurn),
+    fields: optional(listOf(parsePlacedField)),
+    textEdits: optional(listOf(parseTextEdit)),
+    // A record of an older version carries no crop; one that carries a
+    // crop must carry a rectangle of numbers.
+    crop: optional(parseRect),
+  });
+  return parsed ? ok(parsed as PageEntry) : FAIL;
+};
 
-function parseOutlineEntry(value: unknown): value is OutlineEntry {
-  return (
-    read(value, {
-      id: text,
+function parseOutlineEntry(depth: number): Parser<OutlineEntry> {
+  return (value) => {
+    if (depth > MAX_OUTLINE_DEPTH) return FAIL;
+    const parsed = read(value, {
+      id: keyText,
       title: string,
       pageIndex: nullable(count),
-      children: listOf(parseOutlineEntry),
-    }) !== null
-  );
+      children: listOf(parseOutlineEntry(depth + 1)),
+    });
+    return parsed ? ok(parsed as OutlineEntry) : FAIL;
+  };
 }
 
-function parseDocument(value: unknown): value is KeptDocument {
+const parseDocument: Parser<KeptDocument> = (value) => {
   const document = read(value, {
-    name: text,
+    name: documentName,
     sizeBytes: count,
-    file: text,
+    file: keyText,
     active: count,
     order: listOf(parseEntry),
-    formValues: values,
-    formTabOrder: optional(listOf(string)),
-    metadata,
+    formValues: parseFormValues,
+    formTabOrder: optional(listOf(boundedString(MAX_KEY_LENGTH))),
+    metadata: parseMetadata,
     stripMetadata: flag,
-    outline: optional(listOf(parseOutlineEntry)),
+    outline: optional(listOf(parseOutlineEntry(0))),
   });
   // The page the user was on lies inside the order, and a document has a page.
-  return document !== null && document.order.length > 0 && document.active < document.order.length;
-}
+  if (!document || document.order.length === 0 || document.active >= document.order.length) {
+    return FAIL;
+  }
+  return ok(document as KeptDocument);
+};
 
-function parseBates(value: unknown): value is BatesConfig {
-  return (
-    read(value, {
-      prefix: string,
-      start: number,
-      digits: number,
-      position: oneOf(BATES_POSITIONS),
-      footer: string,
-      fontSize: number,
-      footerSize: number,
-      color: text,
-    }) !== null
-  );
-}
+const parseBates: Parser<BatesConfig> = (value) => {
+  const parsed = read(value, {
+    prefix: string,
+    start: number,
+    digits: number,
+    position: oneOf(BATES_POSITIONS),
+    footer: string,
+    fontSize: number,
+    footerSize: number,
+    color: keyText,
+  });
+  return parsed ? ok(parsed as BatesConfig) : FAIL;
+};
 
-function parseWatermark(value: unknown): value is WatermarkConfig {
-  return (
-    read(value, {
-      text: string,
-      fontSize: number,
-      opacity: number,
-      angle: number,
-      color: text,
-      scope: oneOf(WATERMARK_SCOPES),
-      range: string,
-    }) !== null
-  );
-}
+const parseWatermark: Parser<WatermarkConfig> = (value) => {
+  const parsed = read(value, {
+    text: string,
+    fontSize: number,
+    opacity: number,
+    angle: number,
+    color: keyText,
+    scope: oneOf(WATERMARK_SCOPES),
+    range: string,
+  });
+  return parsed ? ok(parsed as WatermarkConfig) : FAIL;
+};
 
-function parseHeaderFooterSlots(value: unknown): value is HeaderFooterSlots {
-  return (
-    read(value, {
-      topLeft: string,
-      topCenter: string,
-      topRight: string,
-      bottomLeft: string,
-      bottomCenter: string,
-      bottomRight: string,
-    }) !== null
-  );
-}
+const parseHeaderFooterSlots: Parser<HeaderFooterSlots> = (value) => {
+  const parsed = read(value, {
+    topLeft: string,
+    topCenter: string,
+    topRight: string,
+    bottomLeft: string,
+    bottomCenter: string,
+    bottomRight: string,
+  });
+  return parsed ? ok(parsed as HeaderFooterSlots) : FAIL;
+};
 
-function parseHeaderFooter(value: unknown): value is HeaderFooterConfig {
-  return (
-    read(value, {
-      enabled: flag,
-      slots: parseHeaderFooterSlots,
-      fontSize: number,
-      color: text,
-      marginX: number,
-      marginY: number,
-      pageRange: string,
-    }) !== null
-  );
-}
+const parseHeaderFooter: Parser<HeaderFooterConfig> = (value) => {
+  const parsed = read(value, {
+    enabled: flag,
+    slots: parseHeaderFooterSlots,
+    fontSize: number,
+    color: keyText,
+    marginX: number,
+    marginY: number,
+    pageRange: string,
+  });
+  return parsed ? ok(parsed as HeaderFooterConfig) : FAIL;
+};
 
-function parseExport(value: unknown): KeptExport | null {
+const parseExport: Parser<KeptExport> = (value) => {
   const settings = read(value, {
     bates: parseBates,
     batesEnabled: flag,
@@ -282,20 +371,18 @@ function parseExport(value: unknown): KeptExport | null {
     watermarkEnabled: flag,
     headerFooter: optional(parseHeaderFooter),
   });
-  if (!settings) return null;
+  if (!settings) return FAIL;
   // The numbers are of their kind; the panels need them inside their bounds.
-  return {
-    ...settings,
+  return ok({
     bates: normalizeBates(settings.bates),
+    batesEnabled: settings.batesEnabled,
+    batesScope: settings.batesScope,
+    flattenForms: settings.flattenForms,
     watermark: normalizeWatermark(settings.watermark),
+    watermarkEnabled: settings.watermarkEnabled,
     ...(settings.headerFooter ? { headerFooter: normalizeHeaderFooter(settings.headerFooter) } : {}),
-  };
-}
-
-/** A reader that also takes null. */
-function nullable<T>(reader: Reader<T>): Reader<T | null> {
-  return (value): value is T | null => value === null || reader(value);
-}
+  });
+};
 
 export function parseKeptSession(value: unknown): KeptSession | null {
   const record = read(value, {
@@ -303,10 +390,9 @@ export function parseKeptSession(value: unknown): KeptSession | null {
     savedAt: number,
     active: nullable(count),
     documents: listOf(parseDocument),
-    export: shape,
+    export: parseExport,
   });
-  const settings = record && parseExport(record.export);
-  if (!record || !settings || record.version !== KEPT_VERSION || record.documents.length === 0) {
+  if (!record || record.version !== KEPT_VERSION || record.documents.length === 0) {
     return null;
   }
   // The active document is one of the record, or none of them.
@@ -316,7 +402,7 @@ export function parseKeptSession(value: unknown): KeptSession | null {
     version: KEPT_VERSION,
     savedAt: record.savedAt,
     active: record.active,
-    export: settings,
+    export: record.export,
     documents: record.documents,
   };
 }

@@ -91,4 +91,37 @@ describe('the way out of everything', () => {
     expect(storage.record()).toBeNull();
     expect(setting.writes).toEqual([true]);
   });
+
+  it('Issue #54: reports accurate ClearOutcome for cleared, held-by-other-tab, sweep-failed, and unsupported', async () => {
+    // held-by-other-tab
+    const takenSetting = makeSetting();
+    const takenStorage = makeSlot();
+    takenStorage.slot.claim = async () => 'taken';
+    const takenView = start(takenStorage, opening(), takenSetting.setting);
+    running = takenView.keeper;
+    await breathe();
+    expect(await takenView.keeper.clearAll()).toBe('held-by-other-tab');
+    takenView.keeper.stop();
+
+    // sweep-failed
+    const failSetting = makeSetting();
+    const failStorage = makeSlot();
+    failStorage.slot.commit = async () => {
+      throw new Error('commit failed');
+    };
+    const failView = start(failStorage, opening(), failSetting.setting);
+    running = failView.keeper;
+    await breathe();
+    expect(await failView.keeper.clearAll()).toBe('sweep-failed');
+    failView.keeper.stop();
+
+    // unsupported
+    const unsupSetting = makeSetting();
+    const unsupStorage = makeSlot();
+    unsupStorage.slot.claim = async () => 'unsupported';
+    const unsupView = start(unsupStorage, opening(), unsupSetting.setting);
+    running = unsupView.keeper;
+    await breathe();
+    expect(await unsupView.keeper.clearAll()).toBe('unsupported');
+  });
 });

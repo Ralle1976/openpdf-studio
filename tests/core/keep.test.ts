@@ -181,6 +181,47 @@ describe('the record of a kept session', () => {
       expect(parseKeptSession(value), what).toBeNull();
     }
   });
+
+  it('Issue #55: refuses crafted names, remote imageDataUrl schemes, and strips unknown fields', () => {
+    const invalidNames: [string, string][] = [
+      ['path traversal ../', '../../escape.pdf'],
+      ['backslash separator', 'dir\\escape.pdf'],
+      ['NUL byte', 'safe\u0000evil.pdf'],
+      ['control char', 'line\nbreak.pdf'],
+      ['10,000-character name', `${'a'.repeat(10_000)}.pdf`],
+    ];
+    for (const [label, badName] of invalidNames) {
+      expect(parseKeptSession(changed(['documents', 0, 'name'], to(badName))), label).toBeNull();
+    }
+
+    // Remote or script imageDataUrl schemes are refused; raster data:image/ is accepted.
+    const badUrls = [
+      'http://evil.example/track.png',
+      'https://evil.example/track.png',
+      'javascript:alert(1)',
+      'data:image/svg+xml,<svg onload=alert(1)>',
+    ];
+    for (const badUrl of badUrls) {
+      expect(
+        parseKeptSession(changed(['documents', 0, 'order', 0, 'burns', 0, 'imageDataUrl'], to(badUrl))),
+        badUrl,
+      ).toBeNull();
+    }
+    const validImg = 'data:image/png;base64,iVBORw0KGgo=';
+    expect(
+      parseKeptSession(changed(['documents', 0, 'order', 0, 'burns', 0, 'imageDataUrl'], to(validImg)))
+        ?.documents[0]?.order[0]?.burns[0]?.imageDataUrl,
+    ).toBe(validImg);
+
+    // Unknown fields at top level, document level, and nested markups/burns are dropped.
+    const withExtras = record();
+    withExtras.injectedTop = 'evil';
+    (withExtras.documents as Record<string, unknown>[])[0]!.injectedDoc = 'evil';
+    const parsed = parseKeptSession(withExtras);
+    expect(parsed).not.toBeNull();
+    expect(parsed).not.toHaveProperty('injectedTop');
+    expect(parsed?.documents[0]).not.toHaveProperty('injectedDoc');
+  });
 });
 
 describe('the words of the kept work', () => {

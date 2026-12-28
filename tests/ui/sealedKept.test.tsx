@@ -132,7 +132,7 @@ describe('the work kept on a sealed file', () => {
     confirm.mockReturnValueOnce(false);
     fireEvent.click(clear());
     expect(confirm).toHaveBeenLastCalledWith(
-      `Close every document and throw away what is kept in this browser? The unsaved changes are lost. The work kept on ${SEAL} goes with it.`,
+      `Close every document and throw away what is kept in this browser, including saved signatures? The unsaved changes are lost. The work kept on ${SEAL} goes with it.`,
     );
     expect(state().waiting).toHaveLength(1);
 
@@ -152,7 +152,7 @@ describe('the work kept on a sealed file', () => {
     confirm.mockReturnValueOnce(false);
     fireEvent.click(control);
     expect(confirm).toHaveBeenLastCalledWith(
-      `Turn the keeping off? The copy kept in this browser is discarded, and a reload or a closed tab loses the unsaved work from now on. The work kept on ${SEAL} goes with it.`,
+      `Turn the keeping off? The copy and saved signatures kept in this browser are discarded, and a reload or a closed tab loses the unsaved work from now on. The work kept on ${SEAL} goes with it.`,
     );
     expect(state().waiting).toHaveLength(1);
 

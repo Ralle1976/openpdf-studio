@@ -29,6 +29,23 @@ export function crc32(bytes: Uint8Array): number {
 }
 
 /**
+ * Normalizes a ZIP entry name so it cannot escape the extraction directory:
+ * strips drive letters, backslashes, control characters, leading slashes, and
+ * `.`/`..` traversal segments.
+ */
+export function sanitizeZipEntryName(name: string): string {
+  const cleaned = name
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/\\/g, '/')
+    .replace(/^[A-Za-z]:/, '');
+  const segments = cleaned
+    .split('/')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0 && part !== '.' && part !== '..');
+  return segments.join('/') || 'file.bin';
+}
+
+/**
  * Packages local byte buffers into a valid PKZIP archive without external dependencies.
  */
 export function buildZipArchive(entries: readonly ZipEntry[]): Uint8Array {
@@ -38,7 +55,7 @@ export function buildZipArchive(entries: readonly ZipEntry[]): Uint8Array {
   let offset = 0;
 
   for (const entry of entries) {
-    const safeName = entry.name.replace(/^[/\\]+/, '') || 'file.bin';
+    const safeName = sanitizeZipEntryName(entry.name);
     const nameBytes = encoder.encode(safeName);
     const data = entry.bytes;
     const sum = crc32(data);

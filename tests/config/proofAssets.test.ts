@@ -16,7 +16,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { PROOF_ASSET_BUDGET_BYTES, PROOF_LANGUAGES } from '../../src/pdf/ocr/constants';
-import { correctWorker } from '../../scripts/fetch-ocr-assets.mjs';
+import {
+  ASSET_SHA256,
+  assertSha256,
+  correctWorker,
+  LANGUAGES,
+  sha256Hex,
+  TESSDATA_FAST_COMMIT,
+} from '../../scripts/fetch-ocr-assets.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ASSETS = join(ROOT, 'public', 'ocr');
@@ -84,5 +91,35 @@ describe('the assets of the proof', () => {
     expect(withoutCarriageReturns(join(ASSETS, 'NOTICE.md'))).toBe(
       withoutCarriageReturns(join(ROOT, 'scripts', 'visual-proof', 'ocr-notice-template.md')),
     );
+  });
+
+  it('Issue #59: OCR language downloads are pinned to a commit SHA and every shipped asset matches its SHA-256 in NOTICE.md', () => {
+    expect(TESSDATA_FAST_COMMIT).toMatch(/^[0-9a-f]{40}$/);
+    for (const lang of LANGUAGES) {
+      expect(lang.url).toContain(`/raw/${TESSDATA_FAST_COMMIT}/${lang.code}.traineddata`);
+      expect(lang.url).not.toContain('/raw/main/');
+      expect(lang.rawSha256).toMatch(/^[0-9a-f]{64}$/);
+    }
+
+    const notice = withoutCarriageReturns(join(ASSETS, 'NOTICE.md'));
+    const recorded = new Map<string, string>();
+    for (const match of notice.matchAll(/^\|\s*`([^`]+)`\s*\|[^|]*\|[^|]*\|[^|]*\|\s*`([0-9a-f]{64})`\s*\|/gm)) {
+      recorded.set(match[1]!, match[2]!);
+    }
+
+    const shipped = filesUnder(ASSETS).filter((f) => f.path !== 'NOTICE.md');
+    expect(recorded.size).toBe(shipped.length);
+    for (const file of shipped) {
+      const expectedInNotice = recorded.get(file.path);
+      expect(expectedInNotice, `NOTICE.md SHA-256 for ${file.path}`).toBeDefined();
+      expect(ASSET_SHA256[file.path], `ASSET_SHA256 for ${file.path}`).toBe(expectedInNotice);
+      const actual = sha256Hex(readFileSync(join(ASSETS, file.path)));
+      expect(actual, `actual SHA-256 for ${file.path}`).toBe(expectedInNotice);
+    }
+
+    // Swapped bytes are refused by name.
+    expect(() =>
+      assertSha256(Buffer.from('tampered'), ASSET_SHA256['lang/eng.traineddata.gz']!, 'lang/eng.traineddata.gz'),
+    ).toThrow(/SHA-256 mismatch/);
   });
 });

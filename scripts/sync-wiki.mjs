@@ -542,6 +542,11 @@ function renderHilfeHtml() {
 <html lang="de">
 <head>
   <meta charset="utf-8">
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+  >
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="${escHtml(pageDescription)}">
   <link rel="canonical" href="${escHtml(manifest.liveUrl)}/hilfe.html">
