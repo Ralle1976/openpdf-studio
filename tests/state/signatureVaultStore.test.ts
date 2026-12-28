@@ -23,13 +23,26 @@ function makeMemoryStorage(): VaultStorage & { data: Map<string, string> } {
 }
 
 /**
- * Lightweight in-memory IndexedDB fake tracking created databases and object
- * stores so Issue #63 tests can watch `open`, `deleteDatabase`, reads, and writes.
+ * Lightweight in-memory IndexedDB fake tracking created databases, object
+ * stores, transactions, read errors, and deferred write windows.
  */
 function installFakeIndexedDb() {
   const databases = new Map<string, Map<string, Map<string, unknown>>>();
   const openedNames: string[] = [];
   const deletedNames: string[] = [];
+  const transactions: Array<{ mode: string; ops: string[] }> = [];
+  const state = {
+    failReads: false,
+    failWrites: false,
+    pauseWrites: false,
+    onBeforeWriteComplete: null as (() => void) | null,
+  };
+  const pausedWriteCallbacks: Array<() => void> = [];
+
+  const flushPausedWrites = () => {
+    const callbacks = pausedWriteCallbacks.splice(0, pausedWriteCallbacks.length);
+    for (const cb of callbacks) cb();
+  };
 
   const fakeIdb = {
     open(name: string) {
@@ -48,9 +61,27 @@ function installFakeIndexedDb() {
             if (!stores!.has(s)) stores!.set(s, new Map());
           },
           close: () => undefined,
-          transaction(storeName: string) {
-            const tx: Record<string, unknown> = { oncomplete: null, onerror: null };
+          transaction(storeName: string, mode = 'readonly') {
+            const txLog = { mode, ops: [] as string[] };
+            transactions.push(txLog);
+            const tx: Record<string, unknown> = { oncomplete: null, onerror: null, onabort: null };
             const store = stores!.get(storeName);
+            const scheduleComplete = (commitAction: () => void) => {
+              const finish = () => {
+                if (state.failWrites) {
+                  (tx.onerror as (() => void) | null)?.();
+                  return;
+                }
+                state.onBeforeWriteComplete?.();
+                commitAction();
+                (tx.oncomplete as (() => void) | null)?.();
+              };
+              if (state.pauseWrites) {
+                pausedWriteCallbacks.push(finish);
+              } else {
+                queueMicrotask(finish);
+              }
+            };
             return {
               ...tx,
               set oncomplete(fn: (() => void) | null) {
@@ -65,15 +96,39 @@ function installFakeIndexedDb() {
               get onerror() {
                 return tx.onerror as (() => void) | null;
               },
+              set onabort(fn: (() => void) | null) {
+                tx.onabort = fn;
+              },
+              get onabort() {
+                return tx.onabort as (() => void) | null;
+              },
+              abort: () => {
+                queueMicrotask(() => (tx.onabort as (() => void) | null)?.());
+              },
               objectStore: () => ({
                 get: (key: string) => {
+                  txLog.ops.push('get');
                   const getReq: Record<string, unknown> = { result: store?.get(key), onsuccess: null, onerror: null };
-                  queueMicrotask(() => (getReq.onsuccess as (() => void) | null)?.());
+                  queueMicrotask(() => {
+                    if (state.failReads && mode === 'readonly') {
+                      (getReq.onerror as (() => void) | null)?.();
+                    } else {
+                      (getReq.onsuccess as (() => void) | null)?.();
+                    }
+                  });
                   return getReq;
                 },
                 put: (value: unknown, key: string) => {
-                  store?.set(key, value);
-                  queueMicrotask(() => (tx.oncomplete as (() => void) | null)?.());
+                  txLog.ops.push('put');
+                  scheduleComplete(() => {
+                    store?.set(key, value);
+                  });
+                },
+                delete: (key: string) => {
+                  txLog.ops.push('delete');
+                  scheduleComplete(() => {
+                    store?.delete(key);
+                  });
                 },
               }),
             };
@@ -95,7 +150,51 @@ function installFakeIndexedDb() {
   };
 
   vi.stubGlobal('indexedDB', fakeIdb);
-  return { databases, openedNames, deletedNames };
+  return { databases, openedNames, deletedNames, transactions, state, flushPausedWrites };
+}
+
+function installFakeBroadcastChannel() {
+  const channels = new Map<string, Set<FakeBroadcastChannel>>();
+  const posted: Array<{ name: string; data: unknown }> = [];
+
+  class FakeBroadcastChannel {
+    readonly name: string;
+    onmessage: ((event: MessageEvent) => void) | null = null;
+    private closed = false;
+
+    constructor(name: string) {
+      this.name = name;
+      let group = channels.get(name);
+      if (!group) {
+        group = new Set();
+        channels.set(name, group);
+      }
+      group.add(this);
+    }
+
+    postMessage(data: unknown): void {
+      if (this.closed) return;
+      posted.push({ name: this.name, data });
+      const group = channels.get(this.name);
+      if (!group) return;
+      for (const peer of Array.from(group)) {
+        if (peer === this || peer.closed) continue;
+        queueMicrotask(() => {
+          if (!peer.closed) {
+            peer.onmessage?.({ data } as MessageEvent);
+          }
+        });
+      }
+    }
+
+    close(): void {
+      this.closed = true;
+      channels.get(this.name)?.delete(this);
+    }
+  }
+
+  vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
+  return { channels, posted };
 }
 
 const flushMicrotasks = () => new Promise((resolve) => setTimeout(resolve, 10));
@@ -671,5 +770,420 @@ describe('signatureVaultStore', () => {
     expect(ids).toContain(localOnly.id);
     expect(ids).toContain(keptByB.id);
     expect(ids).not.toContain(deletedElsewhere.id);
+  });
+
+  it('tracks pending tombstones and edits across remove, rename, setDefault, and save on existing IDs under QuotaExceededError (#53)', () => {
+    const backing = makeMemoryStorage();
+    let rejectWrites = false;
+    const flakyStorage: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: (key, value) => {
+        if (rejectWrites) throw new Error('QuotaExceededError');
+        backing.setItem(key, value);
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    const tabA = createSignatureVaultStore(flakyStorage, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+    const tabB = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+
+    const sig1 = tabA.save({ name: 'Sig 1', kind: 'signature', mode: 'type', text: 'One' });
+    const sig2 = tabA.save({ name: 'Sig 2', kind: 'signature', mode: 'type', text: 'Two' });
+    const sig3 = tabA.save({ name: 'Sig 3', kind: 'signature', mode: 'type', text: 'Three' });
+    const sig4 = tabA.save({ name: 'Sig 4', kind: 'signature', mode: 'type', text: 'Four' });
+
+    // Storage hits quota: delete sig1, rename sig2, save-update sig3, setDefault sig3.
+    rejectWrites = true;
+    tabA.remove(sig1.id);
+    tabA.rename(sig2.id, 'Sig 2 Renamed');
+    tabA.save({
+      id: sig3.id,
+      name: 'Sig 3 Saved',
+      kind: 'signature',
+      mode: 'type',
+      text: 'Three Updated',
+    });
+    tabA.setDefault(sig3.id);
+    expect(tabA.getPersistError()).toBe('QuotaExceededError');
+
+    // Follow-up mutation while quota is STILL exceeded must NOT roll back or resurrect sig1.
+    const sig5 = tabA.save({ name: 'Sig 5', kind: 'signature', mode: 'type', text: 'Five' });
+    expect(tabA.getState().items.map((x) => x.id)).not.toContain(sig1.id);
+    expect(tabA.getState().items.find((x) => x.id === sig2.id)?.name).toBe('Sig 2 Renamed');
+    expect(tabA.getState().items.find((x) => x.id === sig3.id)?.name).toBe('Sig 3 Saved');
+    expect(tabA.getState().items.find((x) => x.id === sig3.id)?.isDefault).toBe(true);
+    expect(tabA.getState().items.map((x) => x.id)).toContain(sig5.id);
+
+    // Reload while quota is STILL exceeded must also preserve all pending ops without rollback.
+    tabA.reload();
+    expect(tabA.getPersistError()).toBe('QuotaExceededError');
+    expect(tabA.getState().items.map((x) => x.id)).not.toContain(sig1.id);
+    expect(tabA.getState().items.find((x) => x.id === sig2.id)?.name).toBe('Sig 2 Renamed');
+    expect(tabA.getState().items.find((x) => x.id === sig3.id)?.name).toBe('Sig 3 Saved');
+    expect(tabA.getState().items.find((x) => x.id === sig3.id)?.isDefault).toBe(true);
+
+    // Meanwhile Tab B deletes sig2 (which Tab A had a pending rename for) and renames sig4.
+    tabB.remove(sig2.id);
+    tabB.rename(sig4.id, 'Sig 4 From B');
+
+    // Quota recovers: reload persists Tab A's pending ops, keeps sig1 deleted,
+    // discards the pending rename for sig2 (deleted by Tab B), and keeps Tab B's sig4 rename.
+    rejectWrites = false;
+    tabA.reload();
+    expect(tabA.getPersistError()).toBeNull();
+
+    const persisted = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    }).getState();
+    const persistedIds = persisted.items.map((x) => x.id);
+    expect(persistedIds).not.toContain(sig1.id);
+    expect(persistedIds).not.toContain(sig2.id);
+    expect(persistedIds).toContain(sig3.id);
+    expect(persistedIds).toContain(sig4.id);
+    expect(persistedIds).toContain(sig5.id);
+    expect(persisted.items.find((x) => x.id === sig3.id)?.name).toBe('Sig 3 Saved');
+    expect(persisted.items.find((x) => x.id === sig3.id)?.isDefault).toBe(true);
+    expect(persisted.items.find((x) => x.id === sig4.id)?.name).toBe('Sig 4 From B');
+  });
+
+  it('discards save-updates to an existing signature deleted by another tab instead of resurrecting it (#53)', () => {
+    const backing = makeMemoryStorage();
+    const tabA = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+    const tabB = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+
+    const sig = tabA.save({ name: 'Original', kind: 'signature', mode: 'type', text: 'Original' });
+    tabB.reload();
+    tabB.remove(sig.id);
+
+    // Tab A attempts to save an edit against the already-deleted ID.
+    tabA.save({ id: sig.id, name: 'Ghost Edit', kind: 'signature', mode: 'type', text: 'Ghost' });
+    expect(tabA.getState().items).toEqual([]);
+    expect(
+      createSignatureVaultStore(backing, {
+        canPersist: () => true,
+        useIndexedDb: false,
+        listenToStorage: false,
+      }).getState().items,
+    ).toEqual([]);
+  });
+
+  it('keeps pending deletes and edits intact during an async IndexedDB write window (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    let rejectLocal = false;
+    const toggleStorage: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: (key, value) => {
+        if (rejectLocal) throw new Error('QuotaExceededError');
+        backing.setItem(key, value);
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    const store = createSignatureVaultStore(toggleStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    const first = store.save({ name: 'First', kind: 'signature', mode: 'type', text: 'One' });
+    const second = store.save({ name: 'Second', kind: 'signature', mode: 'type', text: 'Two' });
+    await flushMicrotasks();
+
+    // localStorage fills up and the first IDB fallback write pauses mid-flight.
+    rejectLocal = true;
+    idb.state.pauseWrites = true;
+    store.remove(first.id);
+    await flushMicrotasks();
+    // Write is still in flight, so persistence is not yet confirmed.
+    expect(store.getPersistError()).toBe('QuotaExceededError');
+
+    // Before the IDB write finishes, another mutation and reload run while old localStorage still exists.
+    store.rename(second.id, 'Second Edited');
+    store.reload();
+    expect(store.getState().items.map((x) => x.id)).toEqual([second.id]);
+    expect(store.getState().items[0]?.name).toBe('Second Edited');
+
+    // Release paused IDB writes and flush the queue.
+    idb.state.pauseWrites = false;
+    idb.flushPausedWrites();
+    await flushMicrotasks();
+    idb.flushPausedWrites();
+    await flushMicrotasks();
+
+    expect(store.getPersistError()).toBeNull();
+    const fresh = createSignatureVaultStore(toggleStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    await flushMicrotasks();
+    expect(fresh.getState().items.map((x) => ({ id: x.id, name: x.name }))).toEqual([
+      { id: second.id, name: 'Second Edited' },
+    ]);
+  });
+
+  it('syncs two idbBacked tabs across deletes, clear(), and OFF->ON transitions via BroadcastChannel without resurrection (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    installFakeBroadcastChannel();
+    const backing = makeMemoryStorage();
+    let keepingOn = true;
+    const quotaStorage: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    const tabA = createSignatureVaultStore(quotaStorage, {
+      canPersist: () => keepingOn,
+      useIndexedDb: true,
+      listenToStorage: true,
+    });
+    const tabB = createSignatureVaultStore(quotaStorage, {
+      canPersist: () => keepingOn,
+      useIndexedDb: true,
+      listenToStorage: true,
+    });
+
+    try {
+      const first = tabA.save({ name: 'IDB One', kind: 'signature', mode: 'type', text: 'One' });
+      const second = tabA.save({ name: 'IDB Two', kind: 'signature', mode: 'type', text: 'Two' });
+      await flushMicrotasks();
+
+      // Tab B receives the BroadcastChannel notification and hydrates both items from IDB.
+      expect(tabB.getState().items.map((x) => x.id)).toEqual([second.id, first.id]);
+
+      // Verify IDB writes ran as single readwrite transactions (get + put in one tx).
+      const rwTxs = idb.transactions.filter((tx) => tx.mode === 'readwrite');
+      expect(rwTxs.length).toBeGreaterThan(0);
+      expect(rwTxs.every((tx) => tx.ops[0] === 'get' && tx.ops.length === 2)).toBe(true);
+
+      // Tab A deletes `first`; BroadcastChannel syncs Tab B.
+      tabA.remove(first.id);
+      await flushMicrotasks();
+      expect(tabB.getState().items.map((x) => x.id)).toEqual([second.id]);
+
+      // Transient IDB read error must NOT wipe Tab B's state or idbBacked flag.
+      idb.state.failReads = true;
+      tabB.reload();
+      await flushMicrotasks();
+      expect(tabB.getState().items.map((x) => x.id)).toEqual([second.id]);
+      idb.state.failReads = false;
+
+      // Tab A calls clear(); IDB becomes confirmed empty and Tab B resets state & idbBacked.
+      tabA.clear();
+      await flushMicrotasks();
+      expect(tabA.getState().items).toEqual([]);
+      expect(tabB.getState().items).toEqual([]);
+      expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+
+      // Subsequent save in Tab B must NOT resurrect cleared entries.
+      const third = tabB.save({ name: 'IDB Three', kind: 'signature', mode: 'type', text: 'Three' });
+      await flushMicrotasks();
+      expect(tabA.getState().items.map((x) => x.id)).toEqual([third.id]);
+
+      // Tier-2 Opt-In: turn Keeping OFF in both tabs, clear, then turn ON again.
+      keepingOn = false;
+      tabA.clear();
+      tabB.reload();
+      await flushMicrotasks();
+      expect(tabA.getState().items).toEqual([]);
+      expect(tabB.getState().items).toEqual([]);
+      expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+
+      // Turning Keeping ON again must stay empty (no resurrection of `third`).
+      keepingOn = true;
+      tabA.reload();
+      tabB.reload();
+      await flushMicrotasks();
+      expect(tabA.getState().items).toEqual([]);
+      expect(tabB.getState().items).toEqual([]);
+      expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+    } finally {
+      tabA.dispose();
+      tabB.dispose();
+    }
+  });
+
+  it('merges concurrent IDB mutations inside a single readwrite transaction without dropping peer entries (#53)', async () => {
+    installFakeIndexedDb();
+    const quotaStorage: VaultStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: () => undefined,
+    };
+
+    const tabA = createSignatureVaultStore(quotaStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    const tabB = createSignatureVaultStore(quotaStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+
+    const s1 = tabA.save({ name: 'From A', kind: 'signature', mode: 'type', text: 'A' });
+    await flushMicrotasks();
+    tabB.reload();
+    await flushMicrotasks();
+
+    // Tab B adds s2 to IDB without Tab A knowing yet.
+    const s2 = tabB.save({ name: 'From B', kind: 'signature', mode: 'type', text: 'B' });
+    await flushMicrotasks();
+
+    // Tab A removes s1 (its only known item); single-tx IDB RMW must keep Tab B's s2!
+    tabA.remove(s1.id);
+    await flushMicrotasks();
+
+    const direct = await readVaultFromIndexedDb();
+    expect(direct?.items.map((x) => x.id)).toEqual([s2.id]);
+    expect(tabA.getState().items.map((x) => x.id)).toEqual([s2.id]);
+  });
+
+  it('M1: reload() checks IndexedDB even when local pending ops exist so a foreign IDB vault is never clobbered (#53)', async () => {
+    installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    let rejectTabB = true;
+    const storageB: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: (key, value) => {
+        if (rejectTabB) throw new Error('QuotaExceededError');
+        backing.setItem(key, value);
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    // Tab A starts with Keeping OFF and saves a RAM signature (pending create).
+    let keepingA = false;
+    const tabA = createSignatureVaultStore(backing, {
+      canPersist: () => keepingA,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    await flushMicrotasks();
+    const ramSig = tabA.save({ name: 'Tab A RAM Sig', kind: 'signature', mode: 'type', text: 'RAM' });
+
+    // Meanwhile Tab B turns Keeping ON and persists a signature into IndexedDB (localStorage stays empty).
+    const tabB = createSignatureVaultStore(storageB, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    const idbSig = tabB.save({ name: 'Foreign IDB Sig', kind: 'signature', mode: 'type', text: 'IDB' });
+    await flushMicrotasks();
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(false);
+
+    // Tab A switches Keeping ON: reload() must inspect IDB first and merge both signatures.
+    keepingA = true;
+    tabA.reload();
+    await flushMicrotasks();
+
+    const idsA = tabA.getState().items.map((x) => x.id);
+    expect(idsA).toContain(ramSig.id);
+    expect(idsA).toContain(idbSig.id);
+
+    // Fresh reader sees both signatures persisted safely.
+    rejectTabB = false;
+    const fresh = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    await flushMicrotasks();
+    expect(fresh.getState().items.map((x) => x.id)).toContain(ramSig.id);
+    expect(fresh.getState().items.map((x) => x.id)).toContain(idbSig.id);
+  });
+
+  it('M2: does not blindly remove localStorage on IDB success if another tab wrote to localStorage meanwhile (#53)', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    let rejectTabA = false;
+    const storageA: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: (key, value) => {
+        if (rejectTabA) throw new Error('QuotaExceededError');
+        backing.setItem(key, value);
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    const tabA = createSignatureVaultStore(storageA, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+    const tabB = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+
+    const initial = tabA.save({ name: 'Initial', kind: 'signature', mode: 'type', text: 'Init' });
+    await flushMicrotasks();
+
+    // localStorage refuses Tab A's next write; while Tab A's IDB write is in flight,
+    // Tab B writes a new signature directly to localStorage.
+    rejectTabA = true;
+    let tabBWrote: string | null = null;
+    idb.state.onBeforeWriteComplete = () => {
+      idb.state.onBeforeWriteComplete = null;
+      const fromB = tabB.save({ name: 'Concurrent Tab B', kind: 'signature', mode: 'type', text: 'B' });
+      tabBWrote = fromB.id;
+    };
+
+    tabA.save({ name: 'Tab A IDB', kind: 'signature', mode: 'type', text: 'A' });
+    await flushMicrotasks();
+
+    expect(tabBWrote).not.toBeNull();
+    // Tab B's concurrent localStorage write MUST NOT have been deleted by Tab A's IDB fallback.
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(true);
+    const localAfter = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    }).getState();
+    expect(localAfter.items.map((x) => x.id)).toContain(initial.id);
+    expect(localAfter.items.map((x) => x.id)).toContain(tabBWrote!);
+  });
+
+  it('works cleanly when BroadcastChannel is unavailable (feature-guarded Chrome 80+ fallback)', () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    const storage = makeMemoryStorage();
+    const store = createSignatureVaultStore(storage, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: true,
+    });
+    try {
+      const saved = store.save({ name: 'No BC', kind: 'signature', mode: 'type', text: 'No BC' });
+      expect(store.getState().items.map((x) => x.id)).toEqual([saved.id]);
+      store.clear();
+      expect(store.getState().items).toEqual([]);
+    } finally {
+      store.dispose();
+    }
   });
 });

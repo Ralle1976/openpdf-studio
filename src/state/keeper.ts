@@ -170,10 +170,7 @@ export class Keeper {
 
   /** The user turns the keeping on again: what is unsaved at that moment is written at once. */
   turnOn(): void {
-    if (this.off) {
-      this.setting.turn(false);
-      this.switchOn();
-    }
+    if (this.off) this.switchOn(true);
   }
 
   /**
@@ -246,13 +243,17 @@ export class Keeper {
     if (this.state.waiting.length > 0) this.hooks.dispatch({ type: 'sealed/clear' });
   }
 
-  private switchOn(): void {
+  private switchOn(persistOn = false): void {
     // A sweep that is still open held the slot.
     if (!this.cleared) this.release();
+    // Flip `this.off` and persist the setting before reloading the vault so
+    // `isKeepingEnabled()` already reads `'on'` and synchronous storage
+    // listeners cannot re-enter `switchOn()`.
     this.off = false;
     this.cleared = true;
     this.generation += 1;
     this.starting = null;
+    if (persistOn) this.setting.turn(false);
     signatureVaultStore.reload();
     this.publish('checking');
     if (this.running) this.begin();
