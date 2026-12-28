@@ -1,3 +1,6 @@
 .githooks/* text eol=lf
 *.sh text eol=lf
 *.pdf binary
+public/ocr/NOTICE.md text eol=lf
+public/ocr/engine/*.js text eol=lf
+public/ocr/lang/*.gz binary
