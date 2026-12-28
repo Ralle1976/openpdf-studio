@@ -6,6 +6,7 @@
  * knows about a file before the user touches it is gathered here.
  */
 import { uid } from '../core/ids';
+import { sanitizeDocumentName } from '../core/keptRecord';
 import { loadPdf, MAX_FILE_BYTES, pageRotations, PdfError } from '../pdf/document';
 import { readForm } from '../pdf/formRead';
 import { readMetadata } from '../pdf/metadata';
@@ -73,7 +74,7 @@ export async function openDocument(id: string, file: File, password?: string): P
 
   const doc: Omit<DocumentState, 'initial'> = {
     id,
-    name: file.name,
+    name: sanitizeDocumentName(file.name),
     sizeBytes: bytes.byteLength,
     source: file,
     pageCount,

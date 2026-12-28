@@ -93,6 +93,11 @@ describe('the content-security policy of the page', () => {
     expect(hilfePolicy).toContain("form-action 'none'");
     expect(hilfePolicy).not.toContain("'unsafe-inline'");
     expect(hilfePolicy).not.toContain("'unsafe-eval'");
+    // Ensure hilfe.html contains no inline style, script, or event handler blocked by its strict CSP.
+    expect(hilfeHtml).not.toMatch(/<style\b/i);
+    expect(hilfeHtml).not.toMatch(/\sstyle\s*=/i);
+    expect(hilfeHtml).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
+    expect(hilfeHtml).not.toMatch(/\son[a-z]+\s*=/i);
 
     const hostDocs = readFileSync(join(ROOT, 'docs', 'HOST_SECURITY_HEADERS.md'), 'utf8');
     expect(hostDocs).toContain("frame-ancestors 'none'");

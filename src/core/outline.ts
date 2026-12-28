@@ -8,6 +8,9 @@
  * title and the page they point at, and the module knows how to walk them.
  */
 
+/** Maximum nesting depth of bookmark trees (0 = root level). */
+export const MAX_OUTLINE_DEPTH = 32;
+
 /** One bookmark of the outline. */
 export interface OutlineEntry {
   /** A stable handle of the entry, used by the user interface. */

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { PdfDiffBudgetError } from '../core/pdfDiff';
 import type { WordDiffReport } from '../core/wordDiff';
 import { comparePdfWords, renderPageWordDiff } from '../pdf/compareWords';
 import type { DocumentState } from '../state/types';
@@ -37,7 +38,7 @@ export function TextDiffView({ leftDoc, rightDoc, onClose }: TextDiffViewProps):
   const [report, setReport] = useState<WordDiffReport | null>(null);
   const [sheets, setSheets] = useState<PageSheets | null>(null);
   const [busy, setBusy] = useState(false);
-  const [compareFailed, setCompareFailed] = useState(false);
+  const [compareError, setCompareError] = useState<string | null>(null);
   const [pageFailed, setPageFailed] = useState(false);
 
   const download = useTextDiffExport(report, leftDoc, rightDoc);
@@ -47,11 +48,12 @@ export function TextDiffView({ leftDoc, rightDoc, onClose }: TextDiffViewProps):
       setReport(null);
       setSheets(null);
       setSelected(null);
+      setCompareError(null);
       return;
     }
     const run = (compareSeq.current += 1);
     setBusy(true);
-    setCompareFailed(false);
+    setCompareError(null);
     void comparePdfWords(leftDoc.viewer, leftDoc.pageCount, rightDoc.viewer, rightDoc.pageCount)
       .then((next) => {
         if (compareSeq.current !== run) return;
@@ -62,10 +64,17 @@ export function TextDiffView({ leftDoc, rightDoc, onClose }: TextDiffViewProps):
         setPageIndex(firstWith?.pageIndex ?? 0);
         setBusy(false);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (compareSeq.current !== run) return;
+        setReport(null);
+        setSheets(null);
+        setSelected(null);
         setBusy(false);
-        setCompareFailed(true);
+        setCompareError(
+          error instanceof PdfDiffBudgetError
+            ? 'The pages could not be compared because one page exceeds the line budget.'
+            : 'The words could not be compared.',
+        );
       });
   }, [leftDoc, rightDoc]);
 
@@ -105,8 +114,8 @@ export function TextDiffView({ leftDoc, rightDoc, onClose }: TextDiffViewProps):
     <>
       <div className="dialog__scroll">
         {busy && <p className="dialog__lead">{t('Comparing words...')}</p>}
-        {compareFailed && (
-          <p className="dialog__lead" role="alert">{t('The words could not be compared.')}</p>
+        {compareError && (
+          <p className="dialog__lead" role="alert">{t(compareError)}</p>
         )}
         {report && (
           <>

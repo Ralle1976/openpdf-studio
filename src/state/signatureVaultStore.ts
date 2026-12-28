@@ -74,13 +74,30 @@ function defaultStorage(): VaultStorage | null {
   return null;
 }
 
-function readFromStorage(storage: VaultStorage | null): SignatureVaultData {
-  if (!storage) return createEmptyVault();
+interface StorageReadResult {
+  present: boolean;
+  vault: SignatureVaultData;
+}
+
+function readFromStorage(storage: VaultStorage | null): StorageReadResult {
+  if (!storage) return { present: false, vault: createEmptyVault() };
   try {
-    return parseSignatureVault(storage.getItem(SIGNATURE_VAULT_STORAGE_KEY));
+    const raw = storage.getItem(SIGNATURE_VAULT_STORAGE_KEY);
+    if (raw === null) return { present: false, vault: createEmptyVault() };
+    return { present: true, vault: parseSignatureVault(raw) };
   } catch {
-    return createEmptyVault();
+    return { present: false, vault: createEmptyVault() };
   }
+}
+
+/**
+ * Serializes all async IndexedDB operations across store instances so a stale
+ * fallback write can never overtake a subsequent clear or localStorage sync.
+ */
+let idbQueue: Promise<void> = Promise.resolve();
+
+function enqueueIdb(task: () => Promise<void>): void {
+  idbQueue = idbQueue.then(task, task);
 }
 
 /**
@@ -217,7 +234,9 @@ export function createSignatureVaultStore(
 
   const hydrateFromIndexedDb = (seq: number) => {
     if (!useIndexedDb || typeof indexedDB === 'undefined') return;
-    void readVaultFromIndexedDb().then((fromIdb) => {
+    enqueueIdb(async () => {
+      if (seq !== mutationSeq || !canPersist()) return;
+      const fromIdb = await readVaultFromIndexedDb();
       if (seq !== mutationSeq || !canPersist()) return;
       if (fromIdb && fromIdb.items.length > 0) {
         state = fromIdb;
@@ -227,12 +246,15 @@ export function createSignatureVaultStore(
   };
 
   if (canPersist()) {
-    state = readFromStorage(backing);
-    if (state.items.length === 0) hydrateFromIndexedDb(mutationSeq);
+    const local = readFromStorage(backing);
+    state = local.vault;
+    // Distinguish a missing localStorage key (fallback may live in IndexedDB)
+    // from an intentionally empty vault written to localStorage.
+    if (!local.present) hydrateFromIndexedDb(mutationSeq);
   } else {
     state = createEmptyVault();
     removeFromStorage(backing);
-    if (useIndexedDb) void clearVaultIndexedDb();
+    if (useIndexedDb) enqueueIdb(() => clearVaultIndexedDb());
   }
 
   const commit = (next: SignatureVaultData) => {
@@ -250,10 +272,30 @@ export function createSignatureVaultStore(
           persistError = err instanceof Error ? err.message : 'Storage write failed';
         }
       }
-      if (!wroteLocal && useIndexedDb && typeof indexedDB !== 'undefined') {
-        void writeVaultToIndexedDb(next).then((ok) => {
+      if (wroteLocal) {
+        // Drop any older IndexedDB mirror so deleted signatures cannot return on reload.
+        if (useIndexedDb && typeof indexedDB !== 'undefined') {
+          enqueueIdb(async () => {
+            if (seq !== mutationSeq) return;
+            await clearVaultIndexedDb();
+          });
+        }
+      } else if (useIndexedDb && typeof indexedDB !== 'undefined') {
+        enqueueIdb(async () => {
+          if (seq !== mutationSeq || !canPersist()) return;
+          if (next.items.length === 0) {
+            await clearVaultIndexedDb();
+            if (seq !== mutationSeq || !canPersist()) return;
+            removeFromStorage(backing);
+            persistError = null;
+            emit();
+            return;
+          }
+          const ok = await writeVaultToIndexedDb(next);
           if (seq !== mutationSeq || !canPersist()) return;
           if (ok) {
+            // Remove the stale localStorage copy so reloads hydrate the newer IndexedDB state.
+            removeFromStorage(backing);
             persistError = null;
             emit();
           } else if (!persistError) {
@@ -305,19 +347,20 @@ export function createSignatureVaultStore(
           persistError = err instanceof Error ? err.message : 'Storage clear failed';
         }
       }
-      if (useIndexedDb) void clearVaultIndexedDb();
+      if (useIndexedDb) enqueueIdb(() => clearVaultIndexedDb());
       emit();
     },
     reload: () => {
       mutationSeq += 1;
       const seq = mutationSeq;
       if (canPersist()) {
-        state = readFromStorage(backing);
-        if (state.items.length === 0) hydrateFromIndexedDb(seq);
+        const local = readFromStorage(backing);
+        state = local.vault;
+        if (!local.present) hydrateFromIndexedDb(seq);
       } else {
         state = createEmptyVault();
         removeFromStorage(backing);
-        if (useIndexedDb) void clearVaultIndexedDb();
+        if (useIndexedDb) enqueueIdb(() => clearVaultIndexedDb());
       }
       emit();
       return state;

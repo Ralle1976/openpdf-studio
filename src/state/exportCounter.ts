@@ -99,7 +99,7 @@ export function nextExportCount(name: string): number {
   // The page counts on its own as well, so a profile that cannot be written
   // still counts up — and a profile that holds less than the page does is
   // lifted to what the page knows.
-  const persisted = Object.hasOwn(counts, key) ? counts[key]! : 0;
+  const persisted = Object.prototype.hasOwnProperty.call(counts, key) ? counts[key]! : 0;
   const count = Math.max(persisted, memory.get(key) ?? 0) + 1;
   counts[key] = count;
   memory.set(key, count);

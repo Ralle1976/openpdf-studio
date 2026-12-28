@@ -15,6 +15,7 @@ import { KEPT_VERSION } from './keep';
 import type { KeptDocument, KeptExport, KeptSession } from './keep';
 import { METADATA_FIELDS } from './metadata';
 import type { PdfMetadata } from './metadata';
+import { MAX_OUTLINE_DEPTH } from './outline';
 import type { OutlineEntry } from './outline';
 import { BURN_KINDS, MARKUP_KINDS, QUICK_MARKS, ROTATIONS, SIGNATURE_FONT_PRESETS } from './types';
 import type { BurnLayer, Markup, PageEntry, PlacedField, Point, Quad, Rect, TextEdit } from './types';
@@ -32,10 +33,10 @@ const ok = <T>(value: T): ParseResult<T> => ({ ok: true, value });
 /** Boundary length caps for strings inside an imported or kept record. */
 export const MAX_DOCUMENT_NAME_LENGTH = 255;
 export const MAX_KEY_LENGTH = 256;
+export const MAX_FIELD_NAME_LENGTH = 4096;
 export const MAX_TEXT_LENGTH = 65_536;
 export const MAX_SVG_PATH_LENGTH = 500_000;
 export const MAX_IMAGE_DATA_URL_LENGTH = 5_000_000;
-const MAX_OUTLINE_DEPTH = 32;
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);/i;
@@ -55,7 +56,7 @@ function read<T extends Record<string, Parser<unknown>>>(
   if (!shape(value)) return null;
   const out: Record<string, unknown> = {};
   for (const [key, parse] of Object.entries(fields)) {
-    const raw = Object.hasOwn(value, key) ? value[key] : undefined;
+    const raw = Object.prototype.hasOwnProperty.call(value, key) ? value[key] : undefined;
     const parsed = parse(raw);
     if (!parsed.ok) return null;
     if (parsed.value !== undefined) out[key] = parsed.value;
@@ -81,14 +82,38 @@ const keyText: Parser<string> = (value) =>
     ? ok(value)
     : FAIL;
 
+/**
+ * Normalizes a local OS filename at the ingestion/write boundary so characters
+ * legal on Linux/macOS (such as `\`) or overly long names never make a kept
+ * session unreadable on reload.
+ */
+export function sanitizeDocumentName(name: string): string {
+  const cleaned = name
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/[\\/]/g, '_');
+  const trimmed = cleaned.trim();
+  if (trimmed.length === 0 || trimmed === '.' || trimmed === '..') {
+    return 'document.pdf';
+  }
+  if (cleaned.length <= MAX_DOCUMENT_NAME_LENGTH) return cleaned;
+  const dot = cleaned.lastIndexOf('.');
+  if (dot > 0 && cleaned.length - dot <= 16) {
+    const ext = cleaned.slice(dot);
+    return `${cleaned.slice(0, MAX_DOCUMENT_NAME_LENGTH - ext.length)}${ext}`;
+  }
+  return cleaned.slice(0, MAX_DOCUMENT_NAME_LENGTH);
+}
+
 const documentName: Parser<string> = (value) => {
   if (typeof value !== 'string' || value.length === 0 || value.length > MAX_DOCUMENT_NAME_LENGTH) {
     return FAIL;
   }
+  const trimmed = value.trim();
   if (
+    trimmed === '.' ||
+    trimmed === '..' ||
     value.includes('/') ||
     value.includes('\\') ||
-    value.includes('..') ||
     CONTROL_CHARS.test(value)
   ) {
     return FAIL;
@@ -96,13 +121,14 @@ const documentName: Parser<string> = (value) => {
   return ok(value);
 };
 
-const imageDataUrl: Parser<string> = (value) =>
-  typeof value === 'string' &&
-  value.length <= MAX_IMAGE_DATA_URL_LENGTH &&
-  IMAGE_DATA_URL.test(value) &&
-  !CONTROL_CHARS.test(value)
-    ? ok(value)
-    : FAIL;
+const imageDataUrl: Parser<string | undefined> = (value) => {
+  if (typeof value !== 'string' || !IMAGE_DATA_URL.test(value) || CONTROL_CHARS.test(value)) {
+    return FAIL;
+  }
+  // Drop only an oversized valid raster data URL rather than rejecting the whole record.
+  if (value.length > MAX_IMAGE_DATA_URL_LENGTH) return ok(undefined);
+  return ok(value);
+};
 
 const string = boundedString(MAX_TEXT_LENGTH);
 const svgPath = boundedString(MAX_SVG_PATH_LENGTH);
@@ -165,9 +191,21 @@ const parseFormValues: Parser<FormValues> = (value) => {
   if (!shape(value)) return FAIL;
   const out: FormValues = {};
   for (const [k, v] of Object.entries(value)) {
-    if (DANGEROUS_KEYS.has(k) || k.length > MAX_KEY_LENGTH || CONTROL_CHARS.test(k)) return FAIL;
+    if (DANGEROUS_KEYS.has(k) || CONTROL_CHARS.test(k)) return FAIL;
     if (typeof v !== 'string' || v.length > MAX_TEXT_LENGTH) return FAIL;
+    if (k.length > MAX_FIELD_NAME_LENGTH) continue;
     out[k] = v;
+  }
+  return ok(out);
+};
+
+const parseFormTabOrder: Parser<string[]> = (value) => {
+  if (!Array.isArray(value)) return FAIL;
+  const out: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'string' || CONTROL_CHARS.test(entry)) return FAIL;
+    if (entry.length > MAX_FIELD_NAME_LENGTH) continue;
+    out.push(entry);
   }
   return ok(out);
 };
@@ -230,7 +268,7 @@ const parsePlacedField: Parser<PlacedField> = (value) => {
   const parsed = read(value, {
     id: keyText,
     kind: fieldKind,
-    name: boundedText(MAX_KEY_LENGTH),
+    name: boundedText(MAX_FIELD_NAME_LENGTH),
     options: listOf(string),
     rect: parseRect,
     required: optional(flag),
@@ -278,12 +316,14 @@ const parseEntry: Parser<PageEntry> = (value) => {
 
 function parseOutlineEntry(depth: number): Parser<OutlineEntry> {
   return (value) => {
-    if (depth > MAX_OUTLINE_DEPTH) return FAIL;
     const parsed = read(value, {
       id: keyText,
       title: string,
       pageIndex: nullable(count),
-      children: listOf(parseOutlineEntry(depth + 1)),
+      children:
+        depth >= MAX_OUTLINE_DEPTH
+          ? (raw) => (Array.isArray(raw) ? ok([]) : FAIL)
+          : listOf(parseOutlineEntry(depth + 1)),
     });
     return parsed ? ok(parsed as OutlineEntry) : FAIL;
   };
@@ -297,7 +337,7 @@ const parseDocument: Parser<KeptDocument> = (value) => {
     active: count,
     order: listOf(parseEntry),
     formValues: parseFormValues,
-    formTabOrder: optional(listOf(boundedString(MAX_KEY_LENGTH))),
+    formTabOrder: optional(parseFormTabOrder),
     metadata: parseMetadata,
     stripMetadata: flag,
     outline: optional(listOf(parseOutlineEntry(0))),

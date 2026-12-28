@@ -165,8 +165,7 @@ export class Keeper {
   /** The user turns the keeping off: nothing is kept from now on, and the copy in the slot is discarded. */
   async turnOff(): Promise<void> {
     if (this.off) return;
-    this.setting.turn(true);
-    await this.switchOff();
+    await this.switchOff(true);
   }
 
   /** The user turns the keeping on again: what is unsaved at that moment is written at once. */
@@ -194,8 +193,7 @@ export class Keeper {
       this.hooks.dispatch({ type: 'notice/set', notice: null });
     }
     if (!this.off) {
-      this.setting.turn(true);
-      return await this.switchOff();
+      return await this.switchOff(true);
     }
     // The keeping already stands off: the slot is asked for once more, so that
     // what it holds is thrown away. A slot that another tab holds stays for
@@ -210,12 +208,21 @@ export class Keeper {
   }
 
   /** The switch is off, here or in another tab. */
-  private async switchOff(): Promise<ClearOutcome> {
-    if (this.off) return this.cleared ? 'cleared' : 'sweep-failed';
+  private async switchOff(persistOff = false): Promise<ClearOutcome> {
+    if (this.off) {
+      if (this.starting) {
+        const outcome = await this.starting;
+        if (outcome) return outcome;
+      }
+      return this.cleared ? 'cleared' : 'sweep-failed';
+    }
+    // Flip `this.off` before persisting the setting so a synchronous storage
+    // listener cannot re-enter `switchOff()` and race with this sweep.
     this.off = true;
     this.cleared = false;
     this.generation += 1;
     const generation = this.generation;
+    if (persistOff) this.setting.turn(true);
     if (this.frozen) this.hooks.dispatch({ type: 'notice/set', notice: null });
     this.frozen = false;
     this.clearFirst = false;
@@ -272,7 +279,18 @@ export class Keeper {
 
   /** Asks for the slot, reads it and brings back what it holds. */
   private async enter(generation: number): Promise<ClearOutcome | void> {
-    const claim = await this.slot.claim();
+    let claim: Awaited<ReturnType<KeepSlot['claim']>>;
+    try {
+      claim = await this.slot.claim();
+    } catch {
+      if (generation !== this.generation) return;
+      if (this.off) {
+        this.publish('off');
+        return 'sweep-failed';
+      }
+      this.fail();
+      return;
+    }
     if (generation !== this.generation) return;
 
     if (claim === 'unsupported') {

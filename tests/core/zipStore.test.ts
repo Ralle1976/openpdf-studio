@@ -23,6 +23,9 @@ describe('Issue #55: buildZipArchive entry name sanitization (zip slip defense)'
     expect(sanitizeZipEntryName('../../escape-001-150dpi.png')).toBe('escape-001-150dpi.png');
     expect(sanitizeZipEntryName('..\\..\\evil\\out.png')).toBe('evil/out.png');
     expect(sanitizeZipEntryName('C:\\Windows\\..\\secret.png')).toBe('Windows/secret.png');
+    expect(sanitizeZipEntryName('/C:/Windows/secret.png')).toBe('Windows/secret.png');
+    expect(sanitizeZipEntryName('C:C:/escape.png')).toBe('escape.png');
+    expect(sanitizeZipEntryName('C:../escape.png')).toBe('escape.png');
     expect(sanitizeZipEntryName('/etc/passwd')).toBe('etc/passwd');
     expect(sanitizeZipEntryName('a\u0000b\nc.png')).toBe('abc.png');
     expect(sanitizeZipEntryName('../../../')).toBe('file.bin');

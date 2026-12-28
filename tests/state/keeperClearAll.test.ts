@@ -123,5 +123,33 @@ describe('the way out of everything', () => {
     running = unsupView.keeper;
     await breathe();
     expect(await unsupView.keeper.clearAll()).toBe('unsupported');
+    unsupView.keeper.stop();
+
+    // synchronous storage event during setting.turn(true) must not race switchOff() into sweep-failed
+    let syncOff = false;
+    const syncStorage = makeSlot();
+    const syncSetting = {
+      off: () => syncOff,
+      turn: (next: boolean) => {
+        syncOff = next;
+        window.dispatchEvent(new StorageEvent('storage', { key: 'openpdf-studio-keeping' }));
+      },
+    };
+    const syncView = start(syncStorage, opening(), syncSetting);
+    running = syncView.keeper;
+    await breathe();
+    expect(await syncView.keeper.clearAll()).toBe('cleared');
+    syncView.keeper.stop();
+
+    // slot.claim() rejection resolves cleanly to sweep-failed instead of throwing unhandled
+    const rejectSetting = makeSetting();
+    const rejectStorage = makeSlot();
+    rejectStorage.slot.claim = async () => {
+      throw new Error('locks unavailable');
+    };
+    const rejectView = start(rejectStorage, opening(), rejectSetting.setting);
+    running = rejectView.keeper;
+    await breathe();
+    expect(await rejectView.keeper.clearAll()).toBe('sweep-failed');
   });
 });

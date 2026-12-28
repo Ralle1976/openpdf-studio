@@ -191,9 +191,14 @@ export function Workbench() {
   // One click out of everything: the documents close, the keeping is emptied,
   // and the word of it stands on the first screen only once the sweep settles.
   const clearEverything = useCallback(() => {
-    void actions.clearAll().then((outcome) => {
-      if (outcome) setCleared(outcome);
-    });
+    void actions
+      .clearAll()
+      .then((outcome) => {
+        if (outcome) setCleared(outcome);
+      })
+      .catch(() => {
+        setCleared('sweep-failed');
+      });
   }, [actions]);
 
   const locateField = useCallback(

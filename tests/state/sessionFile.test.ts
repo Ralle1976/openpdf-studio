@@ -144,6 +144,34 @@ describe('the session as a file', () => {
     expect(brought?.lost).toEqual([]);
     expect(brought?.sealed.map((entry) => entry.kept.name)).toEqual(['sealed.pdf']);
   });
+
+  it('Issue #62: assigns unique file keys across multiple documents (even identical source files) so own exports round-trip', async () => {
+    const sharedBytes = new TextEncoder().encode('%PDF-1.7 identical');
+    const sharedFile = new File([sharedBytes as unknown as BlobPart], 'copy.pdf', {
+      type: 'application/pdf',
+    });
+    const doc1 = makeDocState({
+      id: 'doc-1',
+      name: 'copy.pdf',
+      sizeBytes: sharedBytes.byteLength,
+      source: sharedFile,
+    });
+    const doc2 = makeDocState({
+      id: 'doc-2',
+      name: 'copy.pdf',
+      sizeBytes: sharedBytes.byteLength,
+      source: sharedFile,
+    });
+    let state = reducer(initialState, { type: 'doc/open', doc: doc1 });
+    state = reducer(state, { type: 'doc/rotate', delta: 90 });
+    state = reducer(state, { type: 'doc/open', doc: doc2 });
+    state = reducer(state, { type: 'doc/rotate', delta: -90 });
+
+    const saved = (await buildSessionFile(state))!;
+    const parsed = readSessionFile(saved.bytes);
+    expect(parsed.record.documents.map((d) => d.file)).toEqual(['file-0', 'file-1']);
+    expect(new Set(parsed.record.documents.map((d) => d.file)).size).toBe(2);
+  });
 });
 
 /**

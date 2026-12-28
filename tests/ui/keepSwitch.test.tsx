@@ -199,12 +199,22 @@ describe('the way out of everything', () => {
     expect(confirm).toHaveBeenCalledTimes(1);
   });
 
-  it('Issue #54: doc/close resets exportPassword in the reducer', () => {
-    const opened = reducer(initialState, { type: 'doc/open', doc: makeDocState() });
-    const withPassword = reducer(opened, { type: 'exportPassword/set', password: 'secret-pass' });
-    expect(withPassword.exportPassword).toBe('secret-pass');
-    const closed = reducer(withPassword, { type: 'doc/close', id: 'doc-1' });
-    expect(closed.exportPassword).toBe('');
+  it('Issue #54: doc/close resets exportPassword only when closing the active document', () => {
+    let state = reducer(initialState, { type: 'doc/open', doc: makeDocState({ id: 'doc-1' }) });
+    state = reducer(state, { type: 'doc/open', doc: makeDocState({ id: 'doc-2' }) });
+    state = reducer(state, { type: 'exportPassword/set', password: 'secret-pass' });
+    expect(state.activeDocId).toBe('doc-2');
+    expect(state.exportPassword).toBe('secret-pass');
+
+    // Closing a background document preserves the active document's exportPassword.
+    const afterBgClose = reducer(state, { type: 'doc/close', id: 'doc-1' });
+    expect(afterBgClose.activeDocId).toBe('doc-2');
+    expect(afterBgClose.exportPassword).toBe('secret-pass');
+
+    // Closing the active document clears exportPassword.
+    const afterActiveClose = reducer(afterBgClose, { type: 'doc/close', id: 'doc-2' });
+    expect(afterActiveClose.activeDocId).toBeNull();
+    expect(afterActiveClose.exportPassword).toBe('');
   });
 
   it('Issue #54: Clear all does not claim nothing is kept when another tab holds the slot, commit fails, or locks are unsupported', async () => {

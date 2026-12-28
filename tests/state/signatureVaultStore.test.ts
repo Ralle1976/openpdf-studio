@@ -234,4 +234,111 @@ describe('signatureVaultStore', () => {
     await clearVaultIndexedDb();
     expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
   });
+
+  it('clears stale IndexedDB copy after localStorage write so deleted signatures do not return on reload', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    let rejectLocal = true;
+    const toggleStorage: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: (key, value) => {
+        if (rejectLocal) throw new Error('QuotaExceededError');
+        backing.setItem(key, value);
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    const store = createSignatureVaultStore(toggleStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+    });
+    const first = store.save({ name: 'Sig One', kind: 'signature', mode: 'type', text: 'One' });
+    const second = store.save({ name: 'Sig Two', kind: 'signature', mode: 'type', text: 'Two' });
+    await flushMicrotasks();
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(true);
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(false);
+
+    // localStorage becomes writable again; deleting one item writes localStorage and clears IDB.
+    rejectLocal = false;
+    store.remove(second.id);
+    await flushMicrotasks();
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+
+    const reloadedPartial = createSignatureVaultStore(toggleStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+    });
+    await flushMicrotasks();
+    expect(reloadedPartial.getState().items.map((x) => x.name)).toEqual(['Sig One']);
+
+    // Deleting the last signature writes an intentionally empty vault to localStorage;
+    // even if a stale IDB record somehow existed, reload must NOT resurrect it.
+    await writeVaultToIndexedDb({ version: 1, items: [first] });
+    reloadedPartial.remove(first.id);
+    await flushMicrotasks();
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(true);
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+
+    const reloadedEmpty = createSignatureVaultStore(toggleStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+    });
+    await flushMicrotasks();
+    expect(reloadedEmpty.getState().items).toEqual([]);
+  });
+
+  it('removes stale localStorage key on IndexedDB fallback so updates and deletes survive reload', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    let rejectLocal = false;
+    const toggleStorage: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: (key, value) => {
+        if (rejectLocal) throw new Error('QuotaExceededError');
+        backing.setItem(key, value);
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    const store = createSignatureVaultStore(toggleStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+    });
+    const first = store.save({ name: 'Local Sig', kind: 'signature', mode: 'type', text: 'Local' });
+    await flushMicrotasks();
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(true);
+
+    // localStorage fills up: adding a second signature falls back to IDB and removes stale localStorage.
+    rejectLocal = true;
+    const second = store.save({ name: 'IDB Sig', kind: 'signature', mode: 'type', text: 'IDB' });
+    await flushMicrotasks();
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(false);
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(true);
+
+    // Reload hydrates both items from IDB rather than the older localStorage state.
+    const reloaded = createSignatureVaultStore(toggleStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+    });
+    await flushMicrotasks();
+    expect(reloaded.getState().items.map((x) => x.name)).toEqual(['IDB Sig', 'Local Sig']);
+
+    // Updating and deleting while localStorage stays full persists to IDB cleanly.
+    reloaded.rename(second.id, 'IDB Sig Renamed');
+    reloaded.remove(first.id);
+    await flushMicrotasks();
+
+    const afterDelete = createSignatureVaultStore(toggleStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+    });
+    await flushMicrotasks();
+    expect(afterDelete.getState().items.map((x) => x.name)).toEqual(['IDB Sig Renamed']);
+
+    // Removing the final item while localStorage is full clears IDB too.
+    afterDelete.remove(second.id);
+    await flushMicrotasks();
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(false);
+  });
 });

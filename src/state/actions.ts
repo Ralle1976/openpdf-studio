@@ -157,7 +157,12 @@ export function useActions() {
     signatureVaultStore.clear();
     clearExportCounts();
     dispatch({ type: 'exportPassword/set', password: '' });
-    const outcome = await keeper.clearAll();
+    let outcome: ClearOutcome = 'sweep-failed';
+    try {
+      outcome = await keeper.clearAll();
+    } catch {
+      outcome = 'sweep-failed';
+    }
     for (const id of Object.keys(state.docs)) dispatch({ type: 'doc/close', id });
     dispatch({ type: 'notice/set', notice: null });
     dispatch({ type: 'error/set', message: null });

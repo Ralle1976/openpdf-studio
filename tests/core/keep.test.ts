@@ -12,7 +12,12 @@ import {
   keepReason,
 } from '../../src/core/keep';
 import type { KeptNotice } from '../../src/core/keep';
-import { parseKeptSession } from '../../src/core/keptRecord';
+import {
+  MAX_IMAGE_DATA_URL_LENGTH,
+  parseKeptSession,
+  sanitizeDocumentName,
+} from '../../src/core/keptRecord';
+import { MAX_OUTLINE_DEPTH } from '../../src/core/outline';
 
 const markup: Markup = {
   id: 'mk-1',
@@ -185,6 +190,8 @@ describe('the record of a kept session', () => {
   it('Issue #55: refuses crafted names, remote imageDataUrl schemes, and strips unknown fields', () => {
     const invalidNames: [string, string][] = [
       ['path traversal ../', '../../escape.pdf'],
+      ['exact single dot', '.'],
+      ['exact double dot', '..'],
       ['backslash separator', 'dir\\escape.pdf'],
       ['NUL byte', 'safe\u0000evil.pdf'],
       ['control char', 'line\nbreak.pdf'],
@@ -193,6 +200,20 @@ describe('the record of a kept session', () => {
     for (const [label, badName] of invalidNames) {
       expect(parseKeptSession(changed(['documents', 0, 'name'], to(badName))), label).toBeNull();
     }
+
+    // Legitimate filenames containing consecutive dots are accepted verbatim.
+    for (const legitimate of ['Vertrag..pdf', 'report...2026.pdf', 'v1..v2.pdf']) {
+      expect(
+        parseKeptSession(changed(['documents', 0, 'name'], to(legitimate)))?.documents[0]?.name,
+        legitimate,
+      ).toBe(legitimate);
+    }
+
+    // OS filenames legal on Linux/macOS (e.g. containing `\`) normalize cleanly at ingestion.
+    expect(sanitizeDocumentName('Vertrag..pdf')).toBe('Vertrag..pdf');
+    expect(sanitizeDocumentName('Q1\\Q2-report.pdf')).toBe('Q1_Q2-report.pdf');
+    expect(sanitizeDocumentName('..')).toBe('document.pdf');
+    expect(sanitizeDocumentName(`${'x'.repeat(300)}.pdf`).length).toBeLessThanOrEqual(255);
 
     // Remote or script imageDataUrl schemes are refused; raster data:image/ is accepted.
     const badUrls = [
@@ -212,6 +233,37 @@ describe('the record of a kept session', () => {
       parseKeptSession(changed(['documents', 0, 'order', 0, 'burns', 0, 'imageDataUrl'], to(validImg)))
         ?.documents[0]?.order[0]?.burns[0]?.imageDataUrl,
     ).toBe(validImg);
+
+    // Oversized valid raster imageDataUrl drops only the oversized URL instead of losing the whole record.
+    const oversizedImg = `data:image/png;base64,${'A'.repeat(MAX_IMAGE_DATA_URL_LENGTH + 16)}`;
+    const withOversizedImg = parseKeptSession(
+      changed(['documents', 0, 'order', 0, 'burns', 0, 'imageDataUrl'], to(oversizedImg)),
+    );
+    expect(withOversizedImg).not.toBeNull();
+    expect(withOversizedImg?.documents[0]?.order[0]?.burns[0]?.imageDataUrl).toBeUndefined();
+
+    // Long hierarchical AcroForm field names (>256 chars) round-trip cleanly without losing the record.
+    const longFieldName = `topmostSubform[0].${'Section[0].'.repeat(30)}ApplicantName[0]`;
+    expect(longFieldName.length).toBeGreaterThan(256);
+    const withLongField = parseKeptSession(
+      changed(['documents', 0, 'formValues'], to({ [longFieldName]: 'Ada' })),
+    );
+    expect(withLongField?.documents[0]?.formValues[longFieldName]).toBe('Ada');
+
+    // Deeply nested outlines (> MAX_OUTLINE_DEPTH) truncate beyond the depth cap rather than failing whole.
+    let deepNode: Record<string, unknown> = { id: 'o-leaf', title: 'Leaf', pageIndex: 0, children: [] };
+    for (let depth = MAX_OUTLINE_DEPTH + 4; depth >= 0; depth -= 1) {
+      deepNode = { id: `o-${depth}`, title: `Level ${depth}`, pageIndex: 0, children: [deepNode] };
+    }
+    const withDeepOutline = parseKeptSession(changed(['documents', 0, 'outline'], to([deepNode])));
+    expect(withDeepOutline).not.toBeNull();
+    let cursor = withDeepOutline?.documents[0]?.outline?.[0];
+    let seenDepth = 0;
+    while (cursor && cursor.children.length > 0) {
+      seenDepth += 1;
+      cursor = cursor.children[0];
+    }
+    expect(seenDepth).toBe(MAX_OUTLINE_DEPTH);
 
     // Unknown fields at top level, document level, and nested markups/burns are dropped.
     const withExtras = record();

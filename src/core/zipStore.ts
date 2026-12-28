@@ -36,11 +36,18 @@ export function crc32(bytes: Uint8Array): number {
 export function sanitizeZipEntryName(name: string): string {
   const cleaned = name
     .replace(/[\u0000-\u001f\u007f]/g, '')
-    .replace(/\\/g, '/')
-    .replace(/^[A-Za-z]:/, '');
+    .replace(/\\/g, '/');
   const segments = cleaned
     .split('/')
-    .map((part) => part.trim())
+    .map((part) => {
+      let current = part.trim();
+      let prev: string;
+      do {
+        prev = current;
+        current = current.replace(/^[A-Za-z]:/, '').trim();
+      } while (current !== prev);
+      return current;
+    })
     .filter((part) => part.length > 0 && part !== '.' && part !== '..');
   return segments.join('/') || 'file.bin';
 }

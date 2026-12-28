@@ -106,6 +106,7 @@ describe('Issue #33 & #34: DCO enforcement and SECURITY.md version parity', () =
       expect(yaml, rel).toMatch(/permissions:\s*\n\s+contents:\s*read/);
       expect(yaml, rel).toContain('persist-credentials: false');
       expect(yaml, rel).toContain('concurrency:');
+      expect(yaml, rel).toContain('${{ github.event_name }}');
       expect(yaml, rel).toMatch(/timeout-minutes:\s*\d+/);
       expect(yaml, rel).toContain('origin/main..HEAD');
 
