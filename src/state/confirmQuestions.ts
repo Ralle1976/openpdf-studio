@@ -14,11 +14,11 @@ export function closeQuestion(name: string): string {
 }
 
 export function switchQuestion(waiting: readonly string[]): string {
-  return `Turn the keeping off? The copy kept in this browser is discarded, and a reload or a closed tab loses the unsaved work from now on.${ofTheWaitingWork(waiting)}`;
+  return `Turn the keeping off? The copy and saved signatures kept in this browser are discarded, and a reload or a closed tab loses the unsaved work from now on.${ofTheWaitingWork(waiting)}`;
 }
 
 export function clearQuestion(waiting: readonly string[]): string {
-  return `Close every document and throw away what is kept in this browser? The unsaved changes are lost.${ofTheWaitingWork(waiting)}`;
+  return `Close every document and throw away what is kept in this browser, including saved signatures? The unsaved changes are lost.${ofTheWaitingWork(waiting)}`;
 }
 
 export function throwAwayQuestion(names: string): string {

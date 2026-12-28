@@ -111,10 +111,12 @@ starts, and the export refuses with a word about the 30 seconds it waited.
 The studio stands as a demo at <https://openpdf.ralle1976.cloud/>. That host
 carries the page policy beside its TLS — `frame-ancestors 'none'` among its
 directives — and adds the measured header to both worker scripts, so the
-reader and the proof are held to their own origin there as well. The smoke of
-a live target (`npm run live:smoke -- <address>`) reads the target the way a
-buyer does and names the build it carries beside the build of this tree; it
-changes nothing on the target.
+reader and the proof are held to their own origin there as well. The reference
+nginx configuration lives in [`docs/HOST_SECURITY_HEADERS.md`](docs/HOST_SECURITY_HEADERS.md).
+The smoke of a live target (`npm run live:smoke -- <address>`) reads the target
+the way a buyer does, asserts the live security headers on the root page and
+both worker scripts as well as the HTTP-to-HTTPS redirect, and names the build
+it carries beside the build of this tree; it changes nothing on the target.
 
 The probe (`npm run privacy`) drives the built bundle and holds the policy
 against the browser: every request of the work stays on the origin the page

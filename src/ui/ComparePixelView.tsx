@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { PdfDiffBudgetError } from '../core/pdfDiff';
 import type { PdfDiffReport, PdfTextDiffItem } from '../core/pdfDiff';
 import { comparePdfDocuments, renderPageVisualDiff } from '../pdf/pdfDiff';
 import type { RenderedPageDiff } from '../pdf/pdfDiff';
@@ -34,26 +35,41 @@ export function ComparePixelView({
   const [report, setReport] = useState<PdfDiffReport | null>(null);
   const [visual, setVisual] = useState<RenderedPageDiff | null>(null);
   const [busy, setBusy] = useState(false);
+  const [compareError, setCompareError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!leftDoc || !rightDoc) {
       setReport(null);
       setVisual(null);
+      setCompareError(null);
       return;
     }
     let cancelled = false;
     setBusy(true);
+    setCompareError(null);
     void comparePdfDocuments(
       leftDoc.viewer,
       leftDoc.pageCount,
       rightDoc.viewer,
       rightDoc.pageCount,
-    ).then((nextReport) => {
-      if (cancelled) return;
-      setReport(nextReport);
-      setPageIndex(nextReport.summary.changedPages[0] ?? 0);
-      setBusy(false);
-    });
+    )
+      .then((nextReport) => {
+        if (cancelled) return;
+        setReport(nextReport);
+        setPageIndex(nextReport.summary.changedPages[0] ?? 0);
+        setBusy(false);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setReport(null);
+        setVisual(null);
+        setBusy(false);
+        setCompareError(
+          error instanceof PdfDiffBudgetError
+            ? 'The pages could not be compared because one page exceeds the line budget.'
+            : 'The pages could not be compared.',
+        );
+      });
     return () => {
       cancelled = true;
     };
@@ -131,6 +147,11 @@ export function ComparePixelView({
         )}
 
         {busy && <p className="dialog__lead">{t('Comparing pages...')}</p>}
+        {compareError && (
+          <p className="dialog__lead" role="alert">
+            {t(compareError)}
+          </p>
+        )}
 
         {!busy && visual && (
           <div className="compare__body">

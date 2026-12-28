@@ -82,6 +82,45 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **Security Hardening Batch (#54–#63)** (`src/ui/Workbench.tsx`,
+  `src/ui/KeepSwitch.tsx`, `src/ui/EmptyState.tsx`, `src/state/actions.ts`,
+  `src/state/keeper.ts`, `src/state/reducer.ts`, `src/state/confirmQuestions.ts`,
+  `src/state/signatureVaultStore.ts`, `src/state/exportCounter.ts`,
+  `src/state/openingActions.ts`, `src/core/keptRecord.ts`, `src/core/zipStore.ts`,
+  `src/core/sessionFile.ts`, `src/core/pdfDiff.ts`, `src/core/wordDiff.ts`,
+  `src/pdf/actions.ts`, `.github/workflows/`, `scripts/check-branch-protection.mjs`,
+  `scripts/live-smoke.mjs`, `scripts/fetch-ocr-assets.mjs`, `public/hilfe.html`,
+  `docs/HOST_SECURITY_HEADERS.md`):
+  - *Clear all & signature vault privacy (#54, #63)*: offer *Clear all* on the
+    start screen whenever keeping is on, signatures exist in the vault, or
+    export counters exist; name saved signatures in the keeping switch hint and
+    confirmation prompts; clear `exportPassword` on `clearAll` and `doc/close`;
+    report `All documents were closed. Nothing is kept in this browser.` only
+    after the keeper sweep confirms the slot was cleared; wire and test the
+    IndexedDB fallback when `localStorage` refuses writes while ensuring the
+    vault database is never created when keeping is off.
+  - *Import, session-file, export & comparison boundaries (#55, #60, #61, #62)*:
+    validate document names, `imageDataUrl` schemes, string length caps, and
+    strip unknown properties at the `parseKeptSession` boundary; strip `..`,
+    drive letters, and backslashes in `buildZipArchive`; use prototype-free
+    storage in `exportCounter`; enforce `MAX_FILE_BYTES` before reading
+    `.opsession` files; bind record document file keys uniquely to the session
+    envelope file list; allowlist `http`/`https`/`mailto`/`ftp` URI schemes on
+    export (rejecting percent-encoded script schemes); enforce `DIFF_LCS_CELL_BUDGET`
+    linear fallback and `MAX_DIFF_LINES_PER_PAGE` refusal in `pdfDiff` and
+    `wordDiff`.
+  - *CI, branch protection, live headers & OCR supply chain (#56, #57, #58, #59)*:
+    pin workflow actions by full commit SHA with `permissions: contents: read`,
+    `persist-credentials: false`, `concurrency`, `timeout-minutes`, `env:`-safe
+    shell variables, `origin/main..HEAD` new-branch DCO fallback, and Dependabot
+    updates; add read-only `scripts/check-branch-protection.mjs` and enable
+    `main` rulesets; add strict CSP + `Referrer-Policy` to `public/hilfe.html`,
+    `Referrer-Policy` to `index.html`, nginx host reference in
+    `docs/HOST_SECURITY_HEADERS.md`, and live security-header assertions in
+    `scripts/live-smoke.mjs`; pin `tessdata_fast` to commit
+    `87416418657359cb625c412a48b6e1d6d41c29bd` with SHA-256 verification across
+    `scripts/fetch-ocr-assets.mjs` and `public/ocr/NOTICE.md`.
+
 - **The Document as it is Shown, the Jump to the First Page, the Version in
   the Bar, the Video Guides and the Lines of the Help** (#37, #38, #39, #40,
   #41; `docs/qa/shown-document-audit.md`, `tests/config/shownDocumentProof.test.ts`):

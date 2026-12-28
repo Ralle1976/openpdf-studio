@@ -4,7 +4,10 @@ import type { BurnLayer, MarkupKind, Quad, Rect } from '../core/types';
 import { useActions } from '../state/actions';
 import { useCommands } from '../state/commands';
 import { useSession } from '../state/context';
+import { hasExportCounts } from '../state/exportCounter';
+import type { ClearOutcome } from '../state/keeper';
 import { isKept, keepWarning, keptNotice, needsLeaveGuard } from '../state/keepRecord';
+import { useSignatureVault } from '../state/signatureVaultStore';
 import { positionOfSource } from '../state/selectors';
 import {
   activeDocument,
@@ -69,8 +72,9 @@ export function Workbench() {
   const [focusSection, setFocusSection] = useState<{ heading: string; seq: number } | null>(null);
   // The word that says everything of the session was thrown away: it stands
   // under the box of the first screen until a document is opened again.
-  const [cleared, setCleared] = useState(false);
+  const [cleared, setCleared] = useState<ClearOutcome | null>(null);
   const [ribbonOpen, setRibbonOpen] = useState(() => !matchesCompactLandscape());
+  const vault = useSignatureVault();
 
   const doc = activeDocument(state);
   const pages = useMemo(() => (doc ? railPages(doc) : []), [doc]);
@@ -82,7 +86,7 @@ export function Workbench() {
   // The word of a clearing stands only while nothing is open: a document that
   // is opened again takes it away.
   useEffect(() => {
-    if (doc) setCleared(false);
+    if (doc) setCleared(null);
   }, [doc]);
 
   useEffect(() => {
@@ -185,9 +189,16 @@ export function Workbench() {
   const drop = useFileDrop((files) => void actions.openFiles(files), dialog !== null);
 
   // One click out of everything: the documents close, the keeping is emptied,
-  // and the word of it stands on the first screen until something opens again.
+  // and the word of it stands on the first screen only once the sweep settles.
   const clearEverything = useCallback(() => {
-    if (actions.clearAll()) setCleared(true);
+    void actions
+      .clearAll()
+      .then((outcome) => {
+        if (outcome) setCleared(outcome);
+      })
+      .catch(() => {
+        setCleared('sweep-failed');
+      });
   }, [actions]);
 
   const locateField = useCallback(
@@ -291,7 +302,14 @@ export function Workbench() {
           setDialog('compare');
         }}
         onOcr={() => setDialog('ocr')}
-        clearAll={doc !== null || notice !== null || state.waiting.length > 0}
+        clearAll={
+          doc !== null ||
+          notice !== null ||
+          state.waiting.length > 0 ||
+          state.keep.status !== 'off' ||
+          vault.items.length > 0 ||
+          hasExportCounts()
+        }
         onClearAll={clearEverything}
         activePage={doc?.active ?? 0}
         totalPages={doc?.order.length ?? 0}

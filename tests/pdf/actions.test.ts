@@ -5,12 +5,12 @@
  * when the cursor crosses a link, when the link is clicked. None of these
  * survive the export; what a link is for does.
  */
-import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRef, PDFString } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRef, PDFString } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 
 import { loadPdf } from '../../src/pdf/document';
 import { exportPdf } from '../../src/pdf/export';
-import { documentWithActions, documentWithFieldActions, documentWithOddActions } from './actionFixtures';
+import { addLink, address, documentWithActions, documentWithFieldActions, documentWithOddActions } from './actionFixtures';
 import { scriptActions, snapshot } from './objectModel';
 import { annotationText, annotations, exportPage, loadDocument } from './support';
 
@@ -142,5 +142,33 @@ describe('the actions of a page', () => {
     expect(group?.has(PDFName.of('AA'))).toBe(false);
     expect(radio?.has(PDFName.of('A'))).toBe(false);
     expect(scriptActions(exported)).toEqual([]);
+  });
+
+  it('Issue #60: strips percent-encoded and non-allowlisted URI schemes while keeping https/http/mailto/ftp links', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    const { context } = doc;
+
+    addLink(page, { A: address(context, 'java%73cript:app.alert(1)') });
+    addLink(page, { A: address(context, 'JAVA%73CRIPT:app.alert(1)') });
+    addLink(page, { A: address(context, 'java%0ascript:app.alert(1)') });
+    addLink(page, { A: address(context, 'javascript%3aapp.alert(1)') });
+    addLink(page, { A: address(context, 'file:///etc/passwd') });
+    addLink(page, { A: address(context, 'https://example.org/invoice') });
+    addLink(page, { A: address(context, 'http://example.org/public') });
+    addLink(page, { A: address(context, 'mailto:billing@example.org') });
+    addLink(page, { A: address(context, 'ftp://files.example.org/spec.pdf') });
+
+    const exported = await loadDocument(await exportFirst(await doc.save()));
+    const links = annotations(exported, 0);
+    const [pctLower, pctUpper, pctNewline, pctColon, fileScheme, https, http, mailto, ftp] = links;
+
+    for (const unsafe of [pctLower, pctUpper, pctNewline, pctColon, fileScheme]) {
+      expect(unsafe?.has(PDFName.of('A'))).toBe(false);
+    }
+    expect(annotationText(https!.lookup(PDFName.of('A'), PDFDict), 'URI')).toBe('https://example.org/invoice');
+    expect(annotationText(http!.lookup(PDFName.of('A'), PDFDict), 'URI')).toBe('http://example.org/public');
+    expect(annotationText(mailto!.lookup(PDFName.of('A'), PDFDict), 'URI')).toBe('mailto:billing@example.org');
+    expect(annotationText(ftp!.lookup(PDFName.of('A'), PDFDict), 'URI')).toBe('ftp://files.example.org/spec.pdf');
   });
 });

@@ -30,7 +30,7 @@ export function KeepSwitch({ off, onChange }: KeepSwitchProps) {
       </label>
       <p className="keepswitch__hint" id="keeping-hint">
         {t(
-          'Nothing is stored in this browser unless you turn this switch on. A document with unsaved changes is kept in the browser profile until it is exported or discarded. The copy is not encrypted. While the keeping is off, a reload or a closed tab loses the unsaved work.',
+          'Nothing is stored in this browser unless you turn this switch on. A document with unsaved changes and your saved signatures are kept in the browser profile until exported or discarded. The copy is not encrypted. While the keeping is off, a reload or a closed tab loses the unsaved work.',
         )}
       </p>
     </div>

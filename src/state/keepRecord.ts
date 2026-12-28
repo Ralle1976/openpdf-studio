@@ -9,6 +9,7 @@ import type { PageEntry } from '../core/types';
 import type { OutlineEntry } from '../core/outline';
 import { ENGLISH_KEEP_WORDS, KEPT_VERSION, keepReason } from '../core/keep';
 import type { KeptDocument, KeptNotice, KeptSession, KeepWords } from '../core/keep';
+import { sanitizeDocumentName } from '../core/keptRecord';
 import { copyEntry, snapshot } from './document';
 import type { OpenedDocument } from './opening';
 import { activeDocument, isDirty } from './selectors';
@@ -80,7 +81,7 @@ export function keptSession(
     },
     documents: [
       ...documents.map((doc) => ({
-        name: doc.name,
+        name: sanitizeDocumentName(doc.name),
         sizeBytes: doc.sizeBytes,
         file: keyOf(doc.id),
         active: doc.active,

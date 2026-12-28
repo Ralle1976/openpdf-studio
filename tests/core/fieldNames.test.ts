@@ -7,7 +7,12 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { nextFieldName, normalizeFieldName, renameField } from '../../src/core/acroform';
+import {
+  MAX_PLACED_FIELD_NAME_LENGTH,
+  nextFieldName,
+  normalizeFieldName,
+  renameField,
+} from '../../src/core/acroform';
 
 describe('the names of the fields of a form', () => {
   it('AT-X42 builds the first name that no other field carries', () => {
@@ -19,6 +24,9 @@ describe('the names of the fields of a form', () => {
   it('AT-X42 loses the dots of a name, for a dot separates names in a form', () => {
     expect(normalizeFieldName('a.b', 'Field')).toBe('a b');
     expect(normalizeFieldName('   ', 'Field')).toBe('Field');
+    expect(normalizeFieldName('x'.repeat(MAX_PLACED_FIELD_NAME_LENGTH + 50), 'Field')).toHaveLength(
+      MAX_PLACED_FIELD_NAME_LENGTH,
+    );
   });
 
   it('AT-X44 refuses a name that another field carries already', () => {

@@ -1,0 +1,17 @@
+export declare function bundlesOf(html: string): string[];
+export declare function entryOf(bundles: readonly string[]): string;
+export declare function extractReaderWorkerPath(bundleJs: string): string | null;
+export declare function assertPageSecurityHeaders(
+  headers: Headers | Record<string, string>,
+  isHttps: boolean,
+): void;
+export declare function assertWorkerSecurityHeaders(
+  headers: Headers | Record<string, string>,
+  label: string,
+): void;
+export declare function assertAssetCacheHeaders(headers: Headers | Record<string, string>): void;
+export declare function assertHttpToHttpsRedirect(
+  status: number,
+  location: string | null,
+  expectedOrigin: string,
+): void;
