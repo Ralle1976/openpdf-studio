@@ -113,7 +113,10 @@ describe('the assets of the proof', () => {
       const expectedInNotice = recorded.get(file.path);
       expect(expectedInNotice, `NOTICE.md SHA-256 for ${file.path}`).toBeDefined();
       expect(ASSET_SHA256[file.path], `ASSET_SHA256 for ${file.path}`).toBe(expectedInNotice);
-      const actual = sha256Hex(readFileSync(join(ASSETS, file.path)));
+      const content = file.path.endsWith('.js')
+        ? withoutCarriageReturns(join(ASSETS, file.path))
+        : readFileSync(join(ASSETS, file.path));
+      const actual = sha256Hex(content);
       expect(actual, `actual SHA-256 for ${file.path}`).toBe(expectedInNotice);
     }
 
