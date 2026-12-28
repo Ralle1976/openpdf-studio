@@ -107,18 +107,23 @@ cut on a tree that holds them.
     RMW against the IndexedDB fallback on every vault mutation (`save`,
     `rename`, `remove`, `setDefault`) without out-of-transaction
     `deleteDatabase` races on empty vaults, tracked pending creates, edits,
-    deletion tombstones, clear tombstones, and default selections until
-    persistence is confirmed (preventing rollbacks on `QuotaExceededError` or
-    during async IDB writes while discarding edits to entries deleted in
-    another tab), executed `clear()` unconditionally in FIFO queue order so
-    follow-up mutations or reloads never skip wiping IndexedDB, distinguished
-    confirmed-empty IndexedDB from read errors during hydration (keeping
-    pending operations and reporting read errors without shadowing an
-    unreadable IDB vault), reconciled unhydrated commits and concurrent
-    `localStorage` writes during IDB fallback before removing `localStorage`,
-    checked IndexedDB on `reload()` even with pending local operations, ensured
-    `Keeper.turnOn()` persists `'on'` before reloading the vault, and
-    subscribed to cross-tab `storage` events plus feature-guarded
+    deletion tombstones, pre-clear-scoped clear tombstones, and default
+    selections until persistence is confirmed (preventing rollbacks on
+    `QuotaExceededError` or during async IDB writes while discarding edits to
+    entries deleted in another tab), executed `clear()` unconditionally in FIFO
+    queue order while waiting through transient `onblocked` events so follow-up
+    mutations, reloads, or subsequent peer saves behave cleanly, distinguished
+    confirmed-empty IndexedDB from read errors during hydration (fail-closed on
+    unreadable or permanently broken IDB while `useIndexedDb` is enabled:
+    keeping existing `localStorage` entries readable, retaining pending
+    operations in RAM, and reporting read errors without shadowing an
+    unreadable IDB vault), reconciled dual-store divergence before retiring the
+    IDB key inside a `readwrite` transaction gated on matching `localStorage`
+    (with separate `localBeforeVault` and fallback bases plus `mergedIdb`
+    fallback on absent IDB records), checked IndexedDB on startup and
+    `reload()` even when `localStorage` is present or pending local operations
+    exist, ensured `Keeper.turnOn()` persists `'on'` before reloading the
+    vault, and subscribed to cross-tab `storage` events plus feature-guarded
     `BroadcastChannel` notifications.
 
 - **Security Hardening Batch (#54–#63)** (`src/ui/Workbench.tsx`,

@@ -5,6 +5,14 @@
  * and quota-exceeded guards) plus an optional IndexedDB fallback adapter,
  * cross-tab sync via `storage` events and feature-guarded `BroadcastChannel`,
  * and exposes a React `useSignatureVault` hook via `useSyncExternalStore`.
+ *
+ * Fail-closed IDB policy: when `useIndexedDb` is enabled and `indexedDB` is
+ * present but permanently failing (e.g. a broken browser profile), existing
+ * `localStorage` entries remain readable immediately, while new mutations stay
+ * in RAM with `persistError` set rather than overwriting `localStorage` — since
+ * a runtime cannot distinguish a permanently broken IDB from a transiently
+ * unreadable IDB holding another tab's vault. Pass `useIndexedDb: false` when
+ * localStorage-only persistence is explicitly desired.
  */
 import { useSyncExternalStore } from 'react';
 
@@ -107,20 +115,20 @@ function readFromStorage(storage: VaultStorage | null): StorageReadResult {
   return { ok: true, present: true, raw: res.raw, vault: parseSignatureVault(res.raw) };
 }
 
-/**
- * Serializes all async IndexedDB operations across store instances so a stale
- * fallback write can never overtake a subsequent clear or localStorage sync.
- */
-let idbQueue: Promise<void> = Promise.resolve();
-
-function enqueueIdb(task: () => Promise<void>): void {
-  idbQueue = idbQueue.then(task, task);
-}
-
 type IdbReadResult =
   | { status: 'present'; vault: SignatureVaultData }
   | { status: 'empty' }
   | { status: 'error' };
+
+function closeOnVersionChange(db: IDBDatabase): void {
+  db.onversionchange = () => {
+    try {
+      db.close();
+    } catch {
+      // Ignore close errors during versionchange.
+    }
+  };
+}
 
 /**
  * Reads the IndexedDB vault mirror while distinguishing confirmed-empty storage
@@ -162,6 +170,7 @@ async function readVaultFromIndexedDbDetailed(): Promise<IdbReadResult> {
       req.onblocked = () => finish({ status: 'error' });
       req.onsuccess = () => {
         const db = req.result;
+        closeOnVersionChange(db);
         try {
           if (!db.objectStoreNames.contains(SIGNATURE_VAULT_IDB_STORE)) {
             db.close();
@@ -234,6 +243,7 @@ export async function writeVaultToIndexedDb(vault: SignatureVaultData): Promise<
       req.onblocked = () => resolve(false);
       req.onsuccess = () => {
         const db = req.result;
+        closeOnVersionChange(db);
         try {
           const tx = db.transaction(SIGNATURE_VAULT_IDB_STORE, 'readwrite');
           tx.objectStore(SIGNATURE_VAULT_IDB_STORE).put(
@@ -291,6 +301,7 @@ async function readModifyWriteVaultInIndexedDb(
       req.onblocked = () => finish({ ok: false, vault: null });
       req.onsuccess = () => {
         const db = req.result;
+        closeOnVersionChange(db);
         let written: SignatureVaultData | null = null;
         try {
           const tx = db.transaction(SIGNATURE_VAULT_IDB_STORE, 'readwrite');
@@ -354,17 +365,217 @@ async function readModifyWriteVaultInIndexedDb(
 
 /**
  * Best-effort IndexedDB cleanup returning whether the delete succeeded.
+ * Waits through transient `onblocked` notifications until `onsuccess` or
+ * `onerror` fires so another tab closing its connection on `versionchange`
+ * does not leave a stuck clear tombstone.
  */
 async function clearVaultIndexedDbDetailed(): Promise<boolean> {
   if (typeof indexedDB === 'undefined') return true;
   return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
     try {
       const req = indexedDB.deleteDatabase(SIGNATURE_VAULT_IDB_NAME);
-      req.onsuccess = () => resolve(true);
-      req.onerror = () => resolve(false);
-      req.onblocked = () => resolve(false);
+      req.onsuccess = () => finish(true);
+      req.onerror = () => finish(false);
+      req.onblocked = () => undefined;
     } catch {
-      resolve(false);
+      finish(false);
+    }
+  });
+}
+
+type ReconcileDeleteIdbResult =
+  | { status: 'absent' }
+  | { status: 'deleted' }
+  | { status: 'reconciled-local'; vault: SignatureVaultData }
+  | { status: 'kept-idb'; vault: SignatureVaultData; error: string }
+  | { status: 'aborted' }
+  | { status: 'error'; reconciledLocal?: SignatureVaultData };
+
+/**
+ * Reconciles any IndexedDB record against a just-written `localStorage` snapshot
+ * and deletes the IDB key inside a single `readwrite` transaction only while
+ * `localStorage` still holds `writtenRaw`. Aborts the upgrade transaction when
+ * the database does not exist yet so normal `localStorage` writes never create
+ * an empty IndexedDB database.
+ */
+async function reconcileAndDeleteIdbKey(
+  backing: VaultStorage | null,
+  writtenRaw: string,
+  writtenVault: SignatureVaultData,
+  commonBase: SignatureVaultData | null,
+  opsSnapshot: PendingVaultOps | null,
+  isCurrent: () => boolean,
+): Promise<ReconcileDeleteIdbResult> {
+  if (typeof indexedDB === 'undefined') return { status: 'absent' };
+  if (!isCurrent()) return { status: 'aborted' };
+  if (backing) {
+    const preCheck = readRawFromStorage(backing);
+    if (!preCheck.ok || preCheck.raw !== writtenRaw) return { status: 'aborted' };
+  }
+
+  return new Promise<ReconcileDeleteIdbResult>((resolve) => {
+    let settled = false;
+    const finish = (result: ReconcileDeleteIdbResult) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+    try {
+      let abortedEmpty = false;
+      const req = indexedDB.open(SIGNATURE_VAULT_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const upgradeTx = req.transaction;
+        if (upgradeTx && typeof upgradeTx.abort === 'function') {
+          abortedEmpty = true;
+          try {
+            upgradeTx.abort();
+            return;
+          } catch {
+            abortedEmpty = false;
+          }
+        }
+        const db = req.result;
+        if (!db.objectStoreNames.contains(SIGNATURE_VAULT_IDB_STORE)) {
+          db.createObjectStore(SIGNATURE_VAULT_IDB_STORE);
+        }
+      };
+      req.onerror = () => finish(abortedEmpty ? { status: 'absent' } : { status: 'error' });
+      req.onblocked = () => finish({ status: 'error' });
+      req.onsuccess = () => {
+        const db = req.result;
+        closeOnVersionChange(db);
+        try {
+          if (!db.objectStoreNames.contains(SIGNATURE_VAULT_IDB_STORE)) {
+            db.close();
+            finish({ status: 'absent' });
+            return;
+          }
+          const tx = db.transaction(SIGNATURE_VAULT_IDB_STORE, 'readwrite');
+          const store = tx.objectStore(SIGNATURE_VAULT_IDB_STORE);
+          const getReq = store.get(SIGNATURE_VAULT_STORAGE_KEY);
+          let outcome: ReconcileDeleteIdbResult = { status: 'absent' };
+          let abortedByCheck = false;
+          let wroteReconciledLocal: SignatureVaultData | undefined;
+
+          const abortTx = () => {
+            abortedByCheck = true;
+            try {
+              if (typeof tx.abort === 'function') {
+                tx.abort();
+                return;
+              }
+            } catch {
+              // Fall through to direct close.
+            }
+            db.close();
+            finish({ status: 'aborted' });
+          };
+
+          tx.oncomplete = () => {
+            db.close();
+            finish(outcome);
+          };
+          tx.onerror = () => {
+            db.close();
+            finish(
+              wroteReconciledLocal
+                ? { status: 'error', reconciledLocal: wroteReconciledLocal }
+                : { status: 'error' },
+            );
+          };
+          tx.onabort = () => {
+            db.close();
+            if (abortedByCheck) {
+              finish({ status: 'aborted' });
+              return;
+            }
+            finish(
+              wroteReconciledLocal
+                ? { status: 'error', reconciledLocal: wroteReconciledLocal }
+                : { status: 'error' },
+            );
+          };
+          getReq.onerror = () => {
+            db.close();
+            finish({ status: 'error' });
+          };
+          getReq.onsuccess = () => {
+            if (!isCurrent()) {
+              abortTx();
+              return;
+            }
+            if (backing) {
+              const currentLocal = readRawFromStorage(backing);
+              if (!currentLocal.ok || currentLocal.raw !== writtenRaw) {
+                abortTx();
+                return;
+              }
+            }
+            const raw = typeof getReq.result === 'string' ? getReq.result : null;
+            if (raw === null) {
+              db.close();
+              finish({ status: 'absent' });
+              return;
+            }
+            const idbVault = parseSignatureVault(raw);
+            const merged = mergeVaultSnapshots(idbVault, writtenVault, commonBase);
+            const reconciled = opsSnapshot ? applyPendingOps(merged, opsSnapshot) : merged;
+            const reconciledRaw = serializeSignatureVault(reconciled);
+
+            if (reconciledRaw === writtenRaw) {
+              outcome = { status: 'deleted' };
+              if (typeof store.delete === 'function') {
+                store.delete(SIGNATURE_VAULT_STORAGE_KEY);
+              } else {
+                store.put(serializeSignatureVault(createEmptyVault()), SIGNATURE_VAULT_STORAGE_KEY);
+              }
+              return;
+            }
+
+            let localErr: string | null = null;
+            let wroteLocal = false;
+            if (backing) {
+              try {
+                backing.setItem(SIGNATURE_VAULT_STORAGE_KEY, reconciledRaw);
+                wroteLocal = true;
+                wroteReconciledLocal = reconciled;
+              } catch (err) {
+                localErr = err instanceof Error ? err.message : 'Storage write failed';
+              }
+            }
+            if (wroteLocal) {
+              outcome = { status: 'reconciled-local', vault: reconciled };
+              if (typeof store.delete === 'function') {
+                store.delete(SIGNATURE_VAULT_STORAGE_KEY);
+              } else {
+                store.put(serializeSignatureVault(createEmptyVault()), SIGNATURE_VAULT_STORAGE_KEY);
+              }
+            } else {
+              outcome = {
+                status: 'kept-idb',
+                vault: reconciled,
+                error: localErr ?? 'Storage write failed',
+              };
+              if (reconciled.items.length === 0 && typeof store.delete === 'function') {
+                store.delete(SIGNATURE_VAULT_STORAGE_KEY);
+              } else {
+                store.put(reconciledRaw, SIGNATURE_VAULT_STORAGE_KEY);
+              }
+            }
+          };
+        } catch {
+          db.close();
+          finish({ status: 'error' });
+        }
+      };
+    } catch {
+      finish({ status: 'error' });
     }
   });
 }
@@ -385,8 +596,10 @@ interface PendingVaultOps {
   deletes: Set<string>;
   /** Explicit local default selections per kind not yet confirmed in storage. */
   defaults: Map<SignatureKind, string>;
-  /** Local clear() tombstone not yet confirmed across all stores. */
-  cleared: boolean;
+  /** Timestamp of an unconfirmed clear() tombstone, or null once confirmed. */
+  clearedAt: number | null;
+  /** IDs known at the moment clear() was invoked (covers same-ms timestamps). */
+  clearedIds: Set<string>;
 }
 
 function createPendingOps(): PendingVaultOps {
@@ -395,13 +608,25 @@ function createPendingOps(): PendingVaultOps {
     updates: new Map(),
     deletes: new Set(),
     defaults: new Map(),
-    cleared: false,
+    clearedAt: null,
+    clearedIds: new Set(),
+  };
+}
+
+function clonePendingOps(ops: PendingVaultOps): PendingVaultOps {
+  return {
+    creates: new Map(ops.creates),
+    updates: new Map(ops.updates),
+    deletes: new Set(ops.deletes),
+    defaults: new Map(ops.defaults),
+    clearedAt: ops.clearedAt,
+    clearedIds: new Set(ops.clearedIds),
   };
 }
 
 function hasPendingOps(ops: PendingVaultOps): boolean {
   return (
-    ops.cleared ||
+    ops.clearedAt !== null ||
     ops.creates.size > 0 ||
     ops.updates.size > 0 ||
     ops.deletes.size > 0 ||
@@ -414,7 +639,8 @@ function clearPendingOps(ops: PendingVaultOps): void {
   ops.updates.clear();
   ops.deletes.clear();
   ops.defaults.clear();
-  ops.cleared = false;
+  ops.clearedAt = null;
+  ops.clearedIds.clear();
 }
 
 /**
@@ -504,7 +730,8 @@ function mergeVaultSnapshots(
 
 /**
  * Applies unconfirmed local operations on top of a storage snapshot:
- * an unconfirmed clear() resets the base to empty, tombstones strip deleted
+ * an unconfirmed clear() tombstone suppresses only entries that existed at or
+ * before clear() (never newly created peer entries), tombstones strip deleted
  * entries, updates apply only to entries that still exist in `base` (so
  * entries deleted in another tab are never resurrected), and locally created
  * entries are prepended.
@@ -512,11 +739,13 @@ function mergeVaultSnapshots(
 function applyPendingOps(base: SignatureVaultData, ops: PendingVaultOps): SignatureVaultData {
   if (!hasPendingOps(ops)) return base;
 
-  const effectiveBase = ops.cleared ? createEmptyVault() : base;
   const deletedDefaultKinds = new Set<SignatureKind>();
   const baseKept: SavedSignature[] = [];
-  for (const item of effectiveBase.items) {
-    if (ops.deletes.has(item.id)) {
+  for (const item of base.items) {
+    if (
+      ops.deletes.has(item.id) ||
+      (ops.clearedAt !== null && (ops.clearedIds.has(item.id) || item.createdAt <= ops.clearedAt))
+    ) {
       if (item.isDefault) deletedDefaultKinds.add(item.kind);
       continue;
     }
@@ -630,6 +859,11 @@ export function createSignatureVaultStore(
   let idbHydrated = false;
   let disposed = false;
   let channel: BroadcastChannel | null = null;
+  // Per-store FIFO queue matching per-tab browser execution.
+  let idbQueue: Promise<void> = Promise.resolve();
+  const enqueueIdb = (task: () => Promise<void>) => {
+    idbQueue = idbQueue.then(task, task);
+  };
   const pendingOps = createPendingOps();
   const listeners = new Set<() => void>();
 
@@ -647,10 +881,72 @@ export function createSignatureVaultStore(
     }
   };
 
+  const retireIdbMirror = async (
+    seq: number,
+    writtenRaw: string,
+    writtenVault: SignatureVaultData,
+    commonBase: SignatureVaultData | null,
+    opsSnapshot: PendingVaultOps | null,
+  ): Promise<void> => {
+    const res = await reconcileAndDeleteIdbKey(
+      backing,
+      writtenRaw,
+      writtenVault,
+      commonBase,
+      opsSnapshot,
+      () => !disposed && seq === mutationSeq && canPersist(),
+    );
+    if (disposed || seq !== mutationSeq || !canPersist()) return;
+
+    if (res.status === 'absent' || res.status === 'deleted') {
+      idbHydrated = true;
+      notifyBroadcast();
+      return;
+    }
+    if (res.status === 'reconciled-local') {
+      idbHydrated = true;
+      idbBacked = false;
+      state = res.vault;
+      persistError = null;
+      emit();
+      notifyBroadcast();
+      return;
+    }
+    if (res.status === 'kept-idb') {
+      const localAfter = readRawFromStorage(backing);
+      if (backing && localAfter.ok && localAfter.raw === writtenRaw) {
+        removeFromStorage(backing);
+        idbBacked = res.vault.items.length > 0;
+        idbHydrated = true;
+        state = res.vault;
+        persistError = null;
+        emit();
+        notifyBroadcast();
+      } else {
+        idbBacked = false;
+        idbHydrated = false;
+        state = res.vault;
+        persistError = res.error;
+        emit();
+      }
+      return;
+    }
+    if (res.status === 'error') {
+      idbHydrated = false;
+      if (res.reconciledLocal) {
+        state = res.reconciledLocal;
+        emit();
+      }
+      return;
+    }
+    idbHydrated = false;
+  };
+
   const finalizeIdbWrite = async (
     seq: number,
     localBefore: StorageRawRead,
-    fallbackBase: SignatureVaultData,
+    localBeforeVault: SignatureVaultData,
+    fallbackBase: SignatureVaultData = localBeforeVault,
   ): Promise<void> => {
     if (disposed || seq !== mutationSeq || !canPersist()) return;
     const hasLocalBefore = localBefore.ok && localBefore.raw !== null;
@@ -658,7 +954,7 @@ export function createSignatureVaultStore(
       if (disposed || seq !== mutationSeq || !canPersist()) return null;
       let base: SignatureVaultData;
       if (hasRecord && hasLocalBefore) {
-        base = mergeVaultSnapshots(current, fallbackBase, null);
+        base = mergeVaultSnapshots(current, localBeforeVault, null);
       } else {
         base = hasRecord ? current : fallbackBase;
       }
@@ -693,32 +989,40 @@ export function createSignatureVaultStore(
         removeFromStorage(backing);
       } else {
         const localNowVault = parseSignatureVault(localNow.raw);
-        const commonBase = hasLocalBefore ? fallbackBase : null;
+        // Use the pre-fallback localStorage snapshot (never IDB ∪ Local) as
+        // commonBase so pure-IDB entries are never mistaken for local deletes.
+        const commonBase = hasLocalBefore ? localBeforeVault : null;
         const reconciled = applyPendingOps(
           mergeVaultSnapshots(mergedIdb, localNowVault, commonBase),
           pendingOps,
         );
+        const reconciledRaw = serializeSignatureVault(reconciled);
         let localErr: string | null = null;
+        let wroteLocal = false;
         try {
-          backing.setItem(SIGNATURE_VAULT_STORAGE_KEY, serializeSignatureVault(reconciled));
+          backing.setItem(SIGNATURE_VAULT_STORAGE_KEY, reconciledRaw);
+          wroteLocal = true;
+        } catch (err) {
+          localErr = err instanceof Error ? err.message : 'Storage write failed';
+        }
+        if (wroteLocal) {
+          const opsSnapshot = clonePendingOps(pendingOps);
           idbBacked = false;
           clearPendingOps(pendingOps);
           state = reconciled;
           persistError = null;
-          await clearVaultIndexedDb();
-          if (disposed || seq !== mutationSeq || !canPersist()) return;
           emit();
-          notifyBroadcast();
+          await retireIdbMirror(seq, reconciledRaw, reconciled, mergedIdb, opsSnapshot);
           return;
-        } catch (err) {
-          localErr = err instanceof Error ? err.message : 'Storage write failed';
         }
 
         // localStorage refused the merged write (e.g. still over quota): merge the
         // concurrent localStorage snapshot into IndexedDB before removing localStorage.
+        // If a peer deleted the IDB key in between, seed from mergedIdb (not empty)
+        // so pre-existing entries present in commonBase are never dropped.
         const mergeRmw = await readModifyWriteVaultInIndexedDb((current, hasRecord) => {
           if (disposed || seq !== mutationSeq || !canPersist()) return null;
-          const idbBase = hasRecord ? current : createEmptyVault();
+          const idbBase = hasRecord ? current : mergedIdb;
           return applyPendingOps(
             mergeVaultSnapshots(idbBase, localNowVault, commonBase),
             pendingOps,
@@ -776,13 +1080,13 @@ export function createSignatureVaultStore(
       idbHydrated = true;
       const idbHasItems = fromIdb.status === 'present' && fromIdb.vault.items.length > 0;
       const idbVault = idbHasItems ? fromIdb.vault : createEmptyVault();
+      const localBefore = readRawFromStorage(backing);
+      const hasLocalBefore = localBefore.ok && localBefore.raw !== null;
+      const localBeforeVault = hasLocalBefore
+        ? parseSignatureVault(localBefore.raw)
+        : createEmptyVault();
 
       if (hasPendingOps(pendingOps)) {
-        const localBefore = readRawFromStorage(backing);
-        const hasLocalBefore = localBefore.ok && localBefore.raw !== null;
-        const localBeforeVault = hasLocalBefore
-          ? parseSignatureVault(localBefore.raw)
-          : createEmptyVault();
         let effectiveBase: SignatureVaultData;
         if (idbHasItems && hasLocalBefore) {
           effectiveBase = mergeVaultSnapshots(idbVault, localBeforeVault, null);
@@ -792,11 +1096,43 @@ export function createSignatureVaultStore(
           effectiveBase = localBeforeVault;
         }
         const merged = applyPendingOps(effectiveBase, pendingOps);
+        const writtenRaw = serializeSignatureVault(merged);
         let wroteLocal = false;
         let localErr: string | null = null;
         if (backing) {
           try {
-            backing.setItem(SIGNATURE_VAULT_STORAGE_KEY, serializeSignatureVault(merged));
+            backing.setItem(SIGNATURE_VAULT_STORAGE_KEY, writtenRaw);
+            wroteLocal = true;
+          } catch (err) {
+            localErr = err instanceof Error ? err.message : 'Storage write failed';
+          }
+        }
+        if (wroteLocal) {
+          const opsSnapshot = clonePendingOps(pendingOps);
+          idbBacked = false;
+          clearPendingOps(pendingOps);
+          state = merged;
+          persistError = null;
+          emit();
+          await retireIdbMirror(seq, writtenRaw, merged, idbHasItems ? idbVault : null, opsSnapshot);
+        } else {
+          persistError = localErr;
+          if (persistError) emit();
+          await finalizeIdbWrite(seq, localBefore, localBeforeVault, effectiveBase);
+        }
+        return;
+      }
+
+      if (idbHasItems && hasLocalBefore) {
+        // Reconcile intentional or race-induced dual-store divergence before
+        // retiring the duplicate store.
+        const merged = mergeVaultSnapshots(idbVault, localBeforeVault, null);
+        const writtenRaw = serializeSignatureVault(merged);
+        let wroteLocal = false;
+        let localErr: string | null = null;
+        if (backing) {
+          try {
+            backing.setItem(SIGNATURE_VAULT_STORAGE_KEY, writtenRaw);
             wroteLocal = true;
           } catch (err) {
             localErr = err instanceof Error ? err.message : 'Storage write failed';
@@ -804,57 +1140,51 @@ export function createSignatureVaultStore(
         }
         if (wroteLocal) {
           idbBacked = false;
-          clearPendingOps(pendingOps);
           state = merged;
           persistError = null;
-          if (idbHasItems) await clearVaultIndexedDb();
-          if (disposed || seq !== mutationSeq || !canPersist()) return;
           emit();
-          notifyBroadcast();
+          await retireIdbMirror(seq, writtenRaw, merged, idbVault, null);
         } else {
           persistError = localErr;
           if (persistError) emit();
-          await finalizeIdbWrite(seq, localBefore, effectiveBase);
+          await finalizeIdbWrite(seq, localBefore, localBeforeVault, merged);
         }
         return;
       }
 
       if (!idbHasItems) {
-        const localNow = readFromStorage(backing);
-        if (localNow.present) {
+        if (hasLocalBefore) {
           const changed =
             idbBacked ||
             persistError !== null ||
-            serializeSignatureVault(localNow.vault) !== serializeSignatureVault(state);
+            serializeSignatureVault(localBeforeVault) !== serializeSignatureVault(state);
           idbBacked = false;
           persistError = null;
           if (changed) {
-            state = localNow.vault;
+            state = localBeforeVault;
             emit();
           }
           return;
         }
-      }
-
-      if (idbHasItems) {
-        const changed =
-          !idbBacked ||
-          persistError !== null ||
-          serializeSignatureVault(idbVault) !== serializeSignatureVault(state);
-        idbBacked = true;
-        persistError = null;
-        if (changed) {
-          state = idbVault;
-          emit();
-        }
-      } else {
-        // Confirmed empty IDB: reset both state and idbBacked so a clear() or
-        // opt-in OFF in another tab is not resurrected by this tab.
+        // Confirmed empty IDB and no localStorage key: reset both state and
+        // idbBacked so a clear() or opt-in OFF in another tab is not resurrected.
         const changed = idbBacked || state.items.length > 0 || persistError !== null;
         idbBacked = false;
         persistError = null;
         if (state.items.length > 0) state = createEmptyVault();
         if (changed) emit();
+        return;
+      }
+
+      const changed =
+        !idbBacked ||
+        persistError !== null ||
+        serializeSignatureVault(idbVault) !== serializeSignatureVault(state);
+      idbBacked = true;
+      persistError = null;
+      if (changed) {
+        state = idbVault;
+        emit();
       }
     });
   };
@@ -862,11 +1192,9 @@ export function createSignatureVaultStore(
   if (canPersist()) {
     const local = readFromStorage(backing);
     state = local.vault;
-    // Distinguish a missing localStorage key (fallback may live in IndexedDB)
-    // from an intentionally empty vault written to localStorage.
-    if (local.present) {
-      idbHydrated = true;
-    } else if (useIndexedDb && typeof indexedDB !== 'undefined') {
+    if (useIndexedDb && typeof indexedDB !== 'undefined') {
+      // Always verify IndexedDB on startup even when localStorage is present so
+      // any dual-store divergence is reconciled before a commit touches IDB.
       idbHydrated = false;
       hydrateFromIndexedDb(mutationSeq);
     } else {
@@ -915,39 +1243,40 @@ export function createSignatureVaultStore(
         : createEmptyVault();
       const idbAvailable = useIndexedDb && typeof indexedDB !== 'undefined';
 
-      // Never blindly write localStorage and clear IndexedDB if this tab has not
+      // Never blindly write localStorage and touch IndexedDB if this tab has not
       // cleanly hydrated against IDB, is currently IDB-backed, has a pending
       // clear(), or sees an absent localStorage key where another tab may have
       // written to IndexedDB.
-      if (idbAvailable && (!idbHydrated || idbBacked || !hasLocalBefore || pendingOps.cleared)) {
+      if (
+        idbAvailable &&
+        (!idbHydrated || idbBacked || !hasLocalBefore || pendingOps.clearedAt !== null)
+      ) {
         hydrateFromIndexedDb(seq);
         emit();
         return;
       }
 
+      const writtenRaw = serializeSignatureVault(next);
       let wroteLocal = false;
       if (backing) {
         try {
-          backing.setItem(SIGNATURE_VAULT_STORAGE_KEY, serializeSignatureVault(next));
+          backing.setItem(SIGNATURE_VAULT_STORAGE_KEY, writtenRaw);
           wroteLocal = true;
         } catch (err) {
           persistError = err instanceof Error ? err.message : 'Storage write failed';
         }
       }
       if (wroteLocal) {
+        const opsSnapshot = clonePendingOps(pendingOps);
         idbBacked = false;
         clearPendingOps(pendingOps);
-        // Drop any older IndexedDB mirror so deleted signatures cannot return on reload.
+        // Reconcile any IndexedDB mirror and delete only the key inside a single
+        // readwrite transaction while localStorage still holds writtenRaw.
         if (idbAvailable) {
-          enqueueIdb(async () => {
-            if (disposed || seq !== mutationSeq) return;
-            await clearVaultIndexedDb();
-            if (disposed || seq !== mutationSeq) return;
-            notifyBroadcast();
-          });
+          enqueueIdb(() => retireIdbMirror(seq, writtenRaw, next, null, opsSnapshot));
         }
       } else if (idbAvailable) {
-        enqueueIdb(() => finalizeIdbWrite(seq, localBefore, localBeforeVault));
+        enqueueIdb(() => finalizeIdbWrite(seq, localBefore, localBeforeVault, localBeforeVault));
       }
     }
     emit();
@@ -961,15 +1290,15 @@ export function createSignatureVaultStore(
       const idbAvailable = useIndexedDb && typeof indexedDB !== 'undefined';
 
       if (hasPendingOps(pendingOps)) {
+        if (idbAvailable) {
+          // Always check IndexedDB before committing pending ops so another
+          // tab's IDB-backed vault or dual-store divergence is reconciled first.
+          hydrateFromIndexedDb(seq);
+          return state;
+        }
         if (local.present) {
           idbBacked = false;
           commit(applyPendingOps(local.vault, pendingOps));
-          return state;
-        }
-        // Check IndexedDB even with pending ops so we never overwrite or clear
-        // another tab's IDB-backed vault.
-        if (idbAvailable) {
-          hydrateFromIndexedDb(seq);
           return state;
         }
         const base = local.ok ? createEmptyVault() : state;
@@ -998,11 +1327,14 @@ export function createSignatureVaultStore(
       persistError = null;
       if (local.present) {
         idbBacked = false;
-        idbHydrated = true;
       }
       if (changed) {
         state = local.vault;
         emit();
+      }
+      if (local.present && idbAvailable) {
+        idbHydrated = false;
+        hydrateFromIndexedDb(seq);
       }
     } else {
       const hadItems = state.items.length > 0;
@@ -1103,6 +1435,7 @@ export function createSignatureVaultStore(
 
       const { vault, saved } = upsertSignature(base, input, now);
       pendingOps.deletes.delete(saved.id);
+      pendingOps.clearedIds.delete(saved.id);
       if (wasPendingCreate || !existsInBase) {
         pendingOps.creates.set(saved.id, saved);
         pendingOps.updates.delete(saved.id);
@@ -1171,6 +1504,11 @@ export function createSignatureVaultStore(
       mutationSeq += 1;
       clearGen += 1;
       const myClearGen = clearGen;
+      const knownIds = new Set<string>(state.items.map((item) => item.id));
+      const localSnapshot = readFromStorage(backing);
+      if (localSnapshot.present) {
+        for (const item of localSnapshot.vault.items) knownIds.add(item.id);
+      }
       idbBacked = false;
       clearPendingOps(pendingOps);
       state = createEmptyVault();
@@ -1186,7 +1524,8 @@ export function createSignatureVaultStore(
         }
       }
       if (useIndexedDb && typeof indexedDB !== 'undefined') {
-        pendingOps.cleared = true;
+        pendingOps.clearedAt = Date.now();
+        for (const id of knownIds) pendingOps.clearedIds.add(id);
         enqueueIdb(async () => {
           // Execute clear() unconditionally in FIFO queue order so a follow-up
           // save(), reload(), or dispose() can never skip wiping IDB and let
@@ -1195,7 +1534,8 @@ export function createSignatureVaultStore(
           if (ok) {
             idbHydrated = true;
             if (myClearGen === clearGen && !localClearFailed) {
-              pendingOps.cleared = false;
+              pendingOps.clearedAt = null;
+              pendingOps.clearedIds.clear();
             }
           } else if (!disposed && !persistError) {
             persistError = 'Storage clear failed';
@@ -1206,7 +1546,10 @@ export function createSignatureVaultStore(
           }
         });
       } else {
-        if (localClearFailed) pendingOps.cleared = true;
+        if (localClearFailed) {
+          pendingOps.clearedAt = Date.now();
+          for (const id of knownIds) pendingOps.clearedIds.add(id);
+        }
         notifyBroadcast();
       }
       emit();
