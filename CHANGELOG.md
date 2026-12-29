@@ -82,6 +82,32 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **Drawings and Measurements Kept Across a Reload and a Session File (#83)**
+  (`src/core/keptRecord.ts`, `src/core/keptParse.ts`, `src/state/keepRecord.ts`,
+  `tests/core/keep.test.ts`, `tests/core/sessionFile.test.ts`,
+  `tests/state/keepRecord.test.ts`, `tests/state/keptSessionPersistence.test.ts`,
+  `tests/state/sessionFile.test.ts`): the boundary of a kept record now reads
+  the `drawings` and the `measurements` of a page (`parseDrawing`,
+  `parseMeasurement`) instead of dropping them as undeclared properties, and
+  `fits()` checks the ids of both for uniqueness as it does for marks, ink,
+  fields and text edits. Before, every vector drawing and every calibrated
+  measurement was silently lost on a reload with *Keep unsaved work in this
+  browser* on and on the import of a `.opsession` file, while inline text
+  edits survived. The parser toolkit moved into `keptParse.ts`, so the module
+  of the record stays inside its size.
+- **Every Measurement Scale Preset Selectable (#84)** (`src/core/measure.ts`,
+  `tests/ui/toolbarBatchFixes.test.tsx`): `1 cm = 1 m` and `1:100 (m)` were
+  the same scale (`100:m`) and gave two options of the selector one value, so
+  the last preset snapped back to the first one and could not be selected. One
+  preset named `1 cm = 1 m (1:100)` stands for both now, and every option of
+  the selector carries a value of its own.
+- **Touch Target of the Video Links of the Online Help (#85)**
+  (`scripts/sync-wiki.mjs`, `public/hilfe.css`,
+  `tests/ui/dialogsMobileShortcutsStatus.test.tsx`): the `MP4 direkt öffnen`
+  link of a video card measures 44 px of height at the desk and on a phone
+  (before 20.3 px); the rule is written by the generator, so the online help
+  and the drift stamp stay in one step.
+
 - **First IndexedDB Fallback Write Under Full Quota (#68)**
   (`src/state/signatureVaultStore.ts`, `tests/state/signatureVaultFirstRmw.test.ts`,
   `tests/state/signatureVaultHarness.ts`): the first read-modify-write of

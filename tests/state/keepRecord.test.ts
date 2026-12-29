@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_BATES } from '../../src/core/bates';
+import type { DrawingMark } from '../../src/core/drawing';
+import type { DistanceMeasurement } from '../../src/core/measure';
 import type { BurnLayer, Markup, PageEntry } from '../../src/core/types';
 import { DEFAULT_WATERMARK } from '../../src/core/watermark';
 import type { KeptDocument, KeptExport } from '../../src/core/keep';
@@ -173,6 +175,24 @@ describe('the kept work laid over a file', () => {
     author: 'Studio',
     quads: [],
   };
+  const drawing: DrawingMark = {
+    id: 'draw-1',
+    kind: 'arrow',
+    start: { x: 10, y: 10 },
+    end: { x: 120, y: 60 },
+    strokes: [],
+    color: '#1b1f27',
+    strokeWidth: 2,
+    opacity: 1,
+  };
+  const measurement: DistanceMeasurement = {
+    id: 'meas-1',
+    start: { x: 10, y: 10 },
+    end: { x: 110, y: 10 },
+    unit: 'm',
+    scaleRatio: 100,
+    color: '#b3261e',
+  };
 
   it('AT-T05 refuses work that does not fit the document', () => {
     const doc = makeDocState();
@@ -181,6 +201,17 @@ describe('the kept work laid over a file', () => {
       ['two page slots of one id', [page({}), page({ sourceIndex: 1 })]],
       ['a turn that is no step of 90°', [page({ rotation: 45 })]],
       ['two marks of one id', [page({ markups: [mark] }), page({ id: 'page-1', markups: [mark] })]],
+      [
+        'two drawings of one id',
+        [page({ drawings: [drawing] }), page({ id: 'page-1', sourceIndex: 1, drawings: [drawing] })],
+      ],
+      [
+        'two measurements of one id',
+        [
+          page({ measurements: [measurement] }),
+          page({ id: 'page-1', sourceIndex: 1, measurements: [measurement] }),
+        ],
+      ],
       ['no page at all', []],
     ];
 
@@ -207,6 +238,21 @@ describe('the kept work laid over a file', () => {
     // The file itself is the one that was opened: its pages and its name stay.
     expect(applied?.pageCount).toBe(3);
     expect(applied?.name).toBe('sample.pdf');
+  });
+
+  it('Issue #83: brings the drawings and the measurements of a page back with it', () => {
+    const doc = makeDocState();
+    const drawn: KeptDocument = {
+      ...work,
+      order: [page({ drawings: [drawing], measurements: [measurement] })],
+    };
+
+    const applied = applyKeptWork(doc, drawn);
+
+    expect(applied?.order[0]?.drawings).toEqual([drawing]);
+    expect(applied?.order[0]?.measurements).toEqual([measurement]);
+    // The work is a copy of its own: the entry of the record is not the entry of the document.
+    expect(applied?.order[0]?.drawings?.[0]).not.toBe(drawn.order[0]?.drawings?.[0]);
   });
 
   it('AT-T07 shows the last page when the active page lies beyond the order', () => {

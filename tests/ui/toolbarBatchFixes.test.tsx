@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { MEASURE_SCALE_PRESETS } from '../../src/core/measure';
 import { LocaleProvider } from '../../src/ui/locale';
 import { Toolbar } from '../../src/ui/Toolbar';
 import { createSignatureVaultStore } from '../../src/state/signatureVaultStore';
@@ -250,6 +251,31 @@ describe('Issue #21: No blank buttons on phone and non-color-only stamp buttons'
       const clone = btn.cloneNode(true) as HTMLElement;
       for (const el of clone.querySelectorAll('.toolbar__btnlabel')) el.remove();
       expect(clone.textContent?.trim().length ?? 0).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('Issue #84: the Measurement scale selector', () => {
+  it('gives every preset a value of its own', () => {
+    renderToolbar({ ribbonTab: 'comment' });
+    const select = screen.getByLabelText('Measurement scale') as HTMLSelectElement;
+    const values = [...select.options].map((option) => option.value);
+
+    expect(values).toHaveLength(MEASURE_SCALE_PRESETS.length);
+    expect(new Set(values).size).toBe(values.length);
+  });
+
+  it('shows the label of every preset while its scale stands', () => {
+    for (const preset of MEASURE_SCALE_PRESETS) {
+      const { unmount } = renderToolbar({
+        ribbonTab: 'comment',
+        measureScaleRatio: preset.ratio,
+        measureUnit: preset.unit,
+      });
+      const select = screen.getByLabelText('Measurement scale') as HTMLSelectElement;
+
+      expect(select.options[select.selectedIndex]!.text, preset.id).toBe(preset.label);
+      unmount();
     }
   });
 });

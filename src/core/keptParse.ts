@@ -1,0 +1,126 @@
+/**
+ * The parsers a record of kept work is read with (§2.13).
+ *
+ * A record is plain data that came out of a browser slot or a session file, so
+ * nothing in it is trusted: every field is read on its own, a value of a shape
+ * the studio does not know is refused, and a property no parser declares is
+ * dropped at the boundary. The shapes of the record itself live in keptRecord.
+ */
+import type { Point, Quad, Rect } from './types';
+
+type Shape = Record<string, unknown>;
+
+export type ParseResult<T> = { ok: true; value: T } | { ok: false };
+export type Parser<T> = (value: unknown) => ParseResult<T>;
+
+export const FAIL: ParseResult<never> = { ok: false };
+export const ok = <T>(value: T): ParseResult<T> => ({ ok: true, value });
+
+/** Boundary length caps for strings inside an imported or kept record. */
+export const MAX_DOCUMENT_NAME_LENGTH = 255;
+export const MAX_KEY_LENGTH = 256;
+export const MAX_FIELD_NAME_LENGTH = 4096;
+export const MAX_TEXT_LENGTH = 65_536;
+export const MAX_SVG_PATH_LENGTH = 500_000;
+export const MAX_IMAGE_DATA_URL_LENGTH = 5_000_000;
+
+export const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+export const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+export const shape = (value: unknown): value is Shape =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Reads only the declared own fields of a shape into a fresh object, dropping
+ * unknown properties and refusing when any declared field fails its parser.
+ */
+export function read<T extends Record<string, Parser<unknown>>>(
+  value: unknown,
+  fields: T,
+): { [K in keyof T]: T[K] extends Parser<infer R> ? R : never } | null {
+  if (!shape(value)) return null;
+  const out: Record<string, unknown> = {};
+  for (const [key, parse] of Object.entries(fields)) {
+    const raw = Object.prototype.hasOwnProperty.call(value, key) ? value[key] : undefined;
+    const parsed = parse(raw);
+    if (!parsed.ok) return null;
+    if (parsed.value !== undefined) out[key] = parsed.value;
+  }
+  return out as { [K in keyof T]: T[K] extends Parser<infer R> ? R : never };
+}
+
+export const boundedString =
+  (maxLength: number): Parser<string> =>
+  (value) =>
+    typeof value === 'string' && value.length <= maxLength ? ok(value) : FAIL;
+
+export const boundedText =
+  (maxLength: number): Parser<string> =>
+  (value) =>
+    typeof value === 'string' && value.length > 0 && value.length <= maxLength ? ok(value) : FAIL;
+
+export const keyText: Parser<string> = (value) =>
+  typeof value === 'string' &&
+  value.length > 0 &&
+  value.length <= MAX_KEY_LENGTH &&
+  !CONTROL_CHARS.test(value)
+    ? ok(value)
+    : FAIL;
+
+export const number: Parser<number> = (value) =>
+  typeof value === 'number' && Number.isFinite(value) ? ok(value) : FAIL;
+
+/** A whole number that is not negative. */
+export const count: Parser<number> = (value) =>
+  typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value >= 0
+    ? ok(value)
+    : FAIL;
+
+export const flag: Parser<boolean> = (value) => (typeof value === 'boolean' ? ok(value) : FAIL);
+
+/** A number that is neither zero nor negative. */
+export const positiveNumber: Parser<number> = (value) =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? ok(value) : FAIL;
+
+/** A field a record of an older version leaves out. */
+export function optional<T>(parser: Parser<T>): Parser<T | undefined> {
+  return (value) => (value === undefined ? ok(undefined) : parser(value));
+}
+
+/** A parser that also takes null. */
+export function nullable<T>(parser: Parser<T>): Parser<T | null> {
+  return (value) => (value === null ? ok(null) : parser(value));
+}
+
+export function oneOf<T extends string | number>(values: readonly T[]): Parser<T> {
+  const known: readonly unknown[] = values;
+  return (value) => (known.includes(value) ? ok(value as T) : FAIL);
+}
+
+export function listOf<T>(item: Parser<T>): Parser<T[]> {
+  return (value) => {
+    if (!Array.isArray(value)) return FAIL;
+    const out: T[] = [];
+    for (const entry of value) {
+      const parsed = item(entry);
+      if (!parsed.ok) return FAIL;
+      out.push(parsed.value);
+    }
+    return ok(out);
+  };
+}
+
+export const parsePoint: Parser<Point> = (value) => {
+  const parsed = read(value, { x: number, y: number });
+  return parsed ? ok(parsed) : FAIL;
+};
+
+export const parseRect: Parser<Rect> = (value) => {
+  const parsed = read(value, { x: number, y: number, width: number, height: number });
+  return parsed ? ok(parsed) : FAIL;
+};
+
+export const parseQuad: Parser<Quad> = (value) => {
+  const parsed = read(value, { x1: number, y1: number, x2: number, y2: number });
+  return parsed ? ok(parsed) : FAIL;
+};

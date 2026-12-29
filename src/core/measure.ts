@@ -22,8 +22,9 @@ export const MEASURE_SCALE_PRESETS: readonly MeasureScalePreset[] = [
   { id: '1:1-pt', label: '1:1 (pt)', ratio: 1, unit: 'pt' },
   { id: '1:1-in', label: '1:1 (in)', ratio: 1, unit: 'in' },
   { id: '1:50-cm', label: '1:50 (cm)', ratio: 50, unit: 'cm' },
-  { id: '1cm=1m', label: '1 cm = 1 m', ratio: 100, unit: 'm' },
-  { id: '1:100-m', label: '1:100 (m)', ratio: 100, unit: 'm' },
+  // 1:100 in metres is 1 cm = 1 m: one preset, so that every option of the
+  // selector stands for a scale of its own.
+  { id: '1cm=1m', label: '1 cm = 1 m (1:100)', ratio: 100, unit: 'm' },
 ];
 
 export interface DistanceMeasurement {

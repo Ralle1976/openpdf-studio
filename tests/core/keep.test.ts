@@ -329,3 +329,81 @@ describe('the words of the kept work', () => {
     expect(KEPT_TEXT).toBe('Kept in this browser');
   });
 });
+
+describe('the drawings and the measurements of a page (Issue #83)', () => {
+  const drawing = {
+    id: 'draw-1',
+    kind: 'ink',
+    start: { x: 10, y: 10 },
+    end: { x: 40, y: 50 },
+    strokes: [[{ x: 10, y: 10 }, { x: 40, y: 50 }]],
+    color: '#1b1f27',
+    strokeWidth: 2,
+    opacity: 1,
+  };
+  const measurement = {
+    id: 'meas-1',
+    start: { x: 10, y: 10 },
+    end: { x: 110, y: 10 },
+    unit: 'm',
+    scaleRatio: 100,
+    color: '#b3261e',
+  };
+  const page = ['documents', 0, 'order', 0];
+
+  /** The record with the work on its first page. */
+  function worked(): Record<string, unknown> {
+    return changed(page, (value) => ({
+      ...(value as object),
+      drawings: [structuredClone(drawing)],
+      measurements: [structuredClone(measurement)],
+    })) as Record<string, unknown>;
+  }
+
+  /** The worked record with one value inside the work changed. */
+  function altered(path: (string | number)[], set: (value: unknown) => unknown): unknown {
+    const value = worked();
+    const keys = [...page, ...path];
+    let at: Record<string, unknown> = value;
+    for (const key of keys.slice(0, -1)) at = at[key] as Record<string, unknown>;
+    at[keys[keys.length - 1]!] = set(at[keys[keys.length - 1]!]);
+    return value;
+  }
+
+  it('reads the drawings and the measurements of a page back whole', () => {
+    const parsed = parseKeptSession(worked())?.documents[0]?.order[0];
+
+    expect(parsed?.drawings).toEqual([drawing]);
+    expect(parsed?.measurements).toEqual([measurement]);
+  });
+
+  it('leaves a record of an older version without them', () => {
+    const parsed = parseKeptSession(record())?.documents[0]?.order[0];
+
+    expect(parsed).not.toHaveProperty('drawings');
+    expect(parsed).not.toHaveProperty('measurements');
+  });
+
+  it('refuses a drawing or a measurement of a shape the studio does not know', () => {
+    const refused: [string, unknown][] = [
+      ['drawings that are no list', altered(['drawings'], () => 'none')],
+      ['a drawing of an unknown kind', altered(['drawings', 0, 'kind'], () => 'circle')],
+      ['a drawing without its strokes', altered(['drawings', 0, 'strokes'], without)],
+      [
+        'a drawing stroke without a place',
+        altered(['drawings', 0, 'strokes', 0, 0], (value) => ({ ...(value as object), y: undefined })),
+      ],
+      ['a drawing without its width', altered(['drawings', 0, 'strokeWidth'], () => 'thick')],
+      ['a drawing without its opacity', altered(['drawings', 0, 'opacity'], without)],
+      ['a drawing without its colour', altered(['drawings', 0, 'color'], without)],
+      ['measurements that are no list', altered(['measurements'], () => 'none')],
+      ['a measurement of an unknown unit', altered(['measurements', 0, 'unit'], () => 'furlong')],
+      ['a measurement whose scale is not positive', altered(['measurements', 0, 'scaleRatio'], () => 0)],
+      ['a measurement without its colour', altered(['measurements', 0, 'color'], without)],
+    ];
+
+    for (const [what, value] of refused) {
+      expect(parseKeptSession(value), what).toBeNull();
+    }
+  });
+});

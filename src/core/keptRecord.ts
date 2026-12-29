@@ -9,78 +9,63 @@
 import { BATES_POSITIONS, BATES_SCOPES, normalizeBates } from './bates';
 import type { BatesConfig } from './bates';
 import type { FormValues } from './acroform';
+import { DRAWING_KINDS } from './drawing';
+import type { DrawingMark } from './drawing';
 import { normalizeHeaderFooter } from './headerFooter';
 import type { HeaderFooterConfig, HeaderFooterSlots } from './headerFooter';
 import { KEPT_VERSION } from './keep';
 import type { KeptDocument, KeptExport, KeptSession } from './keep';
+import { MEASURE_UNITS } from './measure';
+import type { DistanceMeasurement } from './measure';
 import { METADATA_FIELDS } from './metadata';
 import type { PdfMetadata } from './metadata';
 import { MAX_OUTLINE_DEPTH } from './outline';
 import type { OutlineEntry } from './outline';
 import { BURN_KINDS, MARKUP_KINDS, QUICK_MARKS, ROTATIONS, SIGNATURE_FONT_PRESETS } from './types';
-import type { BurnLayer, Markup, PageEntry, PlacedField, Point, Quad, Rect, TextEdit } from './types';
+import type { BurnLayer, Markup, PageEntry, PlacedField, TextEdit } from './types';
 import { normalizeWatermark, WATERMARK_SCOPES } from './watermark';
 import type { WatermarkConfig } from './watermark';
 
-type Shape = Record<string, unknown>;
+import {
+  CONTROL_CHARS,
+  DANGEROUS_KEYS,
+  FAIL,
+  MAX_DOCUMENT_NAME_LENGTH,
+  MAX_FIELD_NAME_LENGTH,
+  MAX_IMAGE_DATA_URL_LENGTH,
+  MAX_SVG_PATH_LENGTH,
+  MAX_TEXT_LENGTH,
+  boundedString,
+  boundedText,
+  count,
+  flag,
+  keyText,
+  listOf,
+  nullable,
+  number,
+  ok,
+  oneOf,
+  optional,
+  parsePoint,
+  parseQuad,
+  parseRect,
+  positiveNumber,
+  read,
+  shape,
+} from './keptParse';
+import type { Parser } from './keptParse';
 
-type ParseResult<T> = { ok: true; value: T } | { ok: false };
-type Parser<T> = (value: unknown) => ParseResult<T>;
+/** The length caps the boundary of a record is read with. */
+export {
+  MAX_DOCUMENT_NAME_LENGTH,
+  MAX_FIELD_NAME_LENGTH,
+  MAX_IMAGE_DATA_URL_LENGTH,
+  MAX_KEY_LENGTH,
+  MAX_SVG_PATH_LENGTH,
+  MAX_TEXT_LENGTH,
+} from './keptParse';
 
-const FAIL: ParseResult<never> = { ok: false };
-const ok = <T>(value: T): ParseResult<T> => ({ ok: true, value });
-
-/** Boundary length caps for strings inside an imported or kept record. */
-export const MAX_DOCUMENT_NAME_LENGTH = 255;
-export const MAX_KEY_LENGTH = 256;
-export const MAX_FIELD_NAME_LENGTH = 4096;
-export const MAX_TEXT_LENGTH = 65_536;
-export const MAX_SVG_PATH_LENGTH = 500_000;
-export const MAX_IMAGE_DATA_URL_LENGTH = 5_000_000;
-
-const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);/i;
-const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-
-const shape = (value: unknown): value is Shape =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/**
- * Reads only the declared own fields of a shape into a fresh object, dropping
- * unknown properties and refusing when any declared field fails its parser.
- */
-function read<T extends Record<string, Parser<unknown>>>(
-  value: unknown,
-  fields: T,
-): { [K in keyof T]: T[K] extends Parser<infer R> ? R : never } | null {
-  if (!shape(value)) return null;
-  const out: Record<string, unknown> = {};
-  for (const [key, parse] of Object.entries(fields)) {
-    const raw = Object.prototype.hasOwnProperty.call(value, key) ? value[key] : undefined;
-    const parsed = parse(raw);
-    if (!parsed.ok) return null;
-    if (parsed.value !== undefined) out[key] = parsed.value;
-  }
-  return out as { [K in keyof T]: T[K] extends Parser<infer R> ? R : never };
-}
-
-const boundedString =
-  (maxLength: number): Parser<string> =>
-  (value) =>
-    typeof value === 'string' && value.length <= maxLength ? ok(value) : FAIL;
-
-const boundedText =
-  (maxLength: number): Parser<string> =>
-  (value) =>
-    typeof value === 'string' && value.length > 0 && value.length <= maxLength ? ok(value) : FAIL;
-
-const keyText: Parser<string> = (value) =>
-  typeof value === 'string' &&
-  value.length > 0 &&
-  value.length <= MAX_KEY_LENGTH &&
-  !CONTROL_CHARS.test(value)
-    ? ok(value)
-    : FAIL;
 
 /**
  * Normalizes a local OS filename at the ingestion/write boundary so characters
@@ -132,60 +117,6 @@ const imageDataUrl: Parser<string | undefined> = (value) => {
 
 const string = boundedString(MAX_TEXT_LENGTH);
 const svgPath = boundedString(MAX_SVG_PATH_LENGTH);
-
-const number: Parser<number> = (value) =>
-  typeof value === 'number' && Number.isFinite(value) ? ok(value) : FAIL;
-
-/** A whole number that is not negative. */
-const count: Parser<number> = (value) =>
-  typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value >= 0
-    ? ok(value)
-    : FAIL;
-
-const flag: Parser<boolean> = (value) => (typeof value === 'boolean' ? ok(value) : FAIL);
-
-/** A field a record of an older version leaves out. */
-function optional<T>(parser: Parser<T>): Parser<T | undefined> {
-  return (value) => (value === undefined ? ok(undefined) : parser(value));
-}
-
-/** A parser that also takes null. */
-function nullable<T>(parser: Parser<T>): Parser<T | null> {
-  return (value) => (value === null ? ok(null) : parser(value));
-}
-
-function oneOf<T extends string | number>(values: readonly T[]): Parser<T> {
-  const known: readonly unknown[] = values;
-  return (value) => (known.includes(value) ? ok(value as T) : FAIL);
-}
-
-function listOf<T>(item: Parser<T>): Parser<T[]> {
-  return (value) => {
-    if (!Array.isArray(value)) return FAIL;
-    const out: T[] = [];
-    for (const entry of value) {
-      const parsed = item(entry);
-      if (!parsed.ok) return FAIL;
-      out.push(parsed.value);
-    }
-    return ok(out);
-  };
-}
-
-const parsePoint: Parser<Point> = (value) => {
-  const parsed = read(value, { x: number, y: number });
-  return parsed ? ok(parsed) : FAIL;
-};
-
-const parseRect: Parser<Rect> = (value) => {
-  const parsed = read(value, { x: number, y: number, width: number, height: number });
-  return parsed ? ok(parsed) : FAIL;
-};
-
-const parseQuad: Parser<Quad> = (value) => {
-  const parsed = read(value, { x1: number, y1: number, x2: number, y2: number });
-  return parsed ? ok(parsed) : FAIL;
-};
 
 const parseFormValues: Parser<FormValues> = (value) => {
   if (!shape(value)) return FAIL;
@@ -297,6 +228,32 @@ const parseTextEdit: Parser<TextEdit> = (value) => {
   return parsed ? ok(parsed as TextEdit) : FAIL;
 };
 
+const parseDrawing: Parser<DrawingMark> = (value) => {
+  const parsed = read(value, {
+    id: keyText,
+    kind: oneOf(DRAWING_KINDS),
+    start: parsePoint,
+    end: parsePoint,
+    strokes: listOf(listOf(parsePoint)),
+    color: keyText,
+    strokeWidth: number,
+    opacity: number,
+  });
+  return parsed ? ok(parsed as DrawingMark) : FAIL;
+};
+
+const parseMeasurement: Parser<DistanceMeasurement> = (value) => {
+  const parsed = read(value, {
+    id: keyText,
+    start: parsePoint,
+    end: parsePoint,
+    unit: oneOf(MEASURE_UNITS),
+    scaleRatio: positiveNumber,
+    color: keyText,
+  });
+  return parsed ? ok(parsed as DistanceMeasurement) : FAIL;
+};
+
 const parseEntry: Parser<PageEntry> = (value) => {
   const parsed = read(value, {
     id: keyText,
@@ -307,6 +264,10 @@ const parseEntry: Parser<PageEntry> = (value) => {
     burns: listOf(parseBurn),
     fields: optional(listOf(parsePlacedField)),
     textEdits: optional(listOf(parseTextEdit)),
+    // A record of an older version carries no drawing and no measurement; one
+    // that carries them must carry them whole.
+    drawings: optional(listOf(parseDrawing)),
+    measurements: optional(listOf(parseMeasurement)),
     // A record of an older version carries no crop; one that carries a
     // crop must carry a rectangle of numbers.
     crop: optional(parseRect),

@@ -156,4 +156,5 @@ kbd {
 }
 .pill.is-active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .video-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.82rem; }
+.video-foot a { display: inline-flex; align-items: center; min-height: 44px; }
 .is-hidden { display: none !important; }

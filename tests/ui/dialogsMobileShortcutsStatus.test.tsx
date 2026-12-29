@@ -165,6 +165,12 @@ describe('Issue #30: Ctrl+G empty-state guard, ? / Ctrl+Y bindings, and hilfe.cs
     const pillBlock = css.match(/\.pill\s*\{[^}]*\}/)?.[0] ?? '';
     expect(pillBlock).toMatch(/min-height:\s*44px/);
   });
+
+  it('Issue #85: gives the MP4 links of a video card a touch target of 44px', () => {
+    const css = readFileSync(join(ROOT, 'public/hilfe.css'), 'utf8');
+    const linkBlock = css.match(/\.video-foot a\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(linkBlock).toMatch(/min-height:\s*44px/);
+  });
 });
 
 describe('Issue #31: PageRail never calls scrollIntoView and CSS honors env(safe-area-inset-*)', () => {

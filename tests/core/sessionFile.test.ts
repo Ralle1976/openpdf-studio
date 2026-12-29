@@ -4,6 +4,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_BATES } from '../../src/core/bates';
+import type { DrawingMark } from '../../src/core/drawing';
+import type { DistanceMeasurement } from '../../src/core/measure';
 import { DEFAULT_WATERMARK } from '../../src/core/watermark';
 import type { KeptSession } from '../../src/core/keep';
 import {
@@ -91,6 +93,34 @@ describe('the envelope of the session file', () => {
     expect(read.record).toEqual(record);
     expect(read.files.get('file-0')).toEqual(one);
     expect(read.files.get('file-1')).toEqual(two);
+  });
+
+  it('Issue #83: carries the drawings and the measurements of a page through the envelope', () => {
+    const drawing: DrawingMark = {
+      id: 'draw-1',
+      kind: 'ellipse',
+      start: { x: 10, y: 10 },
+      end: { x: 90, y: 60 },
+      strokes: [],
+      color: '#1b1f27',
+      strokeWidth: 4,
+      opacity: 1,
+    };
+    const measurement: DistanceMeasurement = {
+      id: 'meas-1',
+      start: { x: 10, y: 10 },
+      end: { x: 110, y: 10 },
+      unit: 'cm',
+      scaleRatio: 50,
+      color: '#b3261e',
+    };
+    const record = aRecord();
+    record.documents[0]!.order[0] = { ...PAGE, drawings: [drawing], measurements: [measurement] };
+
+    const read = readSessionFile(writeSessionFile(record, [{ key: 'file-0', bytes: aFile() }]));
+
+    expect(read.record.documents[0]!.order[0]!.drawings).toEqual([drawing]);
+    expect(read.record.documents[0]!.order[0]!.measurements).toEqual([measurement]);
   });
 });
 

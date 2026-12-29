@@ -113,6 +113,8 @@ function fits(pageCount: number, order: PageEntry[]): boolean {
   const inks = new Set<string>();
   const fields = new Set<string>();
   const textEdits = new Set<string>();
+  const drawings = new Set<string>();
+  const measurements = new Set<string>();
 
   const fresh = (seen: Set<string>, id: string): boolean => {
     if (seen.has(id)) return false;
@@ -127,7 +129,9 @@ function fits(pageCount: number, order: PageEntry[]): boolean {
       entry.markups.every((markup) => fresh(marks, markup.id)) &&
       entry.burns.every((burn) => fresh(inks, burn.id)) &&
       (entry.fields ?? []).every((field) => fresh(fields, field.id)) &&
-      (entry.textEdits ?? []).every((edit) => fresh(textEdits, edit.id)),
+      (entry.textEdits ?? []).every((edit) => fresh(textEdits, edit.id)) &&
+      (entry.drawings ?? []).every((drawing) => fresh(drawings, drawing.id)) &&
+      (entry.measurements ?? []).every((measurement) => fresh(measurements, measurement.id)),
   );
 }
 

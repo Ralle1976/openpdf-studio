@@ -182,4 +182,49 @@ describe('Issue #29: kept session persistence for TextEdit duplicate, source rep
     expect(workSignature(state)).toContain(headerFooter);
     expect(workSignature(state)).toContain(outline);
   });
+
+  it('Issue #83: keeps the drawings and the measurements of a page through a reload', () => {
+    const base = makeDocState();
+    const order = makeOrder(1);
+    order[0]!.drawings = [
+      {
+        id: 'draw-1',
+        kind: 'line',
+        start: { x: 10, y: 10 },
+        end: { x: 120, y: 60 },
+        strokes: [],
+        color: '#1b1f27',
+        strokeWidth: 2,
+        opacity: 1,
+      },
+    ];
+    order[0]!.measurements = [
+      {
+        id: 'meas-1',
+        start: { x: 10, y: 10 },
+        end: { x: 110, y: 10 },
+        unit: 'm',
+        scaleRatio: 100,
+        color: '#b3261e',
+      },
+    ];
+    const doc = { ...base, pageCount: 1, order, active: 0, selection: [] };
+    const state: SessionState = {
+      ...initialState,
+      docs: { [doc.id]: doc },
+      order: [doc.id],
+      activeDocId: doc.id,
+    };
+
+    // What the keeper writes into the slot, and what a reload reads back out of it.
+    const record = keptSession(state, [], () => 'file-1');
+    expect(record).not.toBeNull();
+    const parsed = parseKeptSession(JSON.parse(JSON.stringify(record)));
+    expect(parsed).not.toBeNull();
+
+    const restored = applyKeptWork(base, parsed!.documents[0]!);
+    expect(restored).not.toBeNull();
+    expect(restored!.order[0]!.drawings).toEqual(order[0]!.drawings);
+    expect(restored!.order[0]!.measurements).toEqual(order[0]!.measurements);
+  });
 });

@@ -4,6 +4,8 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_BATES } from '../../src/core/bates';
+import type { DrawingMark } from '../../src/core/drawing';
+import type { DistanceMeasurement } from '../../src/core/measure';
 import { DEFAULT_WATERMARK } from '../../src/core/watermark';
 import { readSessionFile, writeSessionFile } from '../../src/core/sessionFile';
 import { PdfError } from '../../src/pdf/document';
@@ -171,6 +173,38 @@ describe('the session as a file', () => {
     const parsed = readSessionFile(saved.bytes);
     expect(parsed.record.documents.map((d) => d.file)).toEqual(['file-0', 'file-1']);
     expect(new Set(parsed.record.documents.map((d) => d.file)).size).toBe(2);
+  });
+
+  it('Issue #83: brings the drawings and the measurements back from a session file', async () => {
+    const drawing: DrawingMark = {
+      id: 'draw-1',
+      kind: 'ink',
+      start: { x: 10, y: 10 },
+      end: { x: 40, y: 50 },
+      strokes: [[{ x: 10, y: 10 }, { x: 40, y: 50 }]],
+      color: '#1b1f27',
+      strokeWidth: 2,
+      opacity: 1,
+    };
+    const measurement: DistanceMeasurement = {
+      id: 'meas-1',
+      start: { x: 10, y: 10 },
+      end: { x: 110, y: 10 },
+      unit: 'm',
+      scaleRatio: 100,
+      color: '#b3261e',
+    };
+
+    let state = reducer(initialState, { type: 'doc/open', doc: aDocument('doc-1', 'report.pdf') });
+    state = reducer(state, { type: 'doc/drawing/add', pageId: 'page-0', drawing });
+    state = reducer(state, { type: 'doc/measure/add', pageId: 'page-0', measurement });
+
+    const saved = (await buildSessionFile(state))!;
+    const brought = await openSessionFile(saved.bytes, openAsFixture);
+
+    expect(brought?.lost).toEqual([]);
+    expect(brought?.docs[0]!.order[0]!.drawings).toEqual([drawing]);
+    expect(brought?.docs[0]!.order[0]!.measurements).toEqual([measurement]);
   });
 });
 
