@@ -94,6 +94,15 @@ cut on a tree that holds them.
   deleted in a second tab while `localStorage` was full could come back. The
   IndexedDB fake moved out of the vault store test file into
   `signatureVaultHarness.ts` so the regression tests have their own file.
+- **Rename and Create Kept When a Peer Retires the IndexedDB Mirror (#68)**
+  (`src/state/signatureVaultStore.ts`, `tests/state/signatureVaultFirstRmw.test.ts`):
+  the first read-modify-write of `finalizeIdbWrite` now aborts when the
+  IndexedDB record is missing but `localStorage` holds data, keeps the pending
+  operations and the storage error, and lets the next pass re-read both
+  stores. Before, a record removed by `retireIdbMirror` (a second tab moved
+  the vault to `localStorage`) was taken for a peer-deleted vault: on a
+  size-capped `localStorage` the tab showed an empty vault or only the new
+  signature without any error, and the rename was lost for good.
 
 - **Form Script Sandbox Hardening & Multi-Tab Signature Vault Sync** (#51, #52, #53):
   - *Linear number parsing and `util.printf` mask scan* (`src/core/formScriptBuiltins.ts`,

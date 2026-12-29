@@ -6,6 +6,7 @@ import {
   readVaultFromIndexedDb,
   SIGNATURE_VAULT_STORAGE_KEY,
 } from '../../src/state/signatureVaultStore';
+import { serializeSignatureVault } from '../../src/core/signatureVault';
 import type { VaultStorage } from '../../src/state/signatureVaultStore';
 import { flushMicrotasks, installFakeIndexedDb, makeMemoryStorage } from './signatureVaultHarness';
 
@@ -143,6 +144,122 @@ describe('signatureVaultStore first RMW (#68)', () => {
       const idbIds = (await readVaultFromIndexedDb())?.items.map((i) => i.id) ?? [];
       expect(idbIds).not.toContain(sigX.id);
       expect(idbIds).toContain(followUpId);
+    } finally {
+      tabA.dispose();
+      tabB.dispose();
+    }
+  });
+
+  // One shared size-capped localStorage: every write is refused while cap is 0,
+  // so the vault lives in IndexedDB only until the cap is raised.
+  const installCappedStorage = () => {
+    const backing = makeMemoryStorage();
+    let cap = 0;
+    const storage: VaultStorage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: (key, value) => {
+        if (value.length > cap) throw new Error('QuotaExceededError');
+        backing.setItem(key, value);
+      },
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+    return { backing, storage, setCap: (next: number) => void (cap = next) };
+  };
+
+  const seedIdbOnlyVault = async () => {
+    const idb = installFakeIndexedDb();
+    const { backing, storage, setCap } = installCappedStorage();
+    const opts = { canPersist: () => true, useIndexedDb: true, listenToStorage: false } as const;
+    const tabA = createSignatureVaultStore(storage, opts);
+    const sigX = tabA.save({ name: 'Sig X', kind: 'signature', mode: 'type', text: 'X' });
+    await flushMicrotasks();
+    const sigY = tabA.save({ name: 'Sig Y', kind: 'signature', mode: 'type', text: 'Y' });
+    await flushMicrotasks();
+    await flushMicrotasks();
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(false);
+    expect((await readVaultFromIndexedDb())?.items.map((i) => i.id).sort()).toEqual([sigX.id, sigY.id].sort());
+
+    const tabB = createSignatureVaultStore(storage, opts);
+    await flushMicrotasks();
+    await flushMicrotasks();
+    expect(tabB.getState().items).toHaveLength(2);
+
+    // From now on Tab B's smaller write fits while Tab A's larger one is refused.
+    setCap(serializeSignatureVault(tabA.getState()).length - 1);
+    return { idb, backing, storage, opts, tabA, tabB, sigX, sigY };
+  };
+
+  // Tab B's retire transaction pauses before its commit; it is flushed right
+  // before Tab A's first RMW read so the record is gone by then.
+  const retireBeforeTabAReads = (idb: ReturnType<typeof installFakeIndexedDb>) => {
+    idb.state.pauseWrites = true;
+    idb.state.onBeforeReadModifyWriteGet = () => {
+      idb.state.onBeforeReadModifyWriteGet = () => {
+        idb.state.onBeforeReadModifyWriteGet = null;
+        idb.state.pauseWrites = false;
+        idb.flushPausedWrites();
+      };
+    };
+  };
+
+  it('#68b first RMW: a peer retiring the IDB mirror to localStorage before the read keeps Tab A rename (2 tabs, size-capped)', async () => {
+    const { idb, backing, storage, opts, tabA, tabB, sigX, sigY } = await seedIdbOnlyVault();
+    try {
+      retireBeforeTabAReads(idb);
+      tabB.remove(sigY.id);
+      tabA.rename(sigX.id, 'Renamed');
+      await flushMicrotasks();
+      await flushMicrotasks();
+
+      // Tab B moved the vault to localStorage; Tab A must not treat the retired
+      // record as a peer-deleted vault and wipe its own rename.
+      expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).not.toBeNull();
+      expect(await readVaultFromIndexedDb()).toBeNull();
+      expect(tabA.getState().items.map((i) => i.id)).toContain(sigX.id);
+      expect(tabA.getPersistError()).not.toBeNull();
+
+      tabA.reload();
+      await flushMicrotasks();
+      await flushMicrotasks();
+      expect(tabA.getState().items.map((i) => [i.id, i.name])).toEqual([[sigX.id, 'Renamed']]);
+      expect(tabA.getPersistError()).toBeNull();
+      const tabC = createSignatureVaultStore(storage, opts);
+      await flushMicrotasks();
+      await flushMicrotasks();
+      expect(tabC.getState().items.map((i) => [i.id, i.name])).toEqual([[sigX.id, 'Renamed']]);
+      tabC.dispose();
+    } finally {
+      tabA.dispose();
+      tabB.dispose();
+    }
+  });
+
+  it('#68b first RMW: a peer retiring the IDB mirror to localStorage before the read keeps X and Y when Tab A creates Z', async () => {
+    const { idb, backing, storage, opts, tabA, tabB, sigX, sigY } = await seedIdbOnlyVault();
+    try {
+      retireBeforeTabAReads(idb);
+      tabB.remove(sigY.id);
+      const sigZ = tabA.save({ name: 'Sig Z', kind: 'signature', mode: 'type', text: 'Z' });
+      await flushMicrotasks();
+      await flushMicrotasks();
+
+      expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).not.toBeNull();
+      expect(await readVaultFromIndexedDb()).toBeNull();
+      const ids = tabA.getState().items.map((i) => i.id);
+      expect(ids).toEqual(expect.arrayContaining([sigX.id, sigY.id, sigZ.id]));
+      expect(tabA.getPersistError()).not.toBeNull();
+
+      tabA.reload();
+      await flushMicrotasks();
+      await flushMicrotasks();
+      // Y stays deleted by Tab B; X and the new Z survive.
+      expect(tabA.getState().items.map((i) => i.id).sort()).toEqual([sigX.id, sigZ.id].sort());
+      expect(tabA.getPersistError()).toBeNull();
+      const tabC = createSignatureVaultStore(storage, opts);
+      await flushMicrotasks();
+      await flushMicrotasks();
+      expect(tabC.getState().items.map((i) => i.id).sort()).toEqual([sigX.id, sigZ.id].sort());
+      tabC.dispose();
     } finally {
       tabA.dispose();
       tabB.dispose();

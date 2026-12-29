@@ -1104,14 +1104,21 @@ export function createSignatureVaultStore(
       return false;
     };
     let peerDeletedRecord = false;
+    let peerRetiredRecord = false;
     const rmw = await readModifyWriteVaultInIndexedDb((current, hasRecord) => {
       if (disposed || seq !== mutationSeq || !canPersist() || !localUnchanged()) return null;
       let base: SignatureVaultData;
       if (hasRecord && hasLocalBefore) {
         base = mergeVaultSnapshots(current, localBeforeVault, retireCommonBase);
       } else if (!hasRecord && idbHadRecord) {
-        // The record existed when this fallback was decided, so its absence now
-        // means a peer deleted it: never re-seed it from the stale snapshot.
+        if (hasLocalBefore) {
+          // retireIdbMirror also deletes the record when a peer moves the vault to
+          // localStorage; building on the empty record would drop that vault.
+          peerRetiredRecord = true;
+          return null;
+        }
+        // No localStorage either, so the absence means a peer deleted the vault:
+        // never re-seed it from the stale snapshot.
         peerDeletedRecord = true;
         base = current;
       } else {
@@ -1121,7 +1128,7 @@ export function createSignatureVaultStore(
     }, localUnchanged);
     if (disposed || seq !== mutationSeq || !canPersist()) return;
     if (!rmw.ok || !rmw.vault) {
-      if (localChanged) idbHydrated = false;
+      if (localChanged || peerRetiredRecord) idbHydrated = false;
       if (!persistError) {
         persistError = 'Storage write failed';
         emit();
