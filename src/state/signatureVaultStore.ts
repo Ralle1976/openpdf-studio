@@ -1088,21 +1088,40 @@ export function createSignatureVaultStore(
     localBefore: StorageRawRead,
     localBeforeVault: SignatureVaultData,
     fallbackBase: SignatureVaultData = localBeforeVault,
+    idbHadRecord = false,
   ): Promise<void> => {
     if (disposed || seq !== mutationSeq || !canPersist()) return;
     const hasLocalBefore = localBefore.ok && localBefore.raw !== null;
+    // A peer tab may write or clear localStorage between the fallback decision
+    // and the transaction; merging a snapshot taken before that write resurrects
+    // entries the peer deleted.
+    let localChanged = false;
+    const localUnchanged = (): boolean => {
+      if (!backing || !localBefore.ok) return true;
+      const now = readRawFromStorage(backing);
+      if (now.ok && now.raw === localBefore.raw) return true;
+      localChanged = true;
+      return false;
+    };
+    let peerDeletedRecord = false;
     const rmw = await readModifyWriteVaultInIndexedDb((current, hasRecord) => {
-      if (disposed || seq !== mutationSeq || !canPersist()) return null;
+      if (disposed || seq !== mutationSeq || !canPersist() || !localUnchanged()) return null;
       let base: SignatureVaultData;
       if (hasRecord && hasLocalBefore) {
         base = mergeVaultSnapshots(current, localBeforeVault, retireCommonBase);
+      } else if (!hasRecord && idbHadRecord) {
+        // The record existed when this fallback was decided, so its absence now
+        // means a peer deleted it: never re-seed it from the stale snapshot.
+        peerDeletedRecord = true;
+        base = current;
       } else {
         base = hasRecord ? current : fallbackBase;
       }
       return applyPendingOps(base, pendingOps);
-    });
+    }, localUnchanged);
     if (disposed || seq !== mutationSeq || !canPersist()) return;
     if (!rmw.ok || !rmw.vault) {
+      if (localChanged) idbHydrated = false;
       if (!persistError) {
         persistError = 'Storage write failed';
         emit();
@@ -1127,7 +1146,9 @@ export function createSignatureVaultStore(
     // authoritative store; if another tab wrote meanwhile, reconcile first.
     if (backing && localNow.ok && localNow.raw !== null) {
       if (hasLocalBefore && localNow.raw === localBefore.raw) {
-        removeFromStorage(backing);
+        // The snapshot stays unmerged when a peer deleted the record, so it is
+        // left for the next reconciliation instead of being removed.
+        if (!peerDeletedRecord) removeFromStorage(backing);
       } else {
         const localNowVault = parseSignatureVault(localNow.raw);
         // Use the pre-fallback localStorage snapshot (never IDB ∪ Local) as
@@ -1328,7 +1349,13 @@ export function createSignatureVaultStore(
         } else {
           persistError = localErr;
           if (persistError) emit();
-          await finalizeIdbWrite(seq, localBefore, localBeforeVault, effectiveBase);
+          await finalizeIdbWrite(
+            seq,
+            localBefore,
+            localBeforeVault,
+            effectiveBase,
+            fromIdb.status === 'present',
+          );
         }
         return;
       }
@@ -1359,7 +1386,7 @@ export function createSignatureVaultStore(
         } else {
           persistError = localErr;
           if (persistError) emit();
-          await finalizeIdbWrite(seq, localBefore, localBeforeVault, merged);
+          await finalizeIdbWrite(seq, localBefore, localBeforeVault, merged, fromIdb.status === 'present');
         }
         return;
       }
