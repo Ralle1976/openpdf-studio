@@ -1091,6 +1091,17 @@ export function createSignatureVaultStore(
     idbHadRecord = false,
   ): Promise<void> => {
     if (disposed || seq !== mutationSeq || !canPersist()) return;
+    if (backing && !localBefore.ok) {
+      // A transient localStorage read failure means we cannot verify whether
+      // localStorage still holds the snapshot taken before the IDB write.
+      // Abort before touching IndexedDB so we never create an empty
+      // openpdf-studio-vault DB on disk or retire localStorage on a failed
+      // read; retry once getItem recovers.
+      idbHydrated = false;
+      persistError = 'Storage read failed';
+      emit();
+      return;
+    }
     const hasLocalBefore = localBefore.ok && localBefore.raw !== null;
     // A peer tab may write or clear localStorage between the fallback decision
     // and the transaction; merging a snapshot taken before that write resurrects
@@ -1103,7 +1114,6 @@ export function createSignatureVaultStore(
       localChanged = true;
       return false;
     };
-    let peerDeletedRecord = false;
     let peerRetiredRecord = false;
     const rmw = await readModifyWriteVaultInIndexedDb((current, hasRecord) => {
       if (disposed || seq !== mutationSeq || !canPersist() || !localUnchanged()) return null;
@@ -1119,7 +1129,6 @@ export function createSignatureVaultStore(
         }
         // No localStorage either, so the absence means a peer deleted the vault:
         // never re-seed it from the stale snapshot.
-        peerDeletedRecord = true;
         base = current;
       } else {
         base = hasRecord ? current : fallbackBase;
@@ -1153,9 +1162,10 @@ export function createSignatureVaultStore(
     // authoritative store; if another tab wrote meanwhile, reconcile first.
     if (backing && localNow.ok && localNow.raw !== null) {
       if (hasLocalBefore && localNow.raw === localBefore.raw) {
-        // The snapshot stays unmerged when a peer deleted the record, so it is
-        // left for the next reconciliation instead of being removed.
-        if (!peerDeletedRecord) removeFromStorage(backing);
+        // localStorage still holds the snapshot read before the IDB write, so
+        // its contents are now merged into the authoritative IDB store and the
+        // key can be retired.
+        removeFromStorage(backing);
       } else {
         const localNowVault = parseSignatureVault(localNow.raw);
         // Use the pre-fallback localStorage snapshot (never IDB ∪ Local) as
@@ -1300,6 +1310,14 @@ export function createSignatureVaultStore(
       const idbHasItems = fromIdb.status === 'present' && fromIdb.vault.items.length > 0;
       const idbVault = idbHasItems ? fromIdb.vault : createEmptyVault();
       const localBefore = readRawFromStorage(backing);
+      if (backing && !localBefore.ok) {
+        // Transient localStorage read failure: abort conservatively before
+        // either store branch can overwrite localStorage or wipe RAM state.
+        idbHydrated = false;
+        persistError = 'Storage read failed';
+        emit();
+        return;
+      }
       const hasLocalBefore = localBefore.ok && localBefore.raw !== null;
       const localBeforeVault = hasLocalBefore
         ? parseSignatureVault(localBefore.raw)
