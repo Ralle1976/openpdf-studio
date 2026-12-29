@@ -2,13 +2,14 @@ import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_HEADER_FOOTER } from '../../src/core/headerFooter';
+import { loadPdf } from '../../src/pdf/document';
 import { exportPdf } from '../../src/pdf/export';
 import { extractDocumentText } from '../../src/pdf/extractText';
 import { appendBlankPage, appendImagePages, appendPageFromPdf } from '../../src/pdf/insertPages';
 import { readOutline } from '../../src/pdf/outline';
 import { openDocument } from '../engine';
 import { twoBlankPages } from '../fixtures';
-import { exportPage } from './support';
+import { exportPage, pageContent } from './support';
 
 const ONE_PIXEL_PNG = Uint8Array.from(
   Buffer.from(
@@ -197,5 +198,53 @@ describe('Wave P4 PDF engine features', () => {
     const txt = await extractDocumentText(viewer, [{ sourceIndex: 0 }], 'txt');
     expect(txt).toContain('--- Page 1 ---');
     expect(txt).toContain('Opening Summary');
+  });
+
+  it('Issue #86: writes the drawings whose opacity lies outside 0 … 1 with the nearest one', async () => {
+    const source = await PDFDocument.load(await twoBlankPages());
+    const page = {
+      ...exportPage('doc', 0),
+      drawings: [
+        {
+          id: 'd1',
+          kind: 'line' as const,
+          start: { x: 60, y: 600 },
+          end: { x: 200, y: 650 },
+          strokes: [],
+          color: '#dc2626',
+          strokeWidth: 2,
+          opacity: 5,
+        },
+        {
+          id: 'd2',
+          kind: 'ellipse' as const,
+          start: { x: 100, y: 400 },
+          end: { x: 220, y: 480 },
+          strokes: [],
+          color: '#2563eb',
+          strokeWidth: 2,
+          opacity: -1,
+        },
+        {
+          id: 'd3',
+          kind: 'ink' as const,
+          start: { x: 70, y: 300 },
+          end: { x: 120, y: 320 },
+          strokes: [[{ x: 70, y: 300 }, { x: 95, y: 330 }, { x: 120, y: 320 }]],
+          color: '#16a34a',
+          strokeWidth: 3,
+          opacity: 5,
+        },
+      ],
+    };
+
+    // The engine stops at an opacity outside 0 … 1: a record that carries one
+    // would cost the export of the whole file. The marks are written all the same.
+    const { bytes } = await exportPdf([{ docId: 'doc', document: source }], [page]);
+    const content = pageContent(await loadPdf(bytes), 0);
+
+    expect(content).toContain('60 600 m');
+    expect(content).toContain('200 650 l');
+    expect(content).toContain('70 -300 m');
   });
 });

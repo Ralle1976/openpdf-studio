@@ -8,7 +8,7 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber } from '@cantoo/pdf-lib';
 import type { PDFContext, PDFPage, PDFRef } from '@cantoo/pdf-lib';
 
-import { parseHexColor } from '../core/color';
+import { clampOpacity, parseHexColor } from '../core/color';
 import { displayedQuad, displayedRect } from '../core/frame';
 import type { PageBox } from '../core/frame';
 import type { PdfAConformanceTarget } from '../core/pdfa';
@@ -212,13 +212,6 @@ function boundsOfQuads(quads: readonly Quad[]): Bounds {
     y1 = Math.max(y1, quad.y1, quad.y2);
   }
   return { x0, y0, x1, y1 };
-}
-
-function clampOpacity(opacity: number): number {
-  if (!Number.isFinite(opacity)) {
-    return 1;
-  }
-  return Math.min(1, Math.max(0, opacity));
 }
 
 function buildAppearanceDict(

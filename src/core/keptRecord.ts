@@ -33,8 +33,11 @@ import {
   MAX_DOCUMENT_NAME_LENGTH,
   MAX_FIELD_NAME_LENGTH,
   MAX_IMAGE_DATA_URL_LENGTH,
+  MAX_STROKES,
+  MAX_STROKE_POINTS,
   MAX_SVG_PATH_LENGTH,
   MAX_TEXT_LENGTH,
+  boundedListOf,
   boundedString,
   boundedText,
   count,
@@ -52,6 +55,7 @@ import {
   positiveNumber,
   read,
   shape,
+  unitInterval,
 } from './keptParse';
 import type { Parser } from './keptParse';
 
@@ -61,6 +65,8 @@ export {
   MAX_FIELD_NAME_LENGTH,
   MAX_IMAGE_DATA_URL_LENGTH,
   MAX_KEY_LENGTH,
+  MAX_STROKES,
+  MAX_STROKE_POINTS,
   MAX_SVG_PATH_LENGTH,
   MAX_TEXT_LENGTH,
 } from './keptParse';
@@ -117,6 +123,8 @@ const imageDataUrl: Parser<string | undefined> = (value) => {
 
 const string = boundedString(MAX_TEXT_LENGTH);
 const svgPath = boundedString(MAX_SVG_PATH_LENGTH);
+// The strokes of a layer: polylines of points, each inside the cap of the boundary.
+const strokes = boundedListOf(boundedListOf(parsePoint, MAX_STROKE_POINTS), MAX_STROKES);
 
 const parseFormValues: Parser<FormValues> = (value) => {
   if (!shape(value)) return FAIL;
@@ -177,9 +185,9 @@ const parseBurn: Parser<BurnLayer> = (value) => {
     subline: optional(string),
     color: keyText,
     fontSize: number,
-    opacity: number,
+    opacity: unitInterval,
     angle: number,
-    strokes: listOf(listOf(parsePoint)),
+    strokes,
     author: string,
     imageDataUrl: optional(imageDataUrl),
     svgPath: optional(svgPath),
@@ -234,10 +242,10 @@ const parseDrawing: Parser<DrawingMark> = (value) => {
     kind: oneOf(DRAWING_KINDS),
     start: parsePoint,
     end: parsePoint,
-    strokes: listOf(listOf(parsePoint)),
+    strokes,
     color: keyText,
-    strokeWidth: number,
-    opacity: number,
+    strokeWidth: positiveNumber,
+    opacity: unitInterval,
   });
   return parsed ? ok(parsed as DrawingMark) : FAIL;
 };

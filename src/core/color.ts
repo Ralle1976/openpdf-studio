@@ -23,3 +23,16 @@ export function parseHexColor(hex: string): [number, number, number] {
 
   return [channel(0), channel(1), channel(2)];
 }
+
+/**
+ * The opacity a PDF takes: a number between 0 and 1.
+ *
+ * The engine stops at any other number, so a value that came from somewhere
+ * else is brought into the range before it is drawn.
+ */
+export function clampOpacity(opacity: number): number {
+  if (!Number.isFinite(opacity)) {
+    return 1;
+  }
+  return Math.min(1, Math.max(0, opacity));
+}
