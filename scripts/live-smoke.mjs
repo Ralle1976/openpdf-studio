@@ -191,17 +191,23 @@ async function main() {
   }
 
   let readerWorkerPath = null;
-  await report.check('hashed entry asset carries long-lived Cache-Control and names the reader worker', async () => {
+  await report.check('some hashed asset carries long-lived Cache-Control and names the reader worker', async () => {
     const entry = entryOf(carried);
     if (entry === 'no entry bundle') throw new Error('no entry bundle found in HTML.');
-    const response = await fetch(new URL(entry, address));
-    if (!response.ok) throw new Error(`${entry} answered ${response.status}.`);
-    assertAssetCacheHeaders(response.headers);
-    const js = await response.text();
-    readerWorkerPath = extractReaderWorkerPath(js);
-    if (!readerWorkerPath) {
-      throw new Error('could not locate hashed pdf.worker asset path in entry bundle.');
+    // The reader worker URL is emitted by pdf.js into its own chunk, which is
+    // not necessarily the entry bundle, so scan every hashed asset for it.
+    for (const name of carried) {
+      const response = await fetch(new URL(name, address));
+      if (!response.ok) throw new Error(`${name} answered ${response.status}.`);
+      assertAssetCacheHeaders(response.headers);
+      const js = await response.text();
+      const found = extractReaderWorkerPath(js);
+      if (found) {
+        readerWorkerPath = found;
+        return;
+      }
     }
+    throw new Error('could not locate hashed pdf.worker asset path in any bundle.');
   });
 
   await report.check('OCR worker script carries strict worker CSP and nosniff', async () => {

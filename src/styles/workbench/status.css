@@ -51,7 +51,7 @@
 .status__link::after {
   content: '';
   position: absolute;
-  inset: -4px -12px -4px -8px;
+  inset: -8px -12px -8px -8px;
 }
 
 .status__link:hover,

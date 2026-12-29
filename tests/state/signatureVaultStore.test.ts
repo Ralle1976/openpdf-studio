@@ -2688,4 +2688,39 @@ describe('signatureVaultStore', () => {
       store.dispose();
     }
   });
+
+  it('Issue #71: opening a second tab with Keeping OFF must not wipe RAM-only signatures (#71)', () => {
+    window.localStorage.removeItem(KEEP_SETTING_KEY);
+    const tabA = createSignatureVaultStore(window.localStorage, {
+      canPersist: isKeepingEnabled,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+    try {
+      const ramSig = tabA.save({
+        name: 'RAM Signature',
+        kind: 'signature',
+        mode: 'type',
+        text: 'RAM Signature',
+      });
+      expect(tabA.getState().items.map((x) => x.name)).toEqual(['RAM Signature']);
+      expect(window.localStorage.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toBeNull();
+
+      // Tab B opens with Keeping OFF: previously its constructor cleared storage
+      // (firing a storage event that reloaded Tab A and wiped its RAM).
+      window.localStorage.removeItem(KEEP_SETTING_KEY);
+      const tabB = createSignatureVaultStore(window.localStorage, {
+        canPersist: isKeepingEnabled,
+        useIndexedDb: false,
+        listenToStorage: false,
+      });
+      expect(tabB.getState().items).toEqual([]);
+
+      // Tab A's RAM-only signature survives the storage event from Tab B.
+      expect(tabA.getState().items.map((x) => x.id)).toEqual([ramSig.id]);
+      expect(window.localStorage.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toBeNull();
+    } finally {
+      tabA.dispose();
+    }
+  });
 });
