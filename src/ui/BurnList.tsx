@@ -1,5 +1,6 @@
 import type { BurnLayer } from '../core/types';
 import type { BurnEntry } from '../state/selectors';
+import { NumberField } from './NumberField';
 import { useWords } from './locale';
 import { fillWords } from './words';
 
@@ -72,34 +73,26 @@ export function BurnList({ entries, selectedId, onSelect, onUpdate, onRemove }: 
             </label>
           )}
           <div className="inspector__row">
-            <label className="inspector__field">
-              <span className="label">{t('Size')}</span>
-              <input
-                type="number"
-                className="input"
-                aria-label={t('Font size in points')}
-                min={6}
-                max={144}
-                value={selected.layer.fontSize}
-                onChange={(event) =>
-                  onUpdate(selected.layer.id, { fontSize: Number(event.target.value) || 12 })
-                }
-              />
-            </label>
-            <label className="inspector__field">
-              <span className="label">{t('Angle')}</span>
-              <input
-                type="number"
-                className="input"
-                aria-label={t('Angle in degrees')}
-                min={-180}
-                max={180}
-                value={selected.layer.angle}
-                onChange={(event) =>
-                  onUpdate(selected.layer.id, { angle: Number(event.target.value) || 0 })
-                }
-              />
-            </label>
+            <NumberField
+              key={`${selected.layer.id}-size`}
+              className="inspector__field"
+              label={t('Size')}
+              ariaLabel={t('Font size in points')}
+              min={6}
+              max={144}
+              value={selected.layer.fontSize}
+              onChange={(fontSize) => onUpdate(selected.layer.id, { fontSize })}
+            />
+            <NumberField
+              key={`${selected.layer.id}-angle`}
+              className="inspector__field"
+              label={t('Angle')}
+              ariaLabel={t('Angle in degrees')}
+              min={-180}
+              max={180}
+              value={selected.layer.angle}
+              onChange={(angle) => onUpdate(selected.layer.id, { angle })}
+            />
           </div>
           <button
             type="button"

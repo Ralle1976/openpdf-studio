@@ -82,6 +82,40 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **Angles, Magnitudes and Signature Images Cannot Stop an Export (#88, #89, #90) and Linux Visual-Proof Baselines Renewed (#91)**
+  (`src/core/frame.ts`, `src/core/imageDataUrl.ts`, `src/core/keptParse.ts`,
+  `src/core/keptRecord.ts`, `src/core/bates.ts`, `src/pdf/burn.ts`,
+  `src/pdf/burnShapes.ts`, `src/pdf/burnImage.ts`, `src/pdf/textEdits.ts`,
+  `src/pdf/shapedInk.ts`, `src/pdf/drawMarkups.ts`, `src/pdf/redactBoxes.ts`,
+  `src/pdf/formCreate.ts`, `src/pdf/annotation.ts`, `src/ui/BurnList.tsx`,
+  `src/ui/BurnTools.tsx`, `docs/visual-proof/linux/`,
+  `tests/core/keep.test.ts`, `tests/pdf/burn.test.ts`,
+  `tests/pdf/burnImage.test.ts`, `tests/pdf/waveP4Pdf.test.ts`,
+  `tests/ui/wave2Ui.test.tsx`):
+  - *Angles near `Number.MAX_VALUE` (#88)*: `parseBurn` and `parseTextEdit`
+    now bound `angle` to `-360 … 360`; `foldAngle` in `core/frame.ts` folds
+    degrees into `(-360, 360)` before multiplying by `Math.PI` in
+    `rotateVector`, `drawBurns`, `drawTextEdits`, and `drawShaped`; and
+    `BurnList` / `BurnTools` now use `NumberField` so typing `1e308` into the
+    angle or size field clamps cleanly into bounds instead of poisoning the
+    session.
+  - *Invalid signature `imageDataUrl` payloads (#89)*: `core/imageDataUrl.ts`
+    validates base64 PNG and JPEG container structure (`IHDR`, zlib-framed
+    `IDAT`, `IEND` for PNG; `SOI`, `SOF`, `SOS` for JPEG) at the kept-record
+    boundary so truncated or non-image data URLs are refused consistently, and
+    `embedBurnImages` guards `embedPng` / `embedJpg` against corrupt bytes so
+    one unreadable signature never stops the export of the document.
+  - *Extreme rectangles, strokes and font sizes (#90)*: `keptParse` bounds
+    coordinates/dimensions (`±1_000_000`), font sizes (`<= 1_000`), and stroke
+    widths (`<= 1_000`), `normalizeBates` caps Bates font sizes (`4 … 200`),
+    and the PDF drawing layers verify corner sums and mapped points stay
+    finite so `Infinity` / `NaN` can never reach SVG path parsing or `pdf-lib`
+    assertions.
+  - *Linux visual-proof baselines (#91)*: inspected and renewed the three
+    Linux screenshots (`first-run.png`, `kept-sealed-notice.png`,
+    `kept-sealed-question.png`) whose `KeepSwitch` copy changed in `062cb9d`;
+    `npm run proof` passes on Linux with zero pixel differences across all 23
+    pictures.
 - **A Record Cannot Stop an Export With an Opacity Outside 0 … 1 (#86)**
   (`src/core/keptParse.ts`, `src/core/keptRecord.ts`, `src/core/color.ts`,
   `src/pdf/drawMarkups.ts`, `src/pdf/burn.ts`, `src/pdf/annotation.ts`,

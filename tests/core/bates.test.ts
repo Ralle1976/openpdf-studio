@@ -73,5 +73,9 @@ describe('the Bates numbering', () => {
     expect(normalized.digits).toBe(12);
     expect(normalized.start).toBe(0);
     expect(normalized.fontSize).toBe(4);
+
+    const capped = normalizeBates(config({ fontSize: 1e308, footerSize: 1e308 }));
+    expect(capped.fontSize).toBe(200);
+    expect(capped.footerSize).toBe(200);
   });
 });

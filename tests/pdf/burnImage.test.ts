@@ -306,4 +306,66 @@ describe('burnImage export & keptRecord persistence', () => {
     expect(text1).toContain(expectedFooter);
     expect(text2).toBe(text1);
   });
+
+  it('Issue #89: does not stop the export when a signature imageDataUrl decodes to invalid PNG or JPEG bytes', async () => {
+    const source = await blankPdfSource();
+    const corruptPng: BurnLayer = {
+      id: 'sig-bad-png',
+      kind: 'signature',
+      pageId: 'p0',
+      rect: { x: 80, y: 120, width: 160, height: 50 },
+      text: '',
+      color: '#14171d',
+      fontSize: 22,
+      opacity: 1,
+      angle: 0,
+      strokes: [],
+      author: 'Studio',
+      imageDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+    };
+    const corruptJpeg: BurnLayer = {
+      id: 'sig-bad-jpg',
+      kind: 'signature',
+      pageId: 'p0',
+      rect: { x: 80, y: 200, width: 160, height: 50 },
+      text: '',
+      color: '#14171d',
+      fontSize: 22,
+      opacity: 1,
+      angle: 0,
+      strokes: [],
+      author: 'Studio',
+      imageDataUrl: 'data:image/jpeg;base64,AAAA',
+    };
+    const healthyText: BurnLayer = {
+      id: 'burn-ok',
+      kind: 'text',
+      pageId: 'p0',
+      rect: { x: 72, y: 700, width: 200, height: 40 },
+      text: 'ExportSurvived',
+      color: '#14171d',
+      fontSize: 12,
+      opacity: 1,
+      angle: 0,
+      strokes: [],
+      author: 'Studio',
+    };
+
+    const { bytes } = await exportPdf(
+      [source],
+      [
+        {
+          sourceDocId: 'doc-1',
+          sourceIndex: 0,
+          rotation: 0,
+          markups: [],
+          burns: [corruptPng, corruptJpeg, healthyText],
+        },
+      ],
+    );
+
+    const reloaded = await PDFDocument.load(bytes);
+    expect(reloaded.getPageCount()).toBe(1);
+    expect(pageText(reloaded, 0)).toContain('ExportSurvived');
+  });
 });
