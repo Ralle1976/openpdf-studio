@@ -82,6 +82,18 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **A Record Cannot Stop an Export With an Opacity Outside 0 … 1 (#86)**
+  (`src/core/keptParse.ts`, `src/core/keptRecord.ts`, `src/core/color.ts`,
+  `src/pdf/drawMarkups.ts`, `src/pdf/burn.ts`, `src/pdf/annotation.ts`,
+  `tests/core/keep.test.ts`, `tests/pdf/waveP4Pdf.test.ts`,
+  `tests/pdf/burn.test.ts`): the boundary of a kept record reads the opacity
+  of a drawing and of a burned layer inside `0 … 1` and the stroke width of a
+  drawing as a positive number, and the PDF layer draws every mark with the
+  nearest opacity the format takes. Before, a crafted `.opsession` file — or a
+  record in the browser slot — could carry an opacity of `5`, and the export
+  of the whole file stopped at the assertion of the engine. The strokes of a
+  layer are read within a cap (`MAX_STROKES`, `MAX_STROKE_POINTS`), and the
+  one `clampOpacity` of the PDF layer lives in `core/color.ts`.
 - **Drawings and Measurements Kept Across a Reload and a Session File (#83)**
   (`src/core/keptRecord.ts`, `src/core/keptParse.ts`, `src/state/keepRecord.ts`,
   `tests/core/keep.test.ts`, `tests/core/sessionFile.test.ts`,

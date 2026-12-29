@@ -14,6 +14,8 @@ import {
 import type { KeptNotice } from '../../src/core/keep';
 import {
   MAX_IMAGE_DATA_URL_LENGTH,
+  MAX_STROKES,
+  MAX_STROKE_POINTS,
   parseKeptSession,
   sanitizeDocumentName,
 } from '../../src/core/keptRecord';
@@ -405,5 +407,92 @@ describe('the drawings and the measurements of a page (Issue #83)', () => {
     for (const [what, value] of refused) {
       expect(parseKeptSession(value), what).toBeNull();
     }
+  });
+});
+
+describe('the numbers a record carries into the PDF engine (Issue #86)', () => {
+  const drawing = {
+    id: 'draw-1',
+    kind: 'ink',
+    start: { x: 10, y: 10 },
+    end: { x: 40, y: 50 },
+    strokes: [[{ x: 10, y: 10 }, { x: 40, y: 50 }]],
+    color: '#1b1f27',
+    strokeWidth: 2,
+    opacity: 1,
+  };
+  const page = ['documents', 0, 'order', 0];
+  const burn = ['documents', 0, 'order', 0, 'burns', 0];
+
+  /** The record with a drawing on its first page. */
+  function worked(): Record<string, unknown> {
+    return changed(page, (value) => ({
+      ...(value as object),
+      drawings: [structuredClone(drawing)],
+    })) as Record<string, unknown>;
+  }
+
+  /** The worked record with one value inside the drawing changed. */
+  function altered(path: (string | number)[], set: (value: unknown) => unknown): unknown {
+    const value = worked();
+    const keys = [...page, ...path];
+    let at: Record<string, unknown> = value;
+    for (const key of keys.slice(0, -1)) at = at[key] as Record<string, unknown>;
+    at[keys[keys.length - 1]!] = set(at[keys[keys.length - 1]!]);
+    return value;
+  }
+
+  const points = (count: number): { x: number; y: number }[] =>
+    Array.from({ length: count }, (_, index) => ({ x: index, y: index }));
+
+  it('refuses an opacity outside 0 … 1 and a stroke width that is not positive', () => {
+    const refused: [string, unknown][] = [
+      ['a drawing opacity above 1', altered(['drawings', 0, 'opacity'], () => 1.01)],
+      ['a drawing opacity below 0', altered(['drawings', 0, 'opacity'], () => -0.01)],
+      ['a drawing width of zero', altered(['drawings', 0, 'strokeWidth'], () => 0)],
+      ['a drawing width below zero', altered(['drawings', 0, 'strokeWidth'], () => -2)],
+      ['an ink opacity above 1', changed(burn, (value) => ({ ...(value as object), opacity: 5 }))],
+      ['an ink opacity below 0', changed(burn, (value) => ({ ...(value as object), opacity: -1 }))],
+    ];
+
+    for (const [what, value] of refused) {
+      expect(parseKeptSession(value), what).toBeNull();
+    }
+  });
+
+  it('reads the values that lie inside their bounds', () => {
+    const seeThrough = altered(['drawings', 0, 'opacity'], () => 0);
+    expect(parseKeptSession(seeThrough)?.documents[0]?.order[0]?.drawings?.[0]?.opacity).toBe(0);
+
+    const opaque = altered(['drawings', 0, 'opacity'], () => 1);
+    expect(parseKeptSession(opaque)?.documents[0]?.order[0]?.drawings?.[0]?.opacity).toBe(1);
+
+    const thin = altered(['drawings', 0, 'strokeWidth'], () => 1);
+    expect(parseKeptSession(thin)?.documents[0]?.order[0]?.drawings?.[0]?.strokeWidth).toBe(1);
+
+    // The watermark a user drags onto a page is the translucent ink of the studio.
+    const watermark = changed(burn, (value) => ({ ...(value as object), opacity: 0.35 }));
+    expect(parseKeptSession(watermark)?.documents[0]?.order[0]?.burns[0]?.opacity).toBe(0.35);
+  });
+
+  it('refuses strokes beyond the cap of the boundary', () => {
+    expect(
+      parseKeptSession(altered(['drawings', 0, 'strokes'], () => [points(MAX_STROKE_POINTS + 1)])),
+    ).toBeNull();
+    expect(
+      parseKeptSession(
+        altered(['drawings', 0, 'strokes'], () =>
+          Array.from({ length: MAX_STROKES + 1 }, () => [{ x: 1, y: 1 }]),
+        ),
+      ),
+    ).toBeNull();
+    expect(
+      parseKeptSession(changed([...burn, 'strokes'], () => [points(MAX_STROKE_POINTS + 1)])),
+    ).toBeNull();
+
+    // A stroke of the cap itself is still read.
+    expect(
+      parseKeptSession(altered(['drawings', 0, 'strokes'], () => [points(MAX_STROKE_POINTS)])),
+    ).not.toBeNull();
   });
 });

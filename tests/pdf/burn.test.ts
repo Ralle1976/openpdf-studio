@@ -149,4 +149,30 @@ describe('the burned ink', () => {
     // The page carries the image of the sheet, not the ink of the source.
     expect(pageXObjects(reloaded, 0)).toHaveLength(1);
   });
+
+  it('Issue #86: writes an ink layer whose opacity lies outside 0 … 1 with the nearest one', async () => {
+    const source = await loadPdf(await threePages());
+    const { bytes } = await exportPdf(
+      [{ docId: 'a', document: source }],
+      [
+        exportPage('a', 0, 0, [], [
+          makeBurn({ kind: 'text', opacity: 5 }),
+          makeBurn({
+            id: 'burn-2',
+            kind: 'signature',
+            opacity: -1,
+            strokeWidth: 2.2,
+            strokes: [[{ x: 10, y: 10 }, { x: 40, y: 50 }]],
+          }),
+        ]),
+      ],
+    );
+
+    const reloaded = await loadPdf(bytes);
+    expect(pageText(reloaded, 0)).toContain('Approved');
+    // The layer is drawn with the opacity the format takes, and the ink of a
+    // signature stays a signature.
+    expect(pageOpacities(reloaded, 0)).toEqual([1]);
+    expect(pageContent(reloaded, 0)).toMatch(/10 -10 m/);
+  });
 });

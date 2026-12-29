@@ -4,7 +4,7 @@
 import { rgb } from '@cantoo/pdf-lib';
 import type { PDFPage } from '@cantoo/pdf-lib';
 
-import { parseHexColor } from '../core/color';
+import { clampOpacity, parseHexColor } from '../core/color';
 import { arrowHeadVertices, drawingBounds } from '../core/drawing';
 import type { DrawingMark } from '../core/drawing';
 import { userToDisplayed } from '../core/frame';
@@ -37,6 +37,7 @@ export function drawVectorMarkups(
 
   for (const mark of drawings) {
     const color = rgb(...parseHexColor(mark.color));
+    const opacity = clampOpacity(mark.opacity);
     const borderWidth = Math.max(0.5, Number.isFinite(mark.strokeWidth) ? mark.strokeWidth : 2);
     if (mark.kind === 'ink') {
       const path = mark.strokes
@@ -57,7 +58,7 @@ export function drawVectorMarkups(
           y: 0,
           borderColor: color,
           borderWidth,
-          borderOpacity: mark.opacity,
+          borderOpacity: opacity,
           borderLineCap: 1,
         });
       }
@@ -78,18 +79,18 @@ export function drawVectorMarkups(
         yScale: rect.height / 2,
         borderColor: color,
         borderWidth,
-        borderOpacity: mark.opacity,
+        borderOpacity: opacity,
       });
       continue;
     }
 
-    page.drawLine({ start: p1, end: p2, color, thickness: borderWidth, opacity: mark.opacity });
+    page.drawLine({ start: p1, end: p2, color, thickness: borderWidth, opacity });
     if (mark.kind === 'arrow') {
       const head = arrowHeadVertices(mark.start, mark.end, borderWidth);
       if (head) {
         const [a, tip, b] = head.map(fromUser) as [Point, Point, Point];
-        page.drawLine({ start: a, end: tip, color, thickness: borderWidth, opacity: mark.opacity });
-        page.drawLine({ start: tip, end: b, color, thickness: borderWidth, opacity: mark.opacity });
+        page.drawLine({ start: a, end: tip, color, thickness: borderWidth, opacity });
+        page.drawLine({ start: tip, end: b, color, thickness: borderWidth, opacity });
       }
     }
   }

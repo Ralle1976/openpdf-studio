@@ -14,7 +14,7 @@ import { degrees, rgb } from '@cantoo/pdf-lib';
 import type { PDFFont, PDFImage, PDFPage } from '@cantoo/pdf-lib';
 
 import { burnLines, centredBaseline, lineHeight, textAnchor, textUp } from '../core/burn';
-import { parseHexColor } from '../core/color';
+import { clampOpacity, parseHexColor } from '../core/color';
 import type { FaceWeight } from '../core/faces';
 import { displayedRect, displayedToUser, userToDisplayed } from '../core/frame';
 import type { PageBox } from '../core/frame';
@@ -51,8 +51,11 @@ export function drawBurns(
   const fromUser = (point: Point): Point =>
     space === 'displayed' ? userToDisplayed(box, rotation, point) : point;
 
-  for (const burn of burns) {
-    if (!isFiniteBurn(burn)) continue;
+  for (const layer of burns) {
+    if (!isFiniteBurn(layer)) continue;
+    // The engine stops at an opacity outside 0 … 1: a layer is drawn with the nearest one.
+    const opacity = clampOpacity(layer.opacity);
+    const burn = opacity === layer.opacity ? layer : { ...layer, opacity };
 
     const canonical = displayedRect(box, rotation, burn.rect);
     const canonicalAngle = burn.angle - rotation;

@@ -24,6 +24,10 @@ export const MAX_TEXT_LENGTH = 65_536;
 export const MAX_SVG_PATH_LENGTH = 500_000;
 export const MAX_IMAGE_DATA_URL_LENGTH = 5_000_000;
 
+/** Boundary count caps for the strokes of a layer inside an imported or kept record. */
+export const MAX_STROKES = 1_000;
+export const MAX_STROKE_POINTS = 20_000;
+
 export const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 export const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -82,6 +86,10 @@ export const flag: Parser<boolean> = (value) => (typeof value === 'boolean' ? ok
 export const positiveNumber: Parser<number> = (value) =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 ? ok(value) : FAIL;
 
+/** A number inside the closed interval from 0 to 1. */
+export const unitInterval: Parser<number> = (value) =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? ok(value) : FAIL;
+
 /** A field a record of an older version leaves out. */
 export function optional<T>(parser: Parser<T>): Parser<T | undefined> {
   return (value) => (value === undefined ? ok(undefined) : parser(value));
@@ -100,6 +108,20 @@ export function oneOf<T extends string | number>(values: readonly T[]): Parser<T
 export function listOf<T>(item: Parser<T>): Parser<T[]> {
   return (value) => {
     if (!Array.isArray(value)) return FAIL;
+    const out: T[] = [];
+    for (const entry of value) {
+      const parsed = item(entry);
+      if (!parsed.ok) return FAIL;
+      out.push(parsed.value);
+    }
+    return ok(out);
+  };
+}
+
+/** A list of at most `max` items; a longer one is not read. */
+export function boundedListOf<T>(item: Parser<T>, max: number): Parser<T[]> {
+  return (value) => {
+    if (!Array.isArray(value) || value.length > max) return FAIL;
     const out: T[] = [];
     for (const entry of value) {
       const parsed = item(entry);
