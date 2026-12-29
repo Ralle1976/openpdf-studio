@@ -82,6 +82,19 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **First IndexedDB Fallback Write Under Full Quota (#68)**
+  (`src/state/signatureVaultStore.ts`, `tests/state/signatureVaultFirstRmw.test.ts`,
+  `tests/state/signatureVaultHarness.ts`): the first read-modify-write of
+  `finalizeIdbWrite` now aborts inside its transaction when another tab wrote
+  or cleared `localStorage` after the fallback snapshot (the guard the merge
+  RMW already had) instead of writing the stale snapshot back, treats a
+  missing IndexedDB record that existed when the fallback was decided as a
+  deletion by a peer instead of re-seeding it from `fallbackBase`, and keeps
+  the `localStorage` snapshot whenever it was not merged. Before, a signature
+  deleted in a second tab while `localStorage` was full could come back. The
+  IndexedDB fake moved out of the vault store test file into
+  `signatureVaultHarness.ts` so the regression tests have their own file.
+
 - **Form Script Sandbox Hardening & Multi-Tab Signature Vault Sync** (#51, #52, #53):
   - *Linear number parsing and `util.printf` mask scan* (`src/core/formScriptBuiltins.ts`,
     `src/core/formScriptPrintf.ts`, `tests/core/formScript.test.ts`): replaced the
