@@ -2278,4 +2278,162 @@ describe('signatureVaultStore', () => {
       store.dispose();
     }
   });
+
+  it('Issue #81: backing === null with useIndexedDb: true — save, rename, remove, setDefault persist cleanly to IndexedDB', async () => {
+    const idb = installFakeIndexedDb();
+    const store = createSignatureVaultStore(null, {
+      canPersist: () => true,
+      useIndexedDb: true,
+    });
+
+    const saved = store.save({
+      name: 'Primary',
+      kind: 'signature',
+      mode: 'type',
+      text: 'Dr. Ada',
+    });
+    expect(store.getPersistError()).toBeNull();
+    await flushMicrotasks();
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(true);
+
+    const second = store.save({
+      name: 'Initials',
+      kind: 'initials',
+      mode: 'draw',
+      strokes: [[{ x: 0.1, y: 0.2 }, { x: 0.8, y: 0.8 }]],
+    });
+    await flushMicrotasks();
+    expect(store.getPersistError()).toBeNull();
+
+    store.rename(saved.id, 'Dr. Ada Lovelace');
+    await flushMicrotasks();
+    expect(store.getPersistError()).toBeNull();
+
+    store.setDefault(second.id);
+    await flushMicrotasks();
+    expect(store.getPersistError()).toBeNull();
+
+    store.remove(saved.id);
+    await flushMicrotasks();
+    expect(store.getPersistError()).toBeNull();
+    expect(store.getState().items).toHaveLength(1);
+
+    const reloaded = createSignatureVaultStore(null, {
+      canPersist: () => true,
+      useIndexedDb: true,
+    });
+    await flushMicrotasks();
+    expect(reloaded.getState().items).toHaveLength(1);
+    expect(reloaded.getState().items.find((x) => x.id === second.id)?.name).toBe('Initials');
+    expect(reloaded.getState().items.find((x) => x.id === second.id)?.isDefault).toBe(true);
+
+    store.dispose();
+    reloaded.dispose();
+  });
+
+  it('Issue #81: transient getItem throw aborts before IDB write, no localStorage wipe', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    let getItemFails = true;
+    const flakyStorage: VaultStorage = {
+      getItem: () => {
+        if (getItemFails) throw new Error('transient read error');
+        return backing.getItem(SIGNATURE_VAULT_STORAGE_KEY);
+      },
+      setItem: (key, value) => backing.setItem(key, value),
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+
+    const store = createSignatureVaultStore(flakyStorage, {
+      canPersist: () => true,
+      useIndexedDb: true,
+      listenToStorage: false,
+    });
+
+    const sig = store.save({ name: 'Test', kind: 'signature', mode: 'type', text: 'Test' });
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    // Aborted before touching IndexedDB: no database created
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+    // persistError set
+    expect(store.getPersistError()).toBe('Storage read failed');
+    // localStorage not written/wiped
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(false);
+    // RAM state intact
+    expect(store.getState().items.map((x) => x.id)).toContain(sig.id);
+
+    // Recover: getItem works again
+    getItemFails = false;
+    store.reload();
+    await flushMicrotasks();
+    await flushMicrotasks();
+    expect(store.getPersistError()).toBeNull();
+    expect(store.getState().items.map((x) => x.id)).toEqual([sig.id]);
+    expect(backing.data.get(SIGNATURE_VAULT_STORAGE_KEY)).toContain(sig.id);
+
+    store.dispose();
+  });
+
+  it('Issue #81: transient getItem throw with peer-retired IDB mirror preserves pending rename/create', async () => {
+    const idb = installFakeIndexedDb();
+    const backing = makeMemoryStorage();
+    let getItemFails = false;
+    const flakyStorage: VaultStorage = {
+      getItem: () => {
+        if (getItemFails) throw new Error('transient read error');
+        return backing.getItem(SIGNATURE_VAULT_STORAGE_KEY);
+      },
+      setItem: (key, value) => backing.setItem(key, value),
+      removeItem: (key) => backing.removeItem?.(key),
+    };
+    const opts = { canPersist: () => true, useIndexedDb: true, listenToStorage: false } as const;
+
+    // Tab A loads [X, Y] into RAM and localStorage while getItem works.
+    const tabA = createSignatureVaultStore(flakyStorage, opts);
+    const sigX = tabA.save({ name: 'Sig X', kind: 'signature', mode: 'type', text: 'X' });
+    const sigY = tabA.save({ name: 'Sig Y', kind: 'signature', mode: 'type', text: 'Y' });
+    await flushMicrotasks();
+    await flushMicrotasks();
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(true);
+    expect(tabA.getState().items.map((i) => i.id)).toEqual(expect.arrayContaining([sigX.id, sigY.id]));
+
+    // A peer tab has retired its IDB mirror: localStorage holds [X, Y], IDB absent.
+    // Simulate transient localStorage read failure on this tab.
+    getItemFails = true;
+    tabA.rename(sigX.id, 'Renamed X');
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    // Aborted before touching IDB or wiping localStorage; RAM retains the rename.
+    expect(idb.databases.has('openpdf-studio-vault')).toBe(false);
+    expect(tabA.getPersistError()).toBe('Storage read failed');
+    expect(backing.data.has(SIGNATURE_VAULT_STORAGE_KEY)).toBe(true);
+    // localStorage still holds original [X, Y] — nothing was written on read failure
+    expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toContain('Sig X');
+    expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).toContain('Sig Y');
+    expect(backing.getItem(SIGNATURE_VAULT_STORAGE_KEY)).not.toContain('Renamed X');
+    expect(tabA.getState().items.find((i) => i.id === sigX.id)?.name).toBe('Renamed X');
+
+    // Recover: getItem works again; reload reconciles the pending rename with localStorage.
+    getItemFails = false;
+    tabA.reload();
+    await flushMicrotasks();
+    await flushMicrotasks();
+    expect(tabA.getPersistError()).toBeNull();
+    expect(tabA.getState().items.find((i) => i.id === sigX.id)?.name).toBe('Renamed X');
+    expect(tabA.getState().items.map((i) => i.name)).toEqual(expect.arrayContaining(['Renamed X', 'Sig Y']));
+
+    // Fresh reader sees the reconciled vault
+    const tabC = createSignatureVaultStore(backing, opts);
+    await flushMicrotasks();
+    await flushMicrotasks();
+    expect(tabC.getState().items.find((i) => i.id === sigX.id)?.name).toBe('Renamed X');
+    expect(tabC.getState().items.map((i) => i.name)).toEqual(expect.arrayContaining(['Renamed X', 'Sig Y']));
+    tabC.dispose();
+
+    tabA.dispose();
+  });
 });
+
