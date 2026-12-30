@@ -9,6 +9,7 @@
  * This module names the values one page has to show, so the page can write them
  * into the boxes of their widgets. It is a plain rule: no engine, no geometry.
  */
+import { ownFormValue } from './formValues';
 import type { FormField, FormFieldKind, FormValues, FormWidget } from './acroform';
 
 /** The kinds of field whose typed value is written into the box of its widget. */
@@ -36,7 +37,7 @@ export function typedValues(
 ): TypedValue[] {
   const written: TypedValue[] = [];
   for (const field of fields) {
-    const value = values[field.name];
+    const value = ownFormValue(values, field.name);
     if (value === undefined || value === field.value) continue;
     if (field.kind === 'radio') {
       // A radio group writes no text into a box: every widget of the group

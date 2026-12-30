@@ -9,8 +9,12 @@
  * pdf-lib; it only describes *what* a field is and *what value* it carries, so
  * the rules can be tested without a PDF engine.
  */
+import { cloneFormValues, ownFormValue } from './formValues';
+import type { FormValues } from './formValues';
 import type { FieldInk } from './fieldInk';
 import type { Rect } from './types';
+
+export type { FormValues } from './formValues';
 
 /** The kinds of field the workbench understands. */
 export type FormFieldKind =
@@ -119,9 +123,6 @@ export interface FormField {
   widgets: FormWidget[];
 }
 
-/** The values the user entered, keyed by the name of the field. */
-export type FormValues = Record<string, string>;
-
 /** The kinds the user may change. */
 const EDITABLE_KINDS: readonly FormFieldKind[] = [
   'text',
@@ -160,7 +161,7 @@ export function checkboxValue(checked: boolean): string {
  * The value the user sees: their own entry, or the value of the document.
  */
 export function fieldValue(field: FormField, values: FormValues): string {
-  const own = Object.prototype.hasOwnProperty.call(values, field.name) ? values[field.name] : undefined;
+  const own = ownFormValue(values, field.name);
   return own === undefined ? field.value : own;
 }
 
@@ -178,10 +179,10 @@ export function editableFields(fields: readonly FormField[]): FormField[] {
  */
 export function changedFields(fields: readonly FormField[], values: FormValues): string[] {
   return fields
-    .filter(
-      (field) =>
-        Object.prototype.hasOwnProperty.call(values, field.name) && values[field.name] !== field.value,
-    )
+    .filter((field) => {
+      const own = ownFormValue(values, field.name);
+      return own !== undefined && own !== field.value;
+    })
     .map((field) => field.name);
 }
 
@@ -189,7 +190,9 @@ export function changedFields(fields: readonly FormField[], values: FormValues):
  * A new set of values with one field changed.
  */
 export function withFieldValue(values: FormValues, name: string, value: string): FormValues {
-  return { ...values, [name]: value };
+  const next = cloneFormValues(values);
+  next[name] = value;
+  return next;
 }
 
 /**
@@ -197,7 +200,7 @@ export function withFieldValue(values: FormValues, name: string, value: string):
  * document shows again.
  */
 export function withoutFieldValue(values: FormValues, name: string): FormValues {
-  const next: FormValues = { ...values };
+  const next = cloneFormValues(values);
   delete next[name];
   return next;
 }
@@ -293,9 +296,10 @@ export function renameField(
   const bounded = wanted.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, MAX_PLACED_FIELD_NAME_LENGTH);
   if (bounded.length === 0 || bounded === name) return { name, values };
   if (taken.includes(bounded)) return { name, values };
-  const value = values[name];
+  const value = ownFormValue(values, name);
   if (value === undefined) return { name: bounded, values };
-  const moved = { ...values, [bounded]: value };
+  const moved = cloneFormValues(values);
+  moved[bounded] = value;
   delete moved[name];
   return { name: bounded, values: moved };
 }

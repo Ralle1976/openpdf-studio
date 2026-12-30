@@ -10,6 +10,7 @@
 import { fieldValue } from './acroform';
 import type { FormField, FormValues } from './acroform';
 import { parseFormNumber } from './formScriptBuiltins';
+import { cloneFormValues } from './formValues';
 import type { Sandbox } from './formScriptBuiltins';
 import type { ScriptProgram } from './formScriptAst';
 import { MAX_ISSUE_DETAIL_LENGTH, say, ScriptError, truncateText } from './formScriptLex';
@@ -266,7 +267,7 @@ function resolve(
   // Rules that already stopped in the first pass are not re-run in the second pass.
   const first = runPass(order, fields, values, budget);
   const second = runPass(order, fields, Object.fromEntries(first.values), budget, new Set(first.stopped.keys()));
-  const out: FormValues = { ...values };
+  const out: FormValues = cloneFormValues(values);
   const calculated = new Set<string>();
   for (const rule of order) {
     const name = rule.field.name;

@@ -351,10 +351,12 @@
   justify-content: space-between;
   gap: 8px;
   min-height: var(--target);
+  min-width: 0;
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--surface-raised);
+  overflow: hidden;
 }
 
 .sigvault__use {
@@ -445,6 +447,7 @@
 .sigvault__actions,
 .sigvault__rename {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }

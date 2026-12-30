@@ -16,7 +16,12 @@ import type { ExportPage, Rect } from '../core/types';
  * numbers is left out, like any layer without its numbers.
  */
 export function finiteRects(rects: readonly Rect[]): Rect[] {
-  return rects.filter((rect) => [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite));
+  return rects.filter(
+    (rect) =>
+      [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) &&
+      Number.isFinite(rect.x + rect.width) &&
+      Number.isFinite(rect.y + rect.height),
+  );
 }
 
 /**

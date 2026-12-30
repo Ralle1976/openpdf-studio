@@ -175,4 +175,125 @@ describe('the burned ink', () => {
     expect(pageOpacities(reloaded, 0)).toEqual([1]);
     expect(pageContent(reloaded, 0)).toMatch(/10 -10 m/);
   });
+
+  it('Issue #88: exports burned layers and text edits whose angle sits near Number.MAX_VALUE without NaN', async () => {
+    const source = await loadPdf(await threePages());
+    const { bytes } = await exportPdf(
+      [{ docId: 'a', document: source }],
+      [
+        {
+          ...exportPage('a', 0, 0, [], [
+            makeBurn({ id: 'b-text', kind: 'text', text: 'ExtremeText', angle: 1e308 }),
+            makeBurn({ id: 'b-stamp', kind: 'stamp', text: 'STAMPED', angle: -1e308 }),
+            makeBurn({ id: 'b-wm', kind: 'watermark', text: 'DRAFT', angle: 6e307 }),
+            makeBurn({ id: 'b-sig', kind: 'signature', text: 'Signer', angle: 1e308, strokes: [] }),
+          ]),
+          textEdits: [
+            {
+              id: 'te-1',
+              pageId: 'p0',
+              rect: { x: 40, y: 500, width: 120, height: 18 },
+              sourceRect: { x: 40, y: 500, width: 120, height: 18 },
+              anchor: { x: 40, y: 504 },
+              text: 'EditedLine',
+              originalText: 'Old',
+              fontSize: 12,
+              color: '#1b1f27',
+              bgColor: '#ffffff',
+              fontFamily: 'sans',
+              bold: false,
+              italic: false,
+              angle: 1e308,
+            },
+          ],
+        },
+        {
+          ...exportPage('a', 1, 90, [], []),
+          textEdits: [
+            {
+              id: 'te-2',
+              pageId: 'p1',
+              rect: { x: 40, y: 500, width: 120, height: 18 },
+              sourceRect: { x: 40, y: 500, width: 120, height: 18 },
+              anchor: { x: 40, y: 504 },
+              text: 'TurnedEdit',
+              originalText: 'Old',
+              fontSize: 12,
+              color: '#1b1f27',
+              bgColor: '#ffffff',
+              fontFamily: 'sans',
+              bold: false,
+              italic: false,
+              angle: -1e308,
+            },
+          ],
+        },
+      ],
+    );
+
+    const reloaded = await loadPdf(bytes);
+    expect(reloaded.getPageCount()).toBe(2);
+    const p0Text = pageText(reloaded, 0);
+    expect(p0Text).toContain('ExtremeText');
+    expect(p0Text).toContain('STAMPED');
+    expect(p0Text).toContain('DRAFT');
+    expect(p0Text).toContain('EditedLine');
+    expect(pageText(reloaded, 1)).toContain('TurnedEdit');
+    expect(pageContent(reloaded, 0)).not.toMatch(/\bNaN\b|-?Infinity\b/);
+    expect(pageContent(reloaded, 1)).not.toMatch(/\bNaN\b|-?Infinity\b/);
+  });
+
+  it('Issue #90: skips burned layers whose rect, strokes or fontSize overflow instead of stopping the export', async () => {
+    const source = await loadPdf(await threePages());
+    const { bytes } = await exportPdf(
+      [{ docId: 'a', document: source }],
+      [
+        exportPage('a', 0, 0, [], [
+          makeBurn({
+            id: 'overflow-redact',
+            kind: 'redaction',
+            text: '',
+            rect: { x: 1e308, y: 10, width: 1e308, height: 20 },
+          }),
+          makeBurn({
+            id: 'overflow-dot',
+            kind: 'signature',
+            text: '',
+            quickMark: 'dot',
+            rect: { x: 1e308, y: 10, width: 1e308, height: 20 },
+          }),
+          makeBurn({
+            id: 'overflow-circle',
+            kind: 'signature',
+            text: '',
+            quickMark: 'circle',
+            rect: { x: 1e308, y: 10, width: 1e308, height: 20 },
+          }),
+          makeBurn({
+            id: 'overflow-wm',
+            kind: 'watermark',
+            text: 'HUGE',
+            fontSize: 1e308,
+          }),
+          makeBurn({
+            id: 'overflow-strokes',
+            kind: 'signature',
+            text: '',
+            strokes: [[{ x: 1e308, y: 10 }, { x: 1e308, y: 50 }]],
+          }),
+          makeBurn({
+            id: 'healthy',
+            kind: 'text',
+            text: 'StillExported',
+            rect: { x: 72, y: 700, width: 200, height: 40 },
+            fontSize: 12,
+          }),
+        ]),
+      ],
+    );
+
+    const reloaded = await loadPdf(bytes);
+    expect(pageText(reloaded, 0)).toContain('StillExported');
+    expect(pageContent(reloaded, 0)).not.toMatch(/\bNaN\b|-?Infinity\b/);
+  });
 });

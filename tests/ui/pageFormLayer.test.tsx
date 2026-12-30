@@ -264,4 +264,63 @@ describe('on-page interactive AcroForm layer', () => {
     fireEvent.click(locate);
     expect(onLocateField).toHaveBeenCalledWith('applicant.name', 0);
   });
+
+  it('renders a checkbox and placed field named toString without prototype-read errors (#99)', () => {
+    const protoField: FormField = {
+      name: 'toString',
+      kind: 'checkbox',
+      value: 'Yes',
+      options: [],
+      readOnly: false,
+      required: false,
+      multiline: false,
+      maxLength: null,
+      fontSize: null,
+      widgets: [{ pageIndex: 0, rect: { x: 64, y: 600, width: 18, height: 18 }, annotIndex: 0, hidden: false }],
+    };
+    const widgets = pageFormWidgets([protoField], 0, A4, 0);
+    render(
+      <PageFormLayer
+        pageId="page-0"
+        pageNumber={1}
+        widgets={widgets}
+        values={{}}
+        viewport={viewportAt(1)}
+        scale={1}
+        highlight
+        activeFieldName={null}
+        focusRequest={null}
+        disabled={false}
+        onChange={vi.fn()}
+        onFocusField={vi.fn()}
+      />,
+    );
+    const box = screen.getByLabelText('toString on page 1') as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(box.className).not.toContain('sheet__field--cleared');
+
+    cleanup();
+    render(
+      <FormPanel
+        fields={[protoField]}
+        values={{}}
+        changed={[]}
+        flatten={false}
+        placed={[
+          {
+            id: 'placed-1',
+            kind: 'radio',
+            name: 'toString',
+            options: ['Yes', 'No'],
+            rect: { x: 64, y: 500, width: 120, height: 40 },
+          },
+        ]}
+        onChange={vi.fn()}
+        onReset={vi.fn()}
+        onFlatten={vi.fn()}
+      />,
+    );
+    const selects = screen.getAllByRole('combobox') as HTMLSelectElement[];
+    expect(selects[0]!.value).toBe('');
+  });
 });

@@ -12,6 +12,10 @@ import type { PDFPage } from '@cantoo/pdf-lib';
 import { parseHexColor } from '../core/color';
 import type { Point, Rect } from '../core/types';
 
+function isFinitePoint(point: Point): boolean {
+  return Number.isFinite(point.x) && Number.isFinite(point.y);
+}
+
 /**
  * Draws the strokes of a handwritten signature.
  *
@@ -25,14 +29,13 @@ export function drawStrokes(
   color: string,
 ): void {
   const path = strokes
-    .map((stroke) =>
-      stroke
-        .map((point, index) => {
-          const drawn = fromUser(point);
-          return `${index === 0 ? 'M' : 'L'} ${drawn.x.toFixed(3)} ${(-drawn.y).toFixed(3)}`;
-        })
-        .join(' '),
-    )
+    .map((stroke) => {
+      const mapped = stroke.map(fromUser);
+      if (!mapped.every(isFinitePoint)) return '';
+      return mapped
+        .map((drawn, index) => `${index === 0 ? 'M' : 'L'} ${drawn.x.toFixed(3)} ${(-drawn.y).toFixed(3)}`)
+        .join(' ');
+    })
     .filter((segment) => segment.length > 0)
     .join(' ');
 
@@ -50,14 +53,15 @@ export function drawStrokes(
 /**
  * Draws a closed polygon.
  *
- * A polygon of fewer than three points is not a shape and is left out.
+ * A polygon of fewer than three points, or with any non-finite coordinate, is
+ * not a shape and is left out.
  */
 export function drawPolygon(
   page: PDFPage,
   points: readonly Point[],
   style: { fill?: [number, number, number]; stroke?: [number, number, number]; lineWidth?: number },
 ): void {
-  if (points.length < 3) return;
+  if (points.length < 3 || !points.every(isFinitePoint)) return;
 
   const path = `${points
     .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(3)} ${(-point.y).toFixed(3)}`)

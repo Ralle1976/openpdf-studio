@@ -36,7 +36,7 @@ import type { OpenedDocument } from './opening';
 import { initialState } from './reducer';
 import { signatureVaultStore } from './signatureVaultStore';
 import type { VaultClearOutcome } from './signatureVaultStore';
-import { LOCALE_KEY } from '../ui/words';
+import { clearStoredLocale } from '../ui/locale';
 import type { Action, SessionState } from './types';
 
 export type ClearOutcome = 'cleared' | 'held-by-other-tab' | 'sweep-failed' | 'unsupported';
@@ -66,6 +66,10 @@ export class Keeper {
   private off = false;
   /** The slot was cleared since the switch was thrown, or held nothing. */
   private cleared = true;
+  /** The copy in the vault was discarded; a failure is remembered until it works. */
+  private vaultCleared = true;
+  /** The clear of the vault that is running; a second one waits for it. */
+  private vaultClearing: Promise<VaultClearOutcome> | null = null;
   /** The work that was last asked for. */
   private asked: unknown[] = [];
   private shown: KeepStatus = 'checking';
@@ -95,8 +99,12 @@ export class Keeper {
     // The switch is read before the slot is asked for.
     this.off = this.setting.off();
     this.cleared = !this.off;
+    this.vaultCleared = !this.off;
     if (this.off) {
-      signatureVaultStore.clear();
+      // The copy in the vault goes with the switch: a start that finds the
+      // keeping off leaves nothing of the session behind. The copy that could
+      // not be discarded is tried again while the tab comes back into view.
+      void this.discardVault();
       clearExportCounts();
       this.publish('off');
     }
@@ -185,9 +193,15 @@ export class Keeper {
    * was actually cleared or stayed behind.
    */
   async clearAll(): Promise<ClearOutcome> {
-    if (!this.running) return 'cleared';
+    if (!this.running) {
+      // No keeper stands: the copy in the vault and the counts of the exports
+      // are still thrown away.
+      const vault = await this.discardVault();
+      clearExportCounts();
+      return vault === 'cleared' ? 'cleared' : vault;
+    }
     try {
-      window.localStorage.removeItem(LOCALE_KEY);
+      clearStoredLocale();
     } catch {
       // Ignore storage removal errors in restricted browser contexts.
     }
@@ -203,7 +217,7 @@ export class Keeper {
     // non-'on' value remained) and the slot are cleared once more.
     this.setting.turn(true);
     this.forgetWaiting();
-    const vaultClear = signatureVaultStore.clear();
+    const vaultClear = this.discardVault();
     clearExportCounts();
     this.generation += 1;
     this.cleared = false;
@@ -213,10 +227,30 @@ export class Keeper {
     return this.combineClearOutcome(slotOutcome ?? 'sweep-failed', vaultOutcome);
   }
 
+  /**
+   * Discards the copy in the vault and remembers whether it worked.
+   *
+   * A clear that runs already is waited for instead of a second one being
+   * started: the browser queues a second delete request behind the first, and
+   * a queued request is never told that it is blocked.
+   */
+  private async discardVault(): Promise<VaultClearOutcome> {
+    if (this.vaultClearing) return this.vaultClearing;
+    const clearing = (async () => {
+      try {
+        const outcome = await signatureVaultStore.clear();
+        this.vaultCleared = outcome === 'cleared';
+        return outcome;
+      } finally {
+        this.vaultClearing = null;
+      }
+    })();
+    this.vaultClearing = clearing;
+    return clearing;
+  }
+
   private combineClearOutcome(slot: ClearOutcome, vault: VaultClearOutcome): ClearOutcome {
-    if (vault !== 'cleared') {
-      this.cleared = false;
-    }
+    this.vaultCleared = vault === 'cleared';
     if (slot === 'unsupported') return 'unsupported';
     if (slot === 'held-by-other-tab' || vault === 'held-by-other-tab') return 'held-by-other-tab';
     if (slot === 'sweep-failed' || vault === 'sweep-failed') return 'sweep-failed';
@@ -230,7 +264,7 @@ export class Keeper {
         const outcome = await this.starting;
         if (outcome) return outcome;
       }
-      return this.cleared ? 'cleared' : 'sweep-failed';
+      return this.cleared && this.vaultCleared ? 'cleared' : 'sweep-failed';
     }
     // Flip `this.off` before persisting the setting so a synchronous storage
     // listener cannot re-enter `switchOff()` and race with this sweep.
@@ -244,7 +278,7 @@ export class Keeper {
     this.clearFirst = false;
     // What the slot held goes with it, the work that waited for a password too.
     this.forgetWaiting();
-    const vaultClear = signatureVaultStore.clear();
+    const vaultClear = this.discardVault();
     clearExportCounts();
     // Nothing of the work is written now; a switch turned on again writes it, changed or not.
     this.writer.reset();
@@ -264,12 +298,13 @@ export class Keeper {
 
   private switchOn(persistOn = false): void {
     // A sweep that is still open held the slot.
-    if (!this.cleared) this.release();
+    if (!this.cleared || !this.vaultCleared) this.release();
     // Flip `this.off` and persist the setting before reloading the vault so
     // `isKeepingEnabled()` already reads `'on'` and synchronous storage
     // listeners cannot re-enter `switchOn()`.
     this.off = false;
     this.cleared = true;
+    this.vaultCleared = true;
     this.generation += 1;
     this.starting = null;
     if (persistOn) this.setting.turn(false);
@@ -439,9 +474,13 @@ export class Keeper {
   private onReturn = (): void => {
     if (!this.running || this.frozen || this.ready || this.starting || this.shown === 'on') return;
     // Off, the slot is asked for only while a copy is still to be discarded.
-    if (this.off && this.cleared) return;
-    if (this.off && signatureVaultStore.getPersistError() !== null) {
-      void signatureVaultStore.clear();
+    if (this.off && this.cleared && this.vaultCleared) return;
+    if (this.off && !this.vaultCleared) {
+      // The copy in the vault could not be discarded: it is tried again now,
+      // and the slot is swept once the vault stands still. A failure that is
+      // not remembered is a failure that never ends.
+      void this.discardVault().then(() => this.begin());
+      return;
     }
     this.begin();
   };

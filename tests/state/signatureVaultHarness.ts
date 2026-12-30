@@ -28,6 +28,7 @@ export function installFakeIndexedDb() {
   const databases = new Map<string, Map<string, Map<string, unknown>>>();
   const openConnections = new Map<string, Set<FakeConnection>>();
   const pendingDeleteWaiters = new Map<string, Array<() => void>>();
+  const queuedDeletes = new Map<string, Array<() => void>>();
   const activeBlockedDeletes = new Map<string, number>();
   const pendingOpenWaiters = new Map<string, Array<() => void>>();
   const openedNames: string[] = [];
@@ -80,6 +81,12 @@ export function installFakeIndexedDb() {
       return;
     }
     activeBlockedDeletes.delete(name);
+    // The requests that waited in the delete queue run now.
+    const queued = queuedDeletes.get(name);
+    if (queued && queued.length > 0) {
+      const ready = queued.splice(0, queued.length);
+      for (const run of ready) queueMicrotask(run);
+    }
     const waiters = pendingOpenWaiters.get(name);
     if (!waiters || waiters.length === 0) return;
     const ready = waiters.splice(0, waiters.length);
@@ -293,7 +300,7 @@ export function installFakeIndexedDb() {
     deleteDatabase(name: string) {
       deletedNames.push(name);
       const req: Record<string, unknown> = { onsuccess: null, onerror: null, onblocked: null };
-      schedule(() => {
+      const run = () => {
         if (state.failDeletes) {
           (req.onerror as (() => void) | null)?.();
           return;
@@ -346,6 +353,18 @@ export function installFakeIndexedDb() {
         }
         databases.delete(name);
         (req.onsuccess as (() => void) | null)?.();
+      };
+      schedule(() => {
+        // A delete request that is queued behind a blocked one waits for it,
+        // and the browser tells it nothing until the queue is free: it is
+        // never told that it is blocked (W3C IndexedDB).
+        if ((activeBlockedDeletes.get(name) ?? 0) > 0) {
+          const queued = queuedDeletes.get(name) ?? [];
+          queued.push(run);
+          queuedDeletes.set(name, queued);
+          return;
+        }
+        run();
       });
       return req;
     },

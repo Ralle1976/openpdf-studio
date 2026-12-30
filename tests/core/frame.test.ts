@@ -4,6 +4,7 @@ import {
   displayedRect,
   displayedSize,
   displayedToUser,
+  foldAngle,
   rotateVector,
   topLeftCorner,
   userToDisplayed,
@@ -79,5 +80,18 @@ describe('the page frame', () => {
     const turnedRight = rotateVector({ x: 1, y: 0 }, 90);
     const turnedUp = rotateVector({ x: 0, y: 1 }, 90);
     expect(topLeftCorner(rect, turnedRight, turnedUp)).toEqual({ x: 72, y: 700 });
+  });
+
+  it('Issue #88: folds angles near Number.MAX_VALUE before converting to radians', () => {
+    expect(foldAngle(0)).toBe(0);
+    expect(foldAngle(-360)).toBe(0);
+    expect(foldAngle(450)).toBe(90);
+    expect(Number.isFinite(foldAngle(1e308))).toBe(true);
+    expect(Math.abs(foldAngle(1e308))).toBeLessThan(360);
+
+    const rotated = rotateVector({ x: 1, y: 0 }, 1e308);
+    expect(Number.isFinite(rotated.x)).toBe(true);
+    expect(Number.isFinite(rotated.y)).toBe(true);
+    expect(Math.hypot(rotated.x, rotated.y)).toBeCloseTo(1, 6);
   });
 });

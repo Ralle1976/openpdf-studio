@@ -97,8 +97,15 @@ export function buildAnnotation(
 
   const bounds = quads.length > 0 ? boundsOfQuads(quads) : boundsOfRect(rect);
 
-  // The rectangle and the quad points are the numbers that get written.
-  const numbers = [bounds.x0, bounds.y0, bounds.x1, bounds.y1];
+  // The rectangle, its span and the quad points are the numbers that get written.
+  const numbers = [
+    bounds.x0,
+    bounds.y0,
+    bounds.x1,
+    bounds.y1,
+    bounds.x1 - bounds.x0,
+    bounds.y1 - bounds.y0,
+  ];
   for (const quad of quads) numbers.push(quad.x1, quad.y1, quad.x2, quad.y2);
   if (!numbers.every(Number.isFinite)) return null;
 

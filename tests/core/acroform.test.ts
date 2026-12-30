@@ -7,6 +7,7 @@ import {
   fieldLabel,
   fieldValue,
   isChecked,
+  renameField,
   selectedOptions,
   withFieldValue,
   withoutFieldValue,
@@ -83,5 +84,19 @@ describe('the form model', () => {
   it('AT-I09 splits the value of a choice field into its options', () => {
     const entry = field({ kind: 'dropdown', value: 'Germany, France' });
     expect(selectedOptions(entry, {})).toEqual(['Germany', 'France']);
+  });
+
+  it('does not copy inherited Object.prototype properties in renameField (#99)', () => {
+    for (const protoName of ['toString', 'constructor', 'valueOf', '__proto__']) {
+      const untouched = renameField(protoName, 'renamed', [], {});
+      expect(untouched.name).toBe('renamed');
+      expect(Object.prototype.hasOwnProperty.call(untouched.values, 'renamed')).toBe(false);
+      expect(untouched.values).toEqual({});
+
+      const moved = renameField(protoName, 'renamed', [], { [protoName]: 'custom' });
+      expect(moved.name).toBe('renamed');
+      expect(moved.values.renamed).toBe('custom');
+      expect(Object.prototype.hasOwnProperty.call(moved.values, protoName)).toBe(false);
+    }
   });
 });

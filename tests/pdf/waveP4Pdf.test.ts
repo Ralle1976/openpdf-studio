@@ -247,4 +247,59 @@ describe('Wave P4 PDF engine features', () => {
     expect(content).toContain('200 650 l');
     expect(content).toContain('70 -300 m');
   });
+
+  it('Issue #90 (sibling): skips drawings and measurements whose coordinates overflow instead of stopping export', async () => {
+    const source = await PDFDocument.load(await twoBlankPages());
+    const page = {
+      ...exportPage('doc', 0),
+      drawings: [
+        {
+          id: 'd-overflow-ellipse',
+          kind: 'ellipse' as const,
+          start: { x: -1e308, y: 10 },
+          end: { x: 1e308, y: 40 },
+          strokes: [],
+          color: '#2563eb',
+          strokeWidth: 2,
+          opacity: 1,
+        },
+        {
+          id: 'd-overflow-arrow',
+          kind: 'arrow' as const,
+          start: { x: -1e308, y: 10 },
+          end: { x: 1e308, y: 40 },
+          strokes: [],
+          color: '#dc2626',
+          strokeWidth: 1e308,
+          opacity: 1,
+        },
+        {
+          id: 'd-ok',
+          kind: 'line' as const,
+          start: { x: 50, y: 500 },
+          end: { x: 180, y: 520 },
+          strokes: [],
+          color: '#16a34a',
+          strokeWidth: 2,
+          opacity: 1,
+        },
+      ],
+      measurements: [
+        {
+          id: 'm-overflow',
+          start: { x: 1e308, y: 10 },
+          end: { x: 1e308, y: 40 },
+          unit: 'mm' as const,
+          scaleRatio: 1e308,
+          color: '#dc2626',
+        },
+      ],
+    };
+
+    const { bytes } = await exportPdf([{ docId: 'doc', document: source }], [page]);
+    const content = pageContent(await loadPdf(bytes), 0);
+    expect(content).toContain('50 500 m');
+    expect(content).toContain('180 520 l');
+    expect(content).not.toMatch(/\bNaN\b|-?Infinity\b/);
+  });
 });

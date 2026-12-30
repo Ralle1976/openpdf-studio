@@ -7,6 +7,7 @@
  */
 import { uid } from '../core/ids';
 import { sanitizeDocumentName } from '../core/keptRecord';
+import { emptyFormValues } from '../core/formValues';
 import { loadPdf, MAX_FILE_BYTES, pageRotations, PdfError } from '../pdf/document';
 import { readForm } from '../pdf/formRead';
 import { readMetadata } from '../pdf/metadata';
@@ -93,7 +94,7 @@ export async function openDocument(id: string, file: File, password?: string): P
     anchor: null,
     active: 0,
     formFields: form?.fields ?? [],
-    formValues: {},
+    formValues: emptyFormValues(),
     metadata: readMetadata(pdf),
     stripMetadata: false,
     outline: [],
