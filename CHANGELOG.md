@@ -20,6 +20,36 @@ cut on a tree that holds them.
 
 ### Added
 
+- **The Handbook Reaches the Wiki of the Project** (`AT-H19`, `AT-H20`,
+  `scripts/wiki-publish.mjs`, `scripts/wiki-publish.d.mts`,
+  `tests/config/wikiPages.test.ts`, `tests/config/wikiPublish.test.ts`,
+  `tests/config/wikiPublishCommand.test.ts`, `tests/config/wikiRepository.ts`):
+  - *The publisher* (`npm run wiki:publish`): the pages of `docs/wiki/` travel
+    into the wiki repository of the project on GitHub — `<repository>.wiki.git` —
+    so the handbook stands beside the code, where a reader finds it. The run
+    clones the wiki as it stands, writes the pages of the tree, commits what
+    changed and pushes; the push is a fast-forward or it fails, and it is never
+    forced. A page a person wrote in the web interface stands: the publisher
+    writes down which pages it manages (`.openpdf-pages.json`) and only those go
+    when the tree stops generating them.
+  - *The first page* (exit code 2): GitHub makes the wiki repository with the
+    first page, and the first page is written in the web interface — no API
+    writes into a wiki that has none. A run that meets such a wiki names the
+    one address that opens the form of the first page and says what to paste
+    into it; `npm run wiki:publish -- --open` opens that form in the browser of
+    the machine.
+  - *The rule of a link* (`AT-H19`): a page of the wiki is rendered beside the
+    code repository and never inside it, so a link to a relative `*.md` file or
+    to a file under `blob/<branch>/` dangles at the first rename. The publisher
+    refuses such a page before it touches the wiki, names the page and the line,
+    and the page of the tree is checked by the suite. The page of the security
+    policy in `docs/wiki/Datenschutz-und-Sicherheit.md` now leads to the
+    policy of the repository instead of to a file under `blob/main/`.
+  - *The run that only looks* (`npm run wiki:publish:check`): the wiki is read
+    and nothing is written; the run ends with the code 1 when the wiki carries
+    other pages than the tree does, and with the code 0 when it carries the
+    same ones.
+
 - **The Page for the Crawlers and the Link to the Source** (`docs/SPEC_WALL.md`
   §13, `AT-H18`, `AT-U162`, `tests/config/searchEngineFiles.test.ts`,
   `tests/ui/workbench.test.tsx`, `tests/ui/helpCenter.test.tsx`):

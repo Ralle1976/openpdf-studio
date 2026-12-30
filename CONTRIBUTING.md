@@ -87,6 +87,13 @@ in no store, and the way out of everything empties the registers. It builds,
 serves a preview of its own and changes nothing in the repository; the
 [`security policy`](SECURITY.md) names what it holds.
 
+`npm run wiki:publish` is not a gate of a pull request either: it writes the
+pages of `docs/wiki/` into the wiki repository of the project on GitHub.
+`npm run wiki:publish:check` looks at that repository and writes nothing — it
+ends with the code 1 when the wiki carries other pages than the tree does, and
+with the code 2 when the wiki has no page yet, because GitHub makes that
+repository with the first page.
+
 ## The hygiene gate
 
 The gate blocks a commit that carries an absolute local path, a private or LAN

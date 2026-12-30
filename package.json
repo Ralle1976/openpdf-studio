@@ -26,6 +26,8 @@
     "live:smoke": "node scripts/live-smoke.mjs",
     "docs:check-drift": "node scripts/docs-video-drift.mjs",
     "wiki:sync": "node scripts/sync-wiki.mjs",
+    "wiki:publish": "node scripts/wiki-publish.mjs",
+    "wiki:publish:check": "node scripts/wiki-publish.mjs --check",
     "videos:produce": "python scripts/produce-videos.py --all",
     "videos:refresh-stale": "python scripts/produce-videos.py --stale-only"
   },
