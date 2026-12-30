@@ -130,4 +130,18 @@ describe('the layout of interactive form widgets on a page', () => {
     expect(firstVisiblePageIndex(checked)).toBe(2);
     expect(radioInputGroupName('slot-3', 'plan')).toBe('sheet-radio-slot-3-plan');
   });
+
+  it('ignores inherited Object.prototype properties in widgetCleared (#99)', () => {
+    for (const protoName of ['toString', 'constructor', 'valueOf', '__proto__']) {
+      const box = makeField({
+        name: protoName,
+        kind: 'checkbox',
+        value: 'Yes',
+        widgets: [{ pageIndex: 0, rect: { x: 10, y: 10, width: 18, height: 18 }, annotIndex: 0, hidden: false }],
+      });
+      expect(widgetCleared(box, {})).toBe(false);
+      expect(widgetCleared(box, { [protoName]: 'Off' })).toBe(true);
+      expect(widgetCleared(box, { [protoName]: 'Yes' })).toBe(false);
+    }
+  });
 });

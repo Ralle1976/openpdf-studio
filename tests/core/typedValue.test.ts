@@ -143,4 +143,17 @@ describe('the value a page shows', () => {
     });
     expect(typedValues([twice], { 'invoice.recipient': 'Globex' }, 1)).toHaveLength(2);
   });
+
+  it('ignores inherited Object.prototype properties for fields named toString or constructor (#99)', () => {
+    for (const protoName of ['toString', 'constructor', 'valueOf', '__proto__']) {
+      const checkbox = field({ name: protoName, kind: 'checkbox', value: 'Yes' });
+      const text = field({ name: protoName, kind: 'text', value: 'initial' });
+      expect(typedValues([checkbox], {}, 1)).toEqual([]);
+      expect(typedValues([text], {}, 1)).toEqual([]);
+
+      const cleared = typedValues([checkbox], { [protoName]: 'Off' }, 1);
+      expect(cleared).toHaveLength(1);
+      expect(cleared[0]!.value).toBe('Off');
+    }
+  });
 });
