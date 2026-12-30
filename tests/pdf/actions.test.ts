@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import { loadPdf } from '../../src/pdf/document';
 import { exportPdf } from '../../src/pdf/export';
-import { addLink, address, documentWithActions, documentWithFieldActions, documentWithOddActions } from './actionFixtures';
+import { addLink, action, address, documentWithActions, documentWithFieldActions, documentWithOddActions } from './actionFixtures';
 import { scriptActions, snapshot } from './objectModel';
 import { annotationText, annotations, exportPage, loadDocument } from './support';
 
@@ -170,5 +170,31 @@ describe('the actions of a page', () => {
     expect(annotationText(http!.lookup(PDFName.of('A'), PDFDict), 'URI')).toBe('http://example.org/public');
     expect(annotationText(mailto!.lookup(PDFName.of('A'), PDFDict), 'URI')).toBe('mailto:billing@example.org');
     expect(annotationText(ftp!.lookup(PDFName.of('A'), PDFDict), 'URI')).toBe('ftp://files.example.org/spec.pdf');
+  });
+
+  it('Issue #77: strips every unsafe action subtype, not just /Launch and /JavaScript', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    const { context } = doc;
+
+    addLink(page, { A: action(context, 'SubmitForm', { F: PDFString.of('https://example.org/post') }) });
+    addLink(page, { A: action(context, 'ImportData', { F: PDFString.of('data.fdf') }) });
+    addLink(page, { A: action(context, 'ResetForm', { Fields: [] }) });
+    addLink(page, { A: action(context, 'GoTo', { D: [page.ref, PDFName.of('Fit')] }) });
+    addLink(page, { A: address(context, 'https://example.org/invoice') });
+
+    const exported = await loadDocument(await exportFirst(await doc.save()));
+    const links = annotations(exported, 0);
+
+    // SubmitForm, ImportData, ResetForm must not travel into the export.
+    const [submit, importData, reset, goto, safeUri] = links as PDFDict[];
+    expect(submit!.has(PDFName.of('A'))).toBe(false);
+    expect(importData!.has(PDFName.of('A'))).toBe(false);
+    expect(reset!.has(PDFName.of('A'))).toBe(false);
+
+    // GoTo and a safe URI survive.
+    expect(goto!.has(PDFName.of('A'))).toBe(true);
+    expect(safeUri!.has(PDFName.of('A'))).toBe(true);
+    expect(scriptActions(exported)).toEqual([]);
   });
 });

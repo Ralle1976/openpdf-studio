@@ -1514,7 +1514,15 @@ export function createSignatureVaultStore(
     }
   } else {
     state = createEmptyVault();
-    removeFromStorage(backing);
+    // Only clear storage when it holds the vault key: opening a second tab
+    // with Keeping OFF must not write to storage (and fire a storage event
+    // that wipes another tab's RAM-only signatures) when storage is empty (#71).
+    if (backing) {
+      const current = readRawFromStorage(backing);
+      if (current.ok && current.raw !== null) {
+        removeFromStorage(backing);
+      }
+    }
     idbHydrated = !useIndexedDb || typeof indexedDB === 'undefined';
     if (useIndexedDb && typeof indexedDB !== 'undefined') {
       enqueueBestEffortIdbClear();
