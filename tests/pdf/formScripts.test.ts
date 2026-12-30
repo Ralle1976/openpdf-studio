@@ -197,4 +197,137 @@ describe('AT-J01 an entry the file wrote wrong names no script', () => {
     expect(scripts.huge!.calculate!.length).toBeGreaterThan(64 * 1024);
     expect(scripts.huge!.calculate!.length).toBeLessThan(400_000);
   });
+
+  it('aborts single-block FlateDecode /JS inflation before exceeding the 256 KB decode cap (#100)', async () => {
+    /**
+     * Builds an RFC 1951 single-block fixed-Huffman zlib stream expanding to
+     * `totalBytes` copies of 'a'. When `terminate` is false, the block is left
+     * truncated without an EOB symbol so any decoder that inflates the whole
+     * block before enforcing the byte budget fails with a bad-encoding error.
+     */
+    function singleBlockDeflate(totalBytes: number, terminate: boolean): Uint8Array {
+      const out: number[] = [0x78, 0x01];
+      let bitBuf = 0;
+      let bitCount = 0;
+      const pushLsb = (val: number, bits: number) => {
+        bitBuf |= val << bitCount;
+        bitCount += bits;
+        while (bitCount >= 8) {
+          out.push(bitBuf & 0xff);
+          bitBuf >>>= 8;
+          bitCount -= 8;
+        }
+      };
+      const pushMsb = (val: number, bits: number) => {
+        for (let i = bits - 1; i >= 0; i -= 1) pushLsb((val >>> i) & 1, 1);
+      };
+      // BFINAL=1, BTYPE=01 (fixed Huffman)
+      pushLsb(1, 1);
+      pushLsb(1, 2);
+      // Literal 'a' (97 -> 8-bit fixed code 145)
+      pushMsb(97 + 48, 8);
+      let remaining = totalBytes - 1;
+      while (remaining >= 258) {
+        pushMsb(197, 8); // length 258 (symbol 285)
+        pushMsb(0, 5); // distance 1 (symbol 0)
+        remaining -= 258;
+      }
+      for (let i = 0; i < remaining; i += 1) pushMsb(97 + 48, 8);
+      if (terminate) {
+        pushMsb(0, 7); // EOB (symbol 256)
+        if (bitCount > 0) out.push(bitBuf & 0xff);
+        let s1 = 1;
+        let s2 = 0;
+        for (let i = 0; i < totalBytes; i += 1) {
+          s1 = (s1 + 97) % 65521;
+          s2 = (s2 + s1) % 65521;
+        }
+        out.push((s2 >>> 8) & 0xff, s2 & 0xff, (s1 >>> 8) & 0xff, s1 & 0xff);
+      } else if (bitCount > 0) {
+        out.push(bitBuf & 0xff);
+      }
+      return new Uint8Array(out);
+    }
+
+    // 1. Truncated 2 MB single-block stream proves readBlock aborts mid-block at the cap
+    //    (if readBlock inflated the whole block first, it would hit truncation and return undefined).
+    const docTruncated = await PDFDocument.create();
+    docTruncated.addPage([200, 200]);
+    const f1 = docTruncated.getForm().createTextField('truncatedBomb');
+    f1.addToPage(docTruncated.getPage(0), { x: 10, y: 10, width: 100, height: 20 });
+    const truncStream = docTruncated.context.stream(singleBlockDeflate(2 * 1024 * 1024, false), {
+      Filter: 'FlateDecode',
+    });
+    f1.acroField.dict.set(
+      PDFName.of('AA'),
+      docTruncated.context.obj({
+        C: docTruncated.context.obj({ S: 'JavaScript', JS: docTruncated.context.register(truncStream) }),
+      }),
+    );
+    const truncScripts = await read(await docTruncated.save());
+    expect(truncScripts.truncatedBomb?.calculate).toBeDefined();
+    expect(truncScripts.truncatedBomb!.calculate!.length).toBe(64 * 1024 + 1);
+
+    // 2. Complete 32 MB single-block deflate stream (~211 KB compressed) aborts fast and stays capped.
+    const doc32Mb = await PDFDocument.create();
+    doc32Mb.addPage([200, 200]);
+    const f2 = doc32Mb.getForm().createTextField('singleBlock32Mb');
+    f2.addToPage(doc32Mb.getPage(0), { x: 10, y: 10, width: 100, height: 20 });
+    const bigStream = doc32Mb.context.stream(singleBlockDeflate(32 * 1024 * 1024, true), {
+      Filter: 'FlateDecode',
+    });
+    f2.acroField.dict.set(
+      PDFName.of('AA'),
+      doc32Mb.context.obj({
+        C: doc32Mb.context.obj({ S: 'JavaScript', JS: doc32Mb.context.register(bigStream) }),
+      }),
+    );
+    const saved32Mb = await doc32Mb.save();
+    const start = performance.now();
+    const bigScripts = await read(saved32Mb);
+    const elapsedMs = performance.now() - start;
+    expect(bigScripts.singleBlock32Mb?.calculate).toBeDefined();
+    expect(bigScripts.singleBlock32Mb!.calculate!.length).toBe(64 * 1024 + 1);
+    expect(elapsedMs).toBeLessThan(1_000);
+
+    // 3. Chained [/FlateDecode /FlateDecode] nested bomb aborts in the first stage before outer inflate.
+    const docChained = await PDFDocument.create();
+    docChained.addPage([200, 200]);
+    const f3 = docChained.getForm().createTextField('nestedBomb');
+    f3.addToPage(docChained.getPage(0), { x: 10, y: 10, width: 100, height: 20 });
+    const innerTrunc = singleBlockDeflate(2 * 1024 * 1024, false);
+    const chainedStream = PDFRawStream.of(
+      docChained.context.obj({ Filter: ['FlateDecode', 'FlateDecode'] }) as PDFDict,
+      innerTrunc,
+    );
+    f3.acroField.dict.set(
+      PDFName.of('AA'),
+      docChained.context.obj({
+        C: docChained.context.obj({ S: 'JavaScript', JS: docChained.context.register(chainedStream) }),
+      }),
+    );
+    const chainedScripts = await read(await docChained.save());
+    expect(chainedScripts.nestedBomb?.calculate).toBeDefined();
+    expect(chainedScripts.nestedBomb!.calculate!.length).toBe(64 * 1024 + 1);
+
+    // 4. Legitimate chained filter [/ASCIIHexDecode /FlateDecode] still decodes normally.
+    const docLegitChain = await PDFDocument.create();
+    docLegitChain.addPage([200, 200]);
+    const f4 = docLegitChain.getForm().createTextField('hexFlate');
+    f4.addToPage(docLegitChain.getPage(0), { x: 10, y: 10, width: 100, height: 20 });
+    const flated = new Uint8Array(deflateSync(new TextEncoder().encode(CALCULATE)));
+    const hex = Array.from(flated, (b) => b.toString(16).padStart(2, '0')).join('') + '>';
+    const hexFlateStream = PDFRawStream.of(
+      docLegitChain.context.obj({ Filter: ['ASCIIHexDecode', 'FlateDecode'] }) as PDFDict,
+      new TextEncoder().encode(hex),
+    );
+    f4.acroField.dict.set(
+      PDFName.of('AA'),
+      docLegitChain.context.obj({
+        C: docLegitChain.context.obj({ S: 'JavaScript', JS: docLegitChain.context.register(hexFlateStream) }),
+      }),
+    );
+    const legitScripts = await read(await docLegitChain.save());
+    expect(legitScripts.hexFlate?.calculate).toBe(CALCULATE);
+  });
 });

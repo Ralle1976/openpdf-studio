@@ -15,7 +15,7 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRawStream } from '@cantoo/pdf-lib';
 import type { PDFContext, PDFDocument, PDFPage } from '@cantoo/pdf-lib';
 
-import { radioBoxes, RADIO_DEFAULT_OPTIONS } from '../core/acroform';
+import { ownFieldValue, radioBoxes, RADIO_DEFAULT_OPTIONS } from '../core/acroform';
 import type { FormValues } from '../core/acroform';
 import { displayedRect } from '../core/frame';
 import type { PageBox } from '../core/frame';
@@ -47,7 +47,7 @@ export function writePlacedFields(
     const place = space === 'displayed' ? displayedRect(box, rotation, field.rect) : field.rect;
     if (!isFiniteRect(place)) continue;
     const name = uniqueName(usedNames, field.name);
-    const initial = values[field.name] ?? field.defaultValue ?? '';
+    const initial = ownFieldValue(values, field.name) ?? field.defaultValue ?? '';
     switch (field.kind) {
       case 'text':
         writeTextField(form, field, name, place, page, initial);

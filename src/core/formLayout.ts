@@ -7,7 +7,7 @@
  * right — so Tab navigation on the sheet matches how a human reads a form.
  */
 import type { FormField, FormValues, FormWidget } from './acroform';
-import { editableFields, isChecked } from './acroform';
+import { editableFields, isChecked, ownFieldValue } from './acroform';
 import { intersectRect } from './crop';
 import { displayedRect, type PageBox } from './frame';
 import type { Rect } from './types';
@@ -102,7 +102,7 @@ function compareReadingOrder(a: PageFormWidget, b: PageFormWidget): number {
  */
 export function widgetCleared(field: FormField, values: FormValues): boolean {
   if (field.kind !== 'checkbox') return false;
-  const current = values[field.name];
+  const current = ownFieldValue(values, field.name);
   if (current === undefined) return false;
   return isChecked(field.value) && !isChecked(current);
 }

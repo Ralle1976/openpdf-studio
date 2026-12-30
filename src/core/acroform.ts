@@ -157,10 +157,18 @@ export function checkboxValue(checked: boolean): string {
 }
 
 /**
+ * The user's own entry for a field name, or undefined when the map carries
+ * none of its own (never reading inherited properties from Object.prototype).
+ */
+export function ownFieldValue(values: FormValues, name: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(values, name) ? values[name] : undefined;
+}
+
+/**
  * The value the user sees: their own entry, or the value of the document.
  */
 export function fieldValue(field: FormField, values: FormValues): string {
-  const own = Object.prototype.hasOwnProperty.call(values, field.name) ? values[field.name] : undefined;
+  const own = ownFieldValue(values, field.name);
   return own === undefined ? field.value : own;
 }
 
@@ -178,10 +186,10 @@ export function editableFields(fields: readonly FormField[]): FormField[] {
  */
 export function changedFields(fields: readonly FormField[], values: FormValues): string[] {
   return fields
-    .filter(
-      (field) =>
-        Object.prototype.hasOwnProperty.call(values, field.name) && values[field.name] !== field.value,
-    )
+    .filter((field) => {
+      const own = ownFieldValue(values, field.name);
+      return own !== undefined && own !== field.value;
+    })
     .map((field) => field.name);
 }
 
@@ -293,7 +301,7 @@ export function renameField(
   const bounded = wanted.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, MAX_PLACED_FIELD_NAME_LENGTH);
   if (bounded.length === 0 || bounded === name) return { name, values };
   if (taken.includes(bounded)) return { name, values };
-  const value = values[name];
+  const value = ownFieldValue(values, name);
   if (value === undefined) return { name: bounded, values };
   const moved = { ...values, [bounded]: value };
   delete moved[name];

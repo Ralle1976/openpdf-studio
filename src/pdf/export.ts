@@ -514,7 +514,14 @@ export async function exportPdf(
     // the box hides cannot be read from the file, and the value of a field is
     // written into it twice - in the form and in the look of the widget.
     const hidden = hiddenFields.get(docId);
-    for (const name of hidden ?? []) values[name] = '';
+    for (const name of hidden ?? []) {
+      Object.defineProperty(values, name, {
+        value: '',
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
     // A field the workbench cannot render is marked for the reader; the export
     // itself is not held up by it.
     const omitOptions = hidden ? new Set(hidden) : undefined;
