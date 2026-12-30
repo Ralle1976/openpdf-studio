@@ -162,6 +162,15 @@ describe('Wave 2 UI controls', () => {
     );
     fireEvent.change(screen.getByLabelText('Subline of the stamp'), { target: { value: 'Reviewed' } });
     expect(onUpdate).toHaveBeenCalledWith('s1', { subline: 'Reviewed' });
+
+    // Issue #88 & #90: typing an out-of-range angle or font size clamps into bounds.
+    fireEvent.change(screen.getByLabelText('Angle in degrees'), { target: { value: '1e308' } });
+    expect(onUpdate).toHaveBeenCalledWith('s1', { angle: 180 });
+    fireEvent.change(screen.getByLabelText('Angle in degrees'), { target: { value: '-1e308' } });
+    expect(onUpdate).toHaveBeenCalledWith('s1', { angle: -180 });
+    const sizeInputs = screen.getAllByLabelText('Font size in points');
+    fireEvent.change(sizeInputs[sizeInputs.length - 1]!, { target: { value: '1e308' } });
+    expect(onUpdate).toHaveBeenCalledWith('s1', { fontSize: 144 });
   });
 
   it('pre-fills ExtractDialog when initialExpression is passed', () => {

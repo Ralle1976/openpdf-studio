@@ -24,6 +24,7 @@ import {
 } from '@cantoo/pdf-lib';
 import type { PDFPage } from '@cantoo/pdf-lib';
 import { orderLine } from '../core/bidi';
+import { foldAngle } from '../core/frame';
 import type { Shaper } from './shaped';
 
 /** What an operator takes: the file also takes a dictionary, which the typings leave out. */
@@ -79,7 +80,17 @@ function seeThrough(page: PDFPage, opacity: number): PDFName {
 
 /** Writes a line with the glyphs the face shaped for it. */
 export function drawShaped(page: PDFPage, shaper: Shaper, text: string, ink: ShapedInk): void {
-  const turn = degreesToRadians(ink.angle);
+  const safeAngle = foldAngle(ink.angle);
+  if (
+    !Number.isFinite(safeAngle) ||
+    !Number.isFinite(ink.x) ||
+    !Number.isFinite(ink.y) ||
+    !Number.isFinite(ink.size) ||
+    ink.size <= 0
+  ) {
+    return;
+  }
+  const turn = degreesToRadians(safeAngle);
   const cos = Math.cos(turn);
   const sin = Math.sin(turn);
   const line = orderLine(text);

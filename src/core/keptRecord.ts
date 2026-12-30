@@ -26,22 +26,27 @@ import type { BurnLayer, Markup, PageEntry, PlacedField, TextEdit } from './type
 import { normalizeWatermark, WATERMARK_SCOPES } from './watermark';
 import type { WatermarkConfig } from './watermark';
 
+import { isValidRasterImageDataUrl } from './imageDataUrl';
 import {
   CONTROL_CHARS,
   DANGEROUS_KEYS,
   FAIL,
+  MAX_COORDINATE,
   MAX_DOCUMENT_NAME_LENGTH,
   MAX_FIELD_NAME_LENGTH,
   MAX_IMAGE_DATA_URL_LENGTH,
   MAX_STROKES,
   MAX_STROKE_POINTS,
+  MAX_STROKE_WIDTH,
   MAX_SVG_PATH_LENGTH,
   MAX_TEXT_LENGTH,
+  angleDegrees,
   boundedListOf,
   boundedString,
   boundedText,
   count,
   flag,
+  fontSizeNumber,
   keyText,
   listOf,
   nullable,
@@ -52,21 +57,25 @@ import {
   parsePoint,
   parseQuad,
   parseRect,
-  positiveNumber,
+  positiveBounded,
   read,
   shape,
   unitInterval,
 } from './keptParse';
 import type { Parser } from './keptParse';
 
-/** The length caps the boundary of a record is read with. */
+/** The length and magnitude caps the boundary of a record is read with. */
 export {
+  MAX_ANGLE_DEGREES,
+  MAX_COORDINATE,
   MAX_DOCUMENT_NAME_LENGTH,
   MAX_FIELD_NAME_LENGTH,
+  MAX_FONT_SIZE,
   MAX_IMAGE_DATA_URL_LENGTH,
   MAX_KEY_LENGTH,
   MAX_STROKES,
   MAX_STROKE_POINTS,
+  MAX_STROKE_WIDTH,
   MAX_SVG_PATH_LENGTH,
   MAX_TEXT_LENGTH,
 } from './keptParse';
@@ -118,6 +127,7 @@ const imageDataUrl: Parser<string | undefined> = (value) => {
   }
   // Drop only an oversized valid raster data URL rather than rejecting the whole record.
   if (value.length > MAX_IMAGE_DATA_URL_LENGTH) return ok(undefined);
+  if (!isValidRasterImageDataUrl(value)) return FAIL;
   return ok(value);
 };
 
@@ -175,6 +185,9 @@ const parseMarkup: Parser<Markup> = (value) => {
 const signatureFontPreset = oneOf(SIGNATURE_FONT_PRESETS);
 const quickMarkKind = oneOf(QUICK_MARKS);
 
+const strokeWidthNumber = positiveBounded(MAX_STROKE_WIDTH);
+const scaleNumber = positiveBounded(MAX_COORDINATE);
+
 const parseBurn: Parser<BurnLayer> = (value) => {
   const parsed = read(value, {
     id: keyText,
@@ -184,16 +197,16 @@ const parseBurn: Parser<BurnLayer> = (value) => {
     text: string,
     subline: optional(string),
     color: keyText,
-    fontSize: number,
+    fontSize: fontSizeNumber,
     opacity: unitInterval,
-    angle: number,
+    angle: angleDegrees,
     strokes,
     author: string,
     imageDataUrl: optional(imageDataUrl),
     svgPath: optional(svgPath),
     fontPreset: optional(signatureFontPreset),
-    strokeWidth: optional(number),
-    aspectRatio: optional(number),
+    strokeWidth: optional(strokeWidthNumber),
+    aspectRatio: optional(scaleNumber),
     quickMark: optional(quickMarkKind),
     lockAspect: optional(flag),
   });
@@ -225,13 +238,13 @@ const parseTextEdit: Parser<TextEdit> = (value) => {
     anchor: parsePoint,
     text: string,
     originalText: string,
-    fontSize: number,
+    fontSize: fontSizeNumber,
     color: keyText,
     bgColor: keyText,
     fontFamily: textEditFamily,
     bold: flag,
     italic: flag,
-    angle: number,
+    angle: angleDegrees,
   });
   return parsed ? ok(parsed as TextEdit) : FAIL;
 };
@@ -244,7 +257,7 @@ const parseDrawing: Parser<DrawingMark> = (value) => {
     end: parsePoint,
     strokes,
     color: keyText,
-    strokeWidth: positiveNumber,
+    strokeWidth: strokeWidthNumber,
     opacity: unitInterval,
   });
   return parsed ? ok(parsed as DrawingMark) : FAIL;
@@ -256,7 +269,7 @@ const parseMeasurement: Parser<DistanceMeasurement> = (value) => {
     start: parsePoint,
     end: parsePoint,
     unit: oneOf(MEASURE_UNITS),
-    scaleRatio: positiveNumber,
+    scaleRatio: scaleNumber,
     color: keyText,
   });
   return parsed ? ok(parsed as DistanceMeasurement) : FAIL;

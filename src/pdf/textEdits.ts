@@ -4,8 +4,9 @@ import type { PDFDocument, PDFFont, PDFPage } from '@cantoo/pdf-lib';
 import { burnLines, lineHeight, textUp } from '../core/burn';
 import { parseHexColor } from '../core/color';
 import type { FaceWeight } from '../core/faces';
-import { displayedRect, userToDisplayed } from '../core/frame';
+import { displayedRect, foldAngle, userToDisplayed } from '../core/frame';
 import type { PageBox } from '../core/frame';
+import { MAX_FONT_SIZE } from '../core/keptParse';
 import type { Point, Rect, TextEdit, TextEditFamily } from '../core/types';
 import { carriedFor } from './faces';
 import type { BurnFonts } from './faces';
@@ -72,7 +73,15 @@ function weightOfEdit(edit: TextEdit): FaceWeight {
 }
 
 function finiteRect(rect: Rect): boolean {
-  return [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite);
+  return (
+    [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) &&
+    Number.isFinite(rect.x + rect.width) &&
+    Number.isFinite(rect.y + rect.height)
+  );
+}
+
+function finitePoint(point: Point): boolean {
+  return Number.isFinite(point.x) && Number.isFinite(point.y);
 }
 
 /**
@@ -92,15 +101,28 @@ export function drawTextEdits(
     space === 'displayed' ? userToDisplayed(box, rotation, point) : point;
 
   for (const edit of edits) {
-    if (!finiteRect(edit.rect) || !Number.isFinite(edit.fontSize)) continue;
+    if (
+      !finiteRect(edit.rect) ||
+      !finitePoint(edit.anchor) ||
+      !Number.isFinite(edit.fontSize) ||
+      edit.fontSize <= 0 ||
+      edit.fontSize > MAX_FONT_SIZE ||
+      !Number.isFinite(edit.angle)
+    ) {
+      continue;
+    }
 
     const cover = space === 'displayed' ? displayedRect(box, rotation, edit.rect) : edit.rect;
+    if (!finiteRect(cover)) continue;
     const bg = parseHexColor(edit.bgColor);
+    const coverWidth = Math.max(1, cover.width + 1);
+    const coverHeight = Math.max(1, cover.height + 1);
+    if (!Number.isFinite(coverWidth) || !Number.isFinite(coverHeight)) continue;
     page.drawRectangle({
       x: cover.x - 0.5,
       y: cover.y - 0.5,
-      width: Math.max(1, cover.width + 1),
-      height: Math.max(1, cover.height + 1),
+      width: coverWidth,
+      height: coverHeight,
       color: rgb(...bg),
       opacity: 1,
     });
@@ -108,10 +130,13 @@ export function drawTextEdits(
     const lines = burnLines(edit.text);
     if (lines.length === 0) continue;
 
-    const angle = space === 'displayed' ? edit.angle - rotation : edit.angle;
+    const baseAngle = foldAngle(edit.angle);
+    const angle = space === 'displayed' ? foldAngle(baseAngle - rotation) : baseAngle;
     const anchor = fromUser(edit.anchor);
+    if (!Number.isFinite(angle) || !finitePoint(anchor)) continue;
     const up = textUp(angle);
     const step = lineHeight(edit.fontSize);
+    if (!finitePoint(up) || !Number.isFinite(step)) continue;
     const ink = parseHexColor(edit.color);
     const weight = weightOfEdit(edit);
     const baseFace = standardFace(edit.fontFamily, edit.bold, edit.italic, fonts, extra);
@@ -120,6 +145,7 @@ export function drawTextEdits(
       if (line.length === 0) return;
       const x = anchor.x - index * step * up.x;
       const y = anchor.y - index * step * up.y;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
       const carried = carriedFor(line, fonts, weight);
       if (carried?.shaper) {
         drawShaped(page, carried.shaper, line, {

@@ -9,6 +9,7 @@ import { arrowHeadVertices, drawingBounds } from '../core/drawing';
 import type { DrawingMark } from '../core/drawing';
 import { userToDisplayed } from '../core/frame';
 import type { PageBox } from '../core/frame';
+import { MAX_COORDINATE, MAX_STROKE_WIDTH } from '../core/keptParse';
 import { formatMeasuredDistance } from '../core/measure';
 import type { DistanceMeasurement } from '../core/measure';
 import type { Point } from '../core/types';
@@ -17,7 +18,12 @@ import { carriedFor } from './faces';
 import type { BurnFonts } from './faces';
 
 function isFinitePoint(point: Point): boolean {
-  return Number.isFinite(point.x) && Number.isFinite(point.y);
+  return (
+    Number.isFinite(point.x) &&
+    Number.isFinite(point.y) &&
+    Math.abs(point.x) <= MAX_COORDINATE &&
+    Math.abs(point.y) <= MAX_COORDINATE
+  );
 }
 
 /**
@@ -38,18 +44,18 @@ export function drawVectorMarkups(
   for (const mark of drawings) {
     const color = rgb(...parseHexColor(mark.color));
     const opacity = clampOpacity(mark.opacity);
-    const borderWidth = Math.max(0.5, Number.isFinite(mark.strokeWidth) ? mark.strokeWidth : 2);
+    const borderWidth = Math.min(
+      MAX_STROKE_WIDTH,
+      Math.max(0.5, Number.isFinite(mark.strokeWidth) ? mark.strokeWidth : 2),
+    );
     if (mark.kind === 'ink') {
       const path = mark.strokes
-        .map((stroke) =>
-          stroke
-            .filter(isFinitePoint)
-            .map((pt, idx) => {
-              const p = fromUser(pt);
-              return `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(2)} ${(-p.y).toFixed(2)}`;
-            })
-            .join(' '),
-        )
+        .map((stroke) => {
+          const mapped = stroke.filter(isFinitePoint).map(fromUser).filter(isFinitePoint);
+          return mapped
+            .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(2)} ${(-p.y).toFixed(2)}`)
+            .join(' ');
+        })
         .filter((segment) => segment.length > 0)
         .join(' ');
       if (path) {
@@ -68,10 +74,18 @@ export function drawVectorMarkups(
     if (!isFinitePoint(mark.start) || !isFinitePoint(mark.end)) continue;
     const p1 = fromUser(mark.start);
     const p2 = fromUser(mark.end);
+    if (!isFinitePoint(p1) || !isFinitePoint(p2)) continue;
 
     if (mark.kind === 'ellipse') {
       const rect = drawingBounds(p1, p2);
-      if (rect.width < 1 || rect.height < 1) continue;
+      if (
+        !Number.isFinite(rect.width) ||
+        !Number.isFinite(rect.height) ||
+        rect.width < 1 ||
+        rect.height < 1
+      ) {
+        continue;
+      }
       page.drawEllipse({
         x: rect.x + rect.width / 2,
         y: rect.y + rect.height / 2,
@@ -89,23 +103,27 @@ export function drawVectorMarkups(
       const head = arrowHeadVertices(mark.start, mark.end, borderWidth);
       if (head) {
         const [a, tip, b] = head.map(fromUser) as [Point, Point, Point];
-        page.drawLine({ start: a, end: tip, color, thickness: borderWidth, opacity });
-        page.drawLine({ start: tip, end: b, color, thickness: borderWidth, opacity });
+        if (isFinitePoint(a) && isFinitePoint(tip) && isFinitePoint(b)) {
+          page.drawLine({ start: a, end: tip, color, thickness: borderWidth, opacity });
+          page.drawLine({ start: tip, end: b, color, thickness: borderWidth, opacity });
+        }
       }
     }
   }
 
   for (const item of measurements) {
     if (!isFinitePoint(item.start) || !isFinitePoint(item.end)) continue;
-    const color = rgb(...parseHexColor(item.color));
     const p1 = fromUser(item.start);
     const p2 = fromUser(item.end);
+    if (!isFinitePoint(p1) || !isFinitePoint(p2)) continue;
+    const measured = formatMeasuredDistance(item.start, item.end, item.unit, item.scaleRatio);
+    if (!Number.isFinite(measured.value)) continue;
+    const color = rgb(...parseHexColor(item.color));
     page.drawLine({ start: p1, end: p2, color, thickness: 1.5 });
-    const label = formatMeasuredDistance(item.start, item.end, item.unit, item.scaleRatio).text;
-    const carried = carriedFor(label, fonts, 'regular');
-    page.drawText(label, {
-      x: (p1.x + p2.x) / 2 + 4,
-      y: (p1.y + p2.y) / 2 + 6,
+    const carried = carriedFor(measured.text, fonts, 'regular');
+    page.drawText(measured.text, {
+      x: p1.x + (p2.x - p1.x) / 2 + 4,
+      y: p1.y + (p2.y - p1.y) / 2 + 6,
       size: 9,
       font: carried?.font ?? fonts.regular,
       color,

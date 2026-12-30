@@ -230,7 +230,8 @@ describe('the record of a kept session', () => {
         badUrl,
       ).toBeNull();
     }
-    const validImg = 'data:image/png;base64,iVBORw0KGgo=';
+    const validImg =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
     expect(
       parseKeptSession(changed(['documents', 0, 'order', 0, 'burns', 0, 'imageDataUrl'], to(validImg)))
         ?.documents[0]?.order[0]?.burns[0]?.imageDataUrl,
@@ -494,5 +495,127 @@ describe('the numbers a record carries into the PDF engine (Issue #86)', () => {
     expect(
       parseKeptSession(altered(['drawings', 0, 'strokes'], () => [points(MAX_STROKE_POINTS)])),
     ).not.toBeNull();
+  });
+});
+
+describe('angles, magnitudes and signature images at the boundary (Issues #88, #89, #90)', () => {
+  const page = ['documents', 0, 'order', 0];
+  const burnPath = ['documents', 0, 'order', 0, 'burns', 0];
+  const textEdit = {
+    id: 'te-1',
+    pageId: 'page-0',
+    rect: { x: 40, y: 500, width: 140, height: 18 },
+    sourceRect: { x: 40, y: 500, width: 140, height: 18 },
+    anchor: { x: 40, y: 504 },
+    text: 'Replacement',
+    originalText: 'Original',
+    fontSize: 12,
+    color: '#1b1f27',
+    bgColor: '#ffffff',
+    fontFamily: 'sans',
+    bold: false,
+    italic: false,
+    angle: 0,
+  };
+
+  // Valid 1x1 PNG and valid minimal 1x1 baseline JPEG.
+  const validPng =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const validJpeg =
+    'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxAA/9k=';
+
+  it('Issue #88: refuses an angle outside -360 … 360 on a burned layer or text edit', () => {
+    const refused: [string, unknown][] = [
+      ['burn angle 1e308', changed([...burnPath, 'angle'], () => 1e308)],
+      ['burn angle -1e308', changed([...burnPath, 'angle'], () => -1e308)],
+      ['burn angle 6e307', changed([...burnPath, 'angle'], () => 6e307)],
+      ['burn angle 361', changed([...burnPath, 'angle'], () => 361)],
+      ['burn angle -361', changed([...burnPath, 'angle'], () => -361)],
+      [
+        'textEdit angle 1e308',
+        changed(page, (value) => ({ ...(value as object), textEdits: [{ ...textEdit, angle: 1e308 }] })),
+      ],
+      [
+        'textEdit angle -1e308',
+        changed(page, (value) => ({ ...(value as object), textEdits: [{ ...textEdit, angle: -1e308 }] })),
+      ],
+    ];
+
+    for (const [what, value] of refused) {
+      expect(parseKeptSession(value), what).toBeNull();
+    }
+
+    // Angles inside -360 … 360 are still read cleanly.
+    for (const goodAngle of [-360, -180, -45, 0, 90, 270, 360]) {
+      expect(
+        parseKeptSession(changed([...burnPath, 'angle'], () => goodAngle))?.documents[0]?.order[0]?.burns[0]
+          ?.angle,
+      ).toBe(goodAngle);
+      expect(
+        parseKeptSession(
+          changed(page, (value) => ({ ...(value as object), textEdits: [{ ...textEdit, angle: goodAngle }] })),
+        )?.documents[0]?.order[0]?.textEdits?.[0]?.angle,
+      ).toBe(goodAngle);
+    }
+  });
+
+  it('Issue #89: refuses a signature imageDataUrl that is not a valid PNG or JPEG', () => {
+    const refused: [string, string][] = [
+      ['truncated PNG signature only', 'data:image/png;base64,iVBORw0KGgo='],
+      ['garbage JPEG bytes', 'data:image/jpeg;base64,AAAA'],
+      ['non-base64 payload', 'data:image/png;base64,####'],
+      ['truncated JPEG APP0 without SOF', 'data:image/jpeg;base64,/9j/4AAQSkZJRg=='],
+      ['empty base64 payload', 'data:image/png;base64,'],
+      ['PNG with zero-width IHDR', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAAAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='],
+    ];
+
+    for (const [what, badUrl] of refused) {
+      expect(
+        parseKeptSession(changed([...burnPath, 'imageDataUrl'], to(badUrl))),
+        what,
+      ).toBeNull();
+    }
+
+    expect(
+      parseKeptSession(changed([...burnPath, 'imageDataUrl'], to(validPng)))?.documents[0]?.order[0]
+        ?.burns[0]?.imageDataUrl,
+    ).toBe(validPng);
+    expect(
+      parseKeptSession(changed([...burnPath, 'imageDataUrl'], to(validJpeg)))?.documents[0]?.order[0]
+        ?.burns[0]?.imageDataUrl,
+    ).toBe(validJpeg);
+  });
+
+  it('Issue #90: refuses extreme coordinates, dimensions, strokes and font sizes at the boundary', () => {
+    const refused: [string, unknown][] = [
+      [
+        'burn rect overflowing sum',
+        changed([...burnPath, 'rect'], to({ x: 1e308, y: 10, width: 1e308, height: 20 })),
+      ],
+      [
+        'burn strokes near MAX_VALUE',
+        changed([...burnPath, 'strokes'], to([[{ x: 1e308, y: 10 }, { x: 1e308, y: 50 }]])),
+      ],
+      ['burn fontSize 1e308', changed([...burnPath, 'fontSize'], () => 1e308)],
+      ['burn fontSize 0', changed([...burnPath, 'fontSize'], () => 0)],
+      ['burn fontSize negative', changed([...burnPath, 'fontSize'], () => -12)],
+      ['burn strokeWidth 1e308', changed([...burnPath, 'strokeWidth'], () => 1e308)],
+      ['burn strokeWidth 0', changed([...burnPath, 'strokeWidth'], () => 0)],
+      [
+        'textEdit fontSize 1e308',
+        changed(page, (value) => ({ ...(value as object), textEdits: [{ ...textEdit, fontSize: 1e308 }] })),
+      ],
+      [
+        'textEdit rect near MAX_VALUE',
+        changed(page, (value) => ({
+          ...(value as object),
+          textEdits: [{ ...textEdit, rect: { x: 1e308, y: 10, width: 1e308, height: 20 } }],
+        })),
+      ],
+    ];
+
+    for (const [what, value] of refused) {
+      expect(parseKeptSession(value), what).toBeNull();
+    }
   });
 });

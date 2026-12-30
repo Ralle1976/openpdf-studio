@@ -44,8 +44,9 @@ export function writePlacedFields(
   const form = output.getForm();
   for (const field of fields) {
     if (!isFiniteRect(field.rect)) continue;
-    const name = uniqueName(usedNames, field.name);
     const place = space === 'displayed' ? displayedRect(box, rotation, field.rect) : field.rect;
+    if (!isFiniteRect(place)) continue;
+    const name = uniqueName(usedNames, field.name);
     const initial = values[field.name] ?? field.defaultValue ?? '';
     switch (field.kind) {
       case 'text':
@@ -220,9 +221,13 @@ function fieldsOf(output: PDFDocument): PDFArray {
   return fresh;
 }
 
-/** A rectangle whose every number is one a reader can be given. */
+/** A rectangle whose every number and corner sum is one a reader can be given. */
 function isFiniteRect(rect: Rect): boolean {
-  return [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite);
+  return (
+    [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) &&
+    Number.isFinite(rect.x + rect.width) &&
+    Number.isFinite(rect.y + rect.height)
+  );
 }
 
 function rectArray(context: PDFContext, values: readonly number[]): PDFArray {
