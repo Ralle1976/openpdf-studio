@@ -21,7 +21,6 @@ import { pageText } from '../pdf/textIndex';
 import { clearQuestion, closeQuestion, switchQuestion, throwAwayQuestion } from './confirmQuestions';
 import { useSession } from './context';
 import { describeError } from './describeError';
-import { clearExportCounts } from './exportCounter';
 import type { ClearOutcome } from './keeper';
 import { signatureVaultStore } from './signatureVaultStore';
 import { useExportActions } from './exportActions';
@@ -154,8 +153,9 @@ export function useActions() {
       waiting.length > 0 ||
       hasSignatures;
     if (asks && !window.confirm(clearQuestion(waiting))) return null;
-    signatureVaultStore.clear();
-    clearExportCounts();
+    // The keeper owns the sweep of the browser: it empties the slot, the
+    // vault and the counts of the exports in one awaited run. A second clear
+    // of the vault here would queue a second delete request behind the first.
     dispatch({ type: 'exportPassword/set', password: '' });
     let outcome: ClearOutcome = 'sweep-failed';
     try {

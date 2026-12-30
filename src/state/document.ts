@@ -2,6 +2,7 @@ import { uid } from '../core/ids';
 import { reversePageOrder } from '../core/pageOps';
 import { duplicatePages, movePages, movePagesTo } from '../core/selection';
 import { renameField, withFieldValue, withoutFieldValue } from '../core/acroform';
+import { cloneFormValues, emptyFormValues } from '../core/formValues';
 import type { BurnLayer, PageEntry, PlacedField } from '../core/types';
 import { nearestLivePosition } from './selectors';
 import type { Action, DocumentState, Snapshot } from './types';
@@ -54,7 +55,7 @@ export function snapshot(
   return {
     order: doc.order.map(copyEntry),
     selection: [...doc.selection],
-    formValues: { ...doc.formValues },
+    formValues: cloneFormValues(doc.formValues),
     formTabOrder: doc.formTabOrder ? [...doc.formTabOrder] : undefined,
     metadata: { ...doc.metadata },
     stripMetadata: doc.stripMetadata,
@@ -434,7 +435,7 @@ export function applyDocument(doc: DocumentState, action: Action): DocumentState
       return { ...doc, formValues: withoutFieldValue(doc.formValues, action.name) };
 
     case 'doc/form/resetAll':
-      return { ...doc, formValues: {} };
+      return { ...doc, formValues: emptyFormValues() };
 
     case 'doc/form/tabOrder':
       return { ...doc, formTabOrder: [...action.order] };

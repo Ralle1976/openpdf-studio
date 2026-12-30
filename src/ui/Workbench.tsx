@@ -7,7 +7,7 @@ import { useSession } from '../state/context';
 import { hasExportCounts } from '../state/exportCounter';
 import type { ClearOutcome } from '../state/keeper';
 import { isKept, keepWarning, keptNotice, needsLeaveGuard } from '../state/keepRecord';
-import { useSignatureVault } from '../state/signatureVaultStore';
+import { signatureVaultStore, useSignatureVault } from '../state/signatureVaultStore';
 import { positionOfSource } from '../state/selectors';
 import {
   activeDocument,
@@ -71,8 +71,9 @@ export function Workbench() {
   const [focusFieldRequest, setFocusFieldRequest] = useState<{ name: string; seq: number } | null>(null);
   const [focusSection, setFocusSection] = useState<{ heading: string; seq: number } | null>(null);
   // The word that says everything of the session was thrown away: it stands
-  // under the box of the first screen until a document is opened again.
-  const [cleared, setCleared] = useState<ClearOutcome | null>(null);
+  // under the box of the first screen until a document is opened again. It
+  // carries whether the copy in the vault was the one that stayed behind.
+  const [cleared, setCleared] = useState<{ outcome: ClearOutcome; vault: boolean } | null>(null);
   const [ribbonOpen, setRibbonOpen] = useState(() => !matchesCompactLandscape());
   const vault = useSignatureVault();
 
@@ -83,6 +84,13 @@ export function Workbench() {
   const dirty = isDirty(doc);
   const notice = keptNotice(state);
 
+  // The copy in the vault that could not be discarded: the browser holds it
+  // until the tab comes back into view and throws it away.
+  const vaultPending = signatureVaultStore.getPersistError() !== null;
+  const clearedOutcome = cleared?.outcome ?? null;
+  const clearFailed = clearedOutcome === 'held-by-other-tab' || clearedOutcome === 'sweep-failed';
+  // The word of a failed clearing is stale once the copy in the vault is gone.
+  const clearedWord = clearFailed && cleared?.vault === true && !vaultPending ? null : clearedOutcome;
   // The word of a clearing stands only while nothing is open: a document that
   // is opened again takes it away.
   useEffect(() => {
@@ -194,10 +202,10 @@ export function Workbench() {
     void actions
       .clearAll()
       .then((outcome) => {
-        if (outcome) setCleared(outcome);
+        if (outcome) setCleared({ outcome, vault: signatureVaultStore.getPersistError() !== null });
       })
       .catch(() => {
-        setCleared('sweep-failed');
+        setCleared({ outcome: 'sweep-failed', vault: signatureVaultStore.getPersistError() !== null });
       });
   }, [actions]);
 
@@ -308,7 +316,9 @@ export function Workbench() {
           state.waiting.length > 0 ||
           state.keep.status !== 'off' ||
           vault.items.length > 0 ||
-          hasExportCounts()
+          hasExportCounts() ||
+          vaultPending ||
+          clearFailed
         }
         onClearAll={clearEverything}
         activePage={doc?.active ?? 0}
@@ -447,7 +457,7 @@ export function Workbench() {
             onError={commands.setError}
             off={state.keep.status === 'off'}
             onKeeping={actions.setKeepingOff}
-            cleared={cleared}
+            cleared={clearedWord}
             onOpenHelp={openHelpCenter}
             onSaveSession={state.waiting.length > 0 ? () => void actions.saveSession() : undefined}
             notice={<WorkbenchNotice />}

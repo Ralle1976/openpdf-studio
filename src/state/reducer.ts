@@ -1,6 +1,7 @@
 import { applyDocument, snapshot } from './document';
 import { normalizeHeaderFooter } from '../core/headerFooter';
 import { EMPTY_METADATA } from '../core/metadata';
+import { ownFormValue } from '../core/formValues';
 import { normalizeWatermark } from '../core/watermark';
 import type { PdfMetadata } from '../core/metadata';
 import type { Action, DocumentState, SessionState } from './types';
@@ -292,10 +293,10 @@ export function reducer(state: SessionState, action: Action): SessionState {
       // A field the user is still typing into is one change, not one per
       // keystroke: the undo of a name should take the whole name back.
       if (action.type === 'doc/form/set') {
-        const before = doc.formValues[action.name];
+        const before = ownFormValue(doc.formValues, action.name);
         if (before === action.value) return state;
         const last = doc.past[doc.past.length - 1];
-        if (last && last.formValues[action.name] !== before) {
+        if (last && ownFormValue(last.formValues, action.name) !== before) {
           return { ...state, docs: { ...state.docs, [id]: { ...next, future: [] } } };
         }
       }

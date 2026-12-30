@@ -411,14 +411,15 @@ type IdbDeleteResult =
  * connection on `versionchange` settles cleanly; if the delete remains blocked
  * past `IDB_DELETE_BLOCKED_TIMEOUT_MS`, resolves `'blocked'` to avoid wedging
  * `idbQueue` while keeping the underlying delete request alive until unblocked.
+ *
+ * A delete request that is still alive is never followed by a second one: the
+ * browser queues the second request behind the first, and a queued request is
+ * never told that it is blocked — the wait for it would never end.
  */
 async function clearVaultIndexedDbDetailed(): Promise<IdbDeleteResult> {
   if (typeof indexedDB === 'undefined') return { status: 'deleted' };
   const existing = getPendingIdbDelete();
-  if (existing && !existing.timedOut) return { status: 'blocked', settled: existing.settled };
-  if (existing?.timedOut) {
-    pendingIdbDelete = null;
-  }
+  if (existing) return { status: 'blocked', settled: existing.settled };
   const idb = indexedDB;
   return new Promise<IdbDeleteResult>((resolve) => {
     let resolved = false;
@@ -446,6 +447,21 @@ async function clearVaultIndexedDbDetailed(): Promise<IdbDeleteResult> {
       resolve(ok ? { status: 'deleted' } : { status: 'error' });
     };
 
+    // The wait is bounded even when the browser says nothing: a request that
+    // is queued behind the blocked request of another tab is never told that
+    // it is blocked, and the queue of this tab would wait for it forever.
+    const onTimeout = () => {
+      blockedTimer = null;
+      if (pendingIdbDelete?.settled === settled) {
+        pendingIdbDelete.timedOut = true;
+      } else {
+        pendingIdbDelete = { idb, settled, timedOut: true };
+      }
+      if (resolved) return;
+      resolved = true;
+      resolve({ status: 'blocked', settled });
+    };
+
     try {
       const req = idb.deleteDatabase(SIGNATURE_VAULT_IDB_NAME);
       req.onsuccess = () => finish(true);
@@ -454,17 +470,8 @@ async function clearVaultIndexedDbDetailed(): Promise<IdbDeleteResult> {
         if (!pendingIdbDelete || pendingIdbDelete.idb !== idb) {
           pendingIdbDelete = { idb, settled, timedOut: false };
         }
-        if (resolved || blockedTimer !== null) return;
-        blockedTimer = setTimeout(() => {
-          blockedTimer = null;
-          if (pendingIdbDelete?.settled === settled) {
-            pendingIdbDelete.timedOut = true;
-          }
-          if (resolved) return;
-          resolved = true;
-          resolve({ status: 'blocked', settled });
-        }, IDB_DELETE_BLOCKED_TIMEOUT_MS);
       };
+      blockedTimer = setTimeout(onTimeout, IDB_DELETE_BLOCKED_TIMEOUT_MS);
     } catch {
       finish(false);
     }

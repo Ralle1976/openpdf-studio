@@ -9,6 +9,7 @@
 import { BATES_POSITIONS, BATES_SCOPES, normalizeBates } from './bates';
 import type { BatesConfig } from './bates';
 import type { FormValues } from './acroform';
+import { emptyFormValues } from './formValues';
 import { DRAWING_KINDS } from './drawing';
 import type { DrawingMark } from './drawing';
 import { normalizeHeaderFooter } from './headerFooter';
@@ -128,7 +129,7 @@ const strokes = boundedListOf(boundedListOf(parsePoint, MAX_STROKE_POINTS), MAX_
 
 const parseFormValues: Parser<FormValues> = (value) => {
   if (!shape(value)) return FAIL;
-  const out: FormValues = {};
+  const out: FormValues = emptyFormValues();
   for (const [k, v] of Object.entries(value)) {
     if (DANGEROUS_KEYS.has(k) || CONTROL_CHARS.test(k)) return FAIL;
     if (typeof v !== 'string' || v.length > MAX_TEXT_LENGTH) return FAIL;
