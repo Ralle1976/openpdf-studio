@@ -258,6 +258,12 @@ export function publishWiki({ repository, pages, dryRun = false }) {
 }
 
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('wiki-publish.mjs')) {
+  if (!existsSync(MANIFEST_PATH) || !existsSync(WIKI_DIR)) {
+    console.error(
+      '[wiki-publish] Run this in the tree of the project: docs/help-manifest.json and docs/wiki must stand there.',
+    );
+    process.exit(1);
+  }
   const args = process.argv.slice(2);
   const check = args.includes('--check');
   const open = args.includes('--open');

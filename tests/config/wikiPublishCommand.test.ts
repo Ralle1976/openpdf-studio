@@ -13,6 +13,7 @@ import {
   emptyWikiRepository,
   git,
   HOME,
+  room,
   run,
   tree,
   wikiRepository,
@@ -46,6 +47,17 @@ describe('AT-H20 a run that only looks', () => {
     const verdict = run(tree(repository, { 'Home.md': HOME }), ['--check']);
     expect(verdict.status).toBe(2);
     expect(verdict.output).toContain(`${repository}/wiki/_new`);
+  });
+});
+
+describe('the command outside the tree of the project', () => {
+  it('says where it belongs instead of failing with a stack of errors', () => {
+    const empty = room('openpdf-wiki-nowhere-');
+
+    const verdict = run(empty);
+    expect(verdict.status).toBe(1);
+    expect(verdict.output).toContain('Run this in the tree of the project');
+    expect(verdict.output).not.toContain('at Object.');
   });
 });
 
