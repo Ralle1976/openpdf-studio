@@ -8,8 +8,9 @@
 import { PDFBool, PDFDict, PDFDocument, PDFName, PDFRef, rgb } from '@cantoo/pdf-lib';
 import type { PDFAcroField, PDFFont, PDFPage } from '@cantoo/pdf-lib';
 
-import { fieldValue, isChecked, selectedOptions } from '../core/acroform';
+import { isChecked, selectedOptions } from '../core/acroform';
 import type { FormField, FormValues, FormWidget } from '../core/acroform';
+import { ownFormValue } from '../core/formValues';
 import { BLACK_INK, inkNumbers, type FieldInk } from '../core/fieldInk';
 import { faceForValue } from './faces';
 import type { BurnFonts } from './faces';
@@ -55,7 +56,7 @@ export function writeFormFields(
     if (!field.widgets.some((widget) => resolvePages(widget.pageIndex).length > 0)) {
       continue;
     }
-    const value = fieldValue(field, values);
+    const value = ownFormValue(values, field.name) ?? field.value;
     try {
       const model = blackInkOnly ? { ...field, textColor: BLACK_INK } : field;
       // A field whose widget lies under a box keeps neither its value nor

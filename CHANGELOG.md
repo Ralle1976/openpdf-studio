@@ -116,6 +116,44 @@ cut on a tree that holds them.
     `kept-sealed-question.png`) whose `KeepSwitch` copy changed in `062cb9d`;
     `npm run proof` passes on Linux with zero pixel differences across all 23
     pictures.
+- **A Field Named `__proto__` Keeps Its Own Value (#101)**
+  (`src/core/formValues.ts`, `src/core/acroform.ts`, `src/core/typedValue.ts`,
+  `src/core/formLayout.ts`, `src/core/formCalc.ts`, `src/core/keptRecord.ts`,
+  `src/pdf/export.ts`, `src/pdf/formWrite.ts`, `src/pdf/formCreate.ts`,
+  `src/ui/FormPanel.tsx`, `src/state/reducer.ts`, `src/state/selectors.ts`,
+  `src/state/document.ts`, `src/state/keepRecord.ts`, `src/state/opening.ts`,
+  `tests/core/formPrototypeNames.test.ts`,
+  `tests/pdf/formPrototypeNames.test.ts`): the values of a form live on
+  objects that inherit nothing from `Object.prototype`, and every read of the
+  value of a field asks for its own entry. A field may be named `__proto__`,
+  `constructor` or `toString`: before, such a name handed out a member of the
+  prototype instead of the value of the field — a placed field threw on the
+  way out, an unedited field was dropped from the export, and the panel
+  compared two members of the prototype when it undid a change. The redaction
+  blanking of the export writes into the copy that inherits nothing, so a
+  redacted field named `__proto__` exports blank instead of asking the reader
+  to draw it.
+- **Clear All Does Not Wait Forever for a Blocked Delete (#102)**
+  (`src/state/signatureVaultStore.ts`, `src/state/keeper.ts`,
+  `src/state/actions.ts`, `tests/state/signatureVaultHarness.ts`,
+  `tests/state/vaultClearRetry.test.ts`): a delete request that is still alive
+  is never followed by a second one. The browser queues the second request
+  behind the first and never tells it that it is blocked, so the wait for it
+  never ended: *Close everything and clear this browser* stood still until the
+  other tab let go of the database. The clearing of the browser is asked of
+  the keeper alone, and the wait of a request the browser says nothing about
+  is bounded.
+- **A Clearing That Failed Is Tried Again (#103)**
+  (`src/state/keeper.ts`, `src/state/actions.ts`, `src/ui/Workbench.tsx`,
+  `src/ui/locale.tsx`, `tests/state/vaultClearRetry.test.ts`,
+  `tests/ui/clearAllVault.test.tsx`): the copy of the slot and the copy of the
+  vault are kept apart, and a copy in the vault that could not be discarded is
+  tried again when the tab comes back into view, as the word on the first
+  screen promises. Before, the first *focus* set the state to "cleared" and
+  every later focus returned early, so the copy stayed in the browser for
+  good. The button *Clear all* stays where the user can reach it while the
+  browser holds a copy that could not be discarded, so a manual try is
+  possible.
 - **A Record Cannot Stop an Export With an Opacity Outside 0 … 1 (#86)**
   (`src/core/keptParse.ts`, `src/core/keptRecord.ts`, `src/core/color.ts`,
   `src/pdf/drawMarkups.ts`, `src/pdf/burn.ts`, `src/pdf/annotation.ts`,

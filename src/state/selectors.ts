@@ -1,8 +1,8 @@
 import type { BurnLayer, ExportPage, Markup, PageEntry, PlacedField } from '../core/types';
-import { ownFieldValue } from '../core/acroform';
 import type { FormValues } from '../core/acroform';
 import { compresses } from '../core/compression';
 import { resolveForm } from '../core/formCalc';
+import { ownFormValue } from '../core/formValues';
 import { metadataChanged } from '../core/metadata';
 import { isPdfAMode } from '../core/pdfa';
 import type { DocumentState, ExportSettings, SessionState, Snapshot } from './types';
@@ -284,7 +284,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 function sameValues(a: FormValues, b: FormValues): boolean {
   const names = new Set([...Object.keys(a), ...Object.keys(b)]);
   for (const name of names) {
-    if (ownFieldValue(a, name) !== ownFieldValue(b, name)) return false;
+    if (ownFormValue(a, name) !== ownFormValue(b, name)) return false;
   }
   return true;
 }

@@ -1,8 +1,9 @@
 import type { JSX } from 'react';
 
 import type { FormField, FormValues } from '../core/acroform';
-import { checkboxValue, fieldLabel, fieldValue, isChecked, ownFieldValue } from '../core/acroform';
+import { checkboxValue, fieldLabel, fieldValue, isChecked } from '../core/acroform';
 import { firstVisiblePageIndex } from '../core/formLayout';
+import { ownFormValue } from '../core/formValues';
 import {
   buildTabOrderItems,
   defaultTabOrder,
@@ -300,7 +301,7 @@ export function FormPanel({
             <PlacedFieldRow
               key={field.id}
               field={field}
-              value={ownFieldValue(values, field.name) ?? ''}
+              value={ownFormValue(values, field.name) ?? ''}
               onRename={onRenameField}
               onOptions={onFieldOptions}
               onUpdate={onUpdateField}
