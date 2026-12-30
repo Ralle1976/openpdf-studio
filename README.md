@@ -260,10 +260,12 @@ the code, where a reader finds it. GitHub makes that repository with the first
 page, and the first page is written in the web interface: a wiki that has none
 yet answers a push with "Repository not found", and the run answers that with
 the one address that opens the form of the first page. `npm run wiki:publish --
---open` opens that form in the browser of the machine; a second run mirrors
-every page of the tree from there on. `npm run wiki:publish:check` looks at the
-wiki and writes nothing: it ends with the code 1 when the wiki carries other
-pages than the tree, and with the code 0 when it carries the same ones.
+--open` does the rest in one run: the page stands on the clipboard, the form
+opens in the browser of the machine, and the run waits until the page is saved
+— up to ten minutes, or as long as `--wait=<seconds>` says — and mirrors every
+page of the tree by itself from there on. `npm run wiki:publish:check` looks at
+the wiki and writes nothing: it ends with the code 1 when the wiki carries
+other pages than the tree, and with the code 0 when it carries the same ones.
 
 ## Layout
 
@@ -275,8 +277,8 @@ src/pdf      the engines: loading and error mapping, export, rendering, form rea
 src/state    the session: reducer, commands, selectors, delivery
 src/ui       the workbench: toolbar, rail, canvas, overlay, inspector, panels, dialogs
 tests        the acceptance suite, one file per area
-scripts      the zero-leak gate, the visual proof, the walk of the buyer veto and
-             the smoke of a live target
+scripts      the zero-leak gate, the visual proof, the walk of the buyer veto, the
+             smoke of a live target and the publisher of the wiki
 ```
 
 The core layer knows neither a canvas nor a PDF file, so it is unit-testable without a

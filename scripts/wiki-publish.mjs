@@ -10,6 +10,11 @@
  * such a wiki ends with a code of its own and the one address that opens the
  * form of the first page, and not with a failure nobody can read.
  *
+ * With `--open` one run leads a person through that page and goes on by
+ * itself: the page stands on the clipboard, the form opens in the browser, and
+ * the run looks again until GitHub has made the repository — then it
+ * publishes. `--wait=<seconds>` says how long that run may look.
+ *
  * The wiki keeps the pages of the tree and the pages a person wrote by hand:
  * the publisher writes down which pages it manages, and only those go when the
  * tree stops generating them.
@@ -17,25 +22,22 @@
  * Exit codes: 0 the wiki carries the pages or carries them now, 1 a page
  * breaks the rule or git refused, 2 the wiki waits for its first page.
  */
-import { spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+
+import { WAIT_SECONDS, clock, firstPageRun } from './wiki-publish/first-page.mjs';
+import { wikiLinkFindings } from './wiki-publish/links.mjs';
+import { git, gitMessage, wikiState } from './wiki-publish/repository.mjs';
+
+export { browserCommand, clipboardCommands, copyToClipboard, openInBrowser } from './wiki-publish/desktop.mjs';
+export { WAIT_SECONDS, clock, waitForWiki } from './wiki-publish/first-page.mjs';
+export { wikiLinkFindings } from './wiki-publish/links.mjs';
+export { wikiState } from './wiki-publish/repository.mjs';
 
 const ROOT = process.cwd();
 const MANIFEST_PATH = path.join(ROOT, 'docs', 'help-manifest.json');
 const WIKI_DIR = path.join(ROOT, 'docs', 'wiki');
-
-/** What git says of a repository that does not exist — on GitHub and on a disk. */
-const NOT_FOUND = /repository not found|not appear to be a git repository|does not exist/i;
 
 /**
  * The pages the publisher wrote into the wiki, as the wiki remembers them.
@@ -55,48 +57,6 @@ export function wikiAddresses(repository) {
 }
 
 /**
- * What is wrong with the target of a link, or nothing.
- *
- * A page of the wiki is rendered beside the code repository and never inside
- * it. A relative link to a file of the repository, and a link to a file under
- * `blob/<branch>/`, dangles at the first rename of a file or of a branch; the
- * wiki has pages of its own (`(Schnellstart)`, `[[Home]]`) and absolute
- * addresses.
- */
-function linkProblem(target) {
-  // <host>/<owner>/<repository>/blob/<branch>/<file>
-  if (/^https?:\/\/[^/]+\/[^/]+\/[^/]+\/blob\/[^/]+\//i.test(target) && /\.md(#.*)?$/i.test(target)) {
-    return 'a file of the code repository under blob/<branch>';
-  }
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith('#') && /\.md(#.*)?$/i.test(target)) {
-    return 'a relative file of the code repository';
-  }
-  return null;
-}
-
-/**
- * The links of the pages that lead back into the code repository.
- *
- * `pages` holds a page by its file name. A link in a code span is text and
- * is not read.
- */
-export function wikiLinkFindings(pages) {
-  const findings = [];
-  for (const [page, text] of pages) {
-    const lines = text.replace(/\r\n/g, '\n').split('\n');
-    lines.forEach((line, index) => {
-      const prose = line.replace(/`[^`]*`/g, '');
-      for (const match of prose.matchAll(/\]\(\s*([^)\s]+)(?:\s+["'][^"']*["'])?\s*\)/g)) {
-        const target = match[1];
-        const problem = linkProblem(target);
-        if (problem) findings.push({ page, line: index + 1, target, problem });
-      }
-    });
-  }
-  return findings;
-}
-
-/**
  * The pages of the wiki as the tree carries them, by file name, their lines
  * ended the way the wiki repository reads them. A checkout on Windows ends a
  * line with a carriage return and one on Linux does not; the wiki keeps one.
@@ -109,25 +69,6 @@ export function readWikiPages(directory) {
     pages.set(name, readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
   }
   return pages;
-}
-
-function git(cwd, args) {
-  // The clone reads and writes its lines as they are, whatever the machine thinks of them.
-  const run = spawnSync('git', ['-c', 'core.autocrlf=false', ...args], {
-    cwd,
-    encoding: 'utf8',
-    maxBuffer: 16 * 1024 * 1024,
-    timeout: 120_000,
-    // A host that asks for a password must not hang the run: it fails instead.
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-  });
-  return { status: run.status, stdout: run.stdout ?? '', stderr: run.stderr ?? '', error: run.error };
-}
-
-/** What a run of git says when it did not do what it was asked. */
-function gitMessage(run) {
-  const spoken = run.stderr.trim() || run.stdout.trim();
-  return spoken || run.error?.message || 'git refused without a word';
 }
 
 /** The pages a clone of the wiki repository carries. */
@@ -195,26 +136,6 @@ export function mirrorWikiPages(clone, pages, options = {}) {
 }
 
 /**
- * The command that opens an address in the browser of the machine.
- *
- * The form of the first page is written in the web interface of GitHub, and a
- * person who does not know its address cannot get there; the command opens it
- * on the machine that asks.
- */
-export function browserCommand(url, platform) {
-  if (platform === 'win32') return { command: 'cmd', args: ['/c', 'start', '', url] };
-  if (platform === 'darwin') return { command: 'open', args: [url] };
-  return { command: 'xdg-open', args: [url] };
-}
-
-/** Opens an address in the browser; a browser that does not open is not a failure. */
-function openInBrowser(url) {
-  const { command, args } = browserCommand(url, process.platform);
-  const run = spawnSync(command, args, { stdio: 'ignore' });
-  return run.status === 0;
-}
-
-/**
  * What a run ended with.
  *
  *   pushed     the wiki repository took the commit
@@ -228,13 +149,13 @@ export function publishWiki({ repository, pages, dryRun = false }) {
   if (findings.length > 0) return { status: 'failed', findings };
   const addresses = wikiAddresses(repository);
 
-  const remote = git(ROOT, ['ls-remote', addresses.git, 'HEAD']);
-  if (remote.status !== 0 && NOT_FOUND.test(remote.stderr)) {
+  const state = wikiState(addresses.git);
+  if (state.state === 'absent') {
     // GitHub opens a wiki at its page Home, so Home is the page to write first.
     const firstPage = pages.has('Home.md') ? 'Home.md' : [...pages.keys()].sort()[0] ?? null;
     return { status: 'bootstrap', ...addresses, firstPage };
   }
-  if (remote.status !== 0) return { status: 'failed', message: gitMessage(remote) };
+  if (state.state === 'failed') return { status: 'failed', message: state.message };
 
   // Every run starts from the wiki as it stands, so its push is a fast-forward or nothing.
   const room = mkdtempSync(path.join(tmpdir(), 'openpdf-wiki-'));
@@ -257,46 +178,111 @@ export function publishWiki({ repository, pages, dryRun = false }) {
   }
 }
 
-if (process.argv[1]?.replace(/\\/g, '/').endsWith('wiki-publish.mjs')) {
+/**
+ * The seconds the line of the command names with `--wait=<seconds>`: the
+ * standard when it names none, and nothing when it names no number.
+ */
+function waitSeconds(args) {
+  const named = args.find((arg) => arg === '--wait' || arg.startsWith('--wait='));
+  if (named === undefined) return WAIT_SECONDS;
+  const value = named.replace(/^--wait=?/, '');
+  return /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+}
+
+/** Reads the line of the command and says what became of the pages. */
+async function command() {
   if (!existsSync(MANIFEST_PATH) || !existsSync(WIKI_DIR)) {
     console.error(
       '[wiki-publish] Run this in the tree of the project: docs/help-manifest.json and docs/wiki must stand there.',
     );
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
-  const args = process.argv.slice(2);
-  const check = args.includes('--check');
-  const open = args.includes('--open');
-  const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
-  const pages = readWikiPages(WIKI_DIR);
-  const result = publishWiki({ repository: manifest.repoUrl, pages, dryRun: check });
   const say = (line) => console.log(`[wiki-publish] ${line}`);
   const list = (names) => (names.length > 0 ? names.join(', ') : 'none');
+  const args = process.argv.slice(2);
+  const seconds = waitSeconds(args);
+  if (seconds === null) {
+    say('FAILED — --wait names a number of seconds: --wait=300, or --wait=0 for a run that does not wait.');
+    process.exitCode = 1;
+    return;
+  }
+  // A run that only looks opens no form and touches no clipboard, whatever else stands on the line.
+  const check = args.includes('--check');
+  const open = !check && args.includes('--open');
+  const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
+  // A run that opens a browser opens it at the repository the manifest names, and at nothing else.
+  if (typeof manifest.repoUrl !== 'string' || manifest.repoUrl.trim() === '') {
+    say('FAILED — docs/help-manifest.json names no repoUrl.');
+    process.exitCode = 1;
+    return;
+  }
+  const pages = readWikiPages(WIKI_DIR);
 
-  if (result.status === 'failed' && result.findings) {
-    say('REFUSED — a page leads back into the code repository:');
-    for (const finding of result.findings) {
-      say(`  docs/wiki/${finding.page}:${finding.line} — ${finding.target} is ${finding.problem}`);
+  const report = (result) => {
+    if (result.status === 'failed' && result.findings) {
+      say('REFUSED — a page leads back into the code repository:');
+      for (const finding of result.findings) {
+        say(`  docs/wiki/${finding.page}:${finding.line} — ${finding.target} is ${finding.problem}`);
+      }
+    } else if (result.status === 'failed') {
+      say(`FAILED — ${result.message}`);
+      if (result.hint) say(`  (${result.hint})`);
+    } else if (result.status === 'current') {
+      say(`CURRENT — the wiki carries the ${pages.size} pages of docs/wiki as they stand.`);
+    } else if (result.status === 'outdated') {
+      say(`OUT OF SYNC — added: ${list(result.added)}; changed: ${list(result.changed)}; removed: ${list(result.removed)}`);
+      say('  Run `npm run wiki:publish` to write it.');
+    } else {
+      say(`PUSHED — added: ${list(result.added)}; changed: ${list(result.changed)}; removed: ${list(result.removed)}`);
     }
-  } else if (result.status === 'bootstrap') {
+  };
+  const publish = () => publishWiki({ repository: manifest.repoUrl, pages, dryRun: check });
+
+  let result = publish();
+  if (result.status === 'bootstrap') {
+    const { firstPage } = result;
     say('The wiki has no page yet, so GitHub holds no wiki repository for it.');
     say(`Write the first page in the web interface: ${result.bootstrap}`);
     say(`  or start at ${result.home} and choose "Create the first page".`);
-    say(`  Title it Home, paste docs/wiki/${result.firstPage} and save.`);
-    if (open) {
-      say(openInBrowser(result.bootstrap) ? 'The browser opened the form.' : 'The browser did not open; the address stands above.');
+    // One run hands a page over on the clipboard; a tree that carries none has nothing to hand over.
+    if (open && firstPage !== null) {
+      const waited = await firstPageRun(result, {
+        title: firstPage.replace(/\.md$/i, ''),
+        page: firstPage,
+        text: pages.get(firstPage),
+        seconds,
+        say,
+      });
+      if (waited.status === 'failed') {
+        result = { status: 'failed', message: waited.message };
+      } else if (waited.status === 'timeout') {
+        say(`The wiki still has no page after ${clock(seconds)}.`);
+        say('  Save the page in the form, then run this again: it mirrors every page of docs/wiki from there on.');
+      } else {
+        say('The first page stands.');
+        result = publish();
+        if (result.status === 'bootstrap') {
+          say('GitHub answered that the repository stands and then that it does not; run this again in a moment.');
+        }
+      }
+    } else {
+      if (firstPage === null) say('  docs/wiki carries no page: `npm run wiki:sync` writes them.');
+      else {
+        say(`  Title it ${firstPage.replace(/\.md$/i, '')}, paste docs/wiki/${firstPage} and save.`);
+        say('  or let one run do the rest: npm run wiki:publish -- --open');
+      }
+      say('Then run this again: it mirrors every page of docs/wiki from there on.');
     }
-    say('Then run this again: it mirrors every page of docs/wiki from there on.');
-  } else if (result.status === 'failed') {
-    say(`FAILED — ${result.message}`);
-    if (result.hint) say(`  (${result.hint})`);
-  } else if (result.status === 'current') {
-    say(`CURRENT — the wiki carries the ${pages.size} pages of docs/wiki as they stand.`);
-  } else if (result.status === 'outdated') {
-    say(`OUT OF SYNC — added: ${list(result.added)}; changed: ${list(result.changed)}; removed: ${list(result.removed)}`);
-    say('  Run `npm run wiki:publish` to write it.');
-  } else {
-    say(`PUSHED — added: ${list(result.added)}; changed: ${list(result.changed)}; removed: ${list(result.removed)}`);
   }
+  // A wiki that waits for its first page was spoken of above.
+  if (result.status !== 'bootstrap') report(result);
   process.exitCode = { pushed: 0, current: 0, outdated: 1, bootstrap: 2, failed: 1 }[result.status];
+}
+
+if (process.argv[1]?.replace(/\\/g, '/').endsWith('wiki-publish.mjs')) {
+  command().catch((error) => {
+    console.error(`[wiki-publish] FAILED — ${error.message}`);
+    process.exitCode = 1;
+  });
 }

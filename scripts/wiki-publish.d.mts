@@ -3,7 +3,8 @@
  * repository of the project.
  *
  * The script runs under plain Node, so it is JavaScript. The suite proves
- * what it writes, and TypeScript needs to know what it offers.
+ * what it writes, and TypeScript needs to know what it offers. The modules
+ * under `wiki-publish/` speak through the entry, and so do their types here.
  */
 
 /** The addresses of the wiki of a repository. */
@@ -70,6 +71,71 @@ export declare function browserCommand(
   url: string,
   platform: string,
 ): { command: string; args: string[] };
+
+/** A command that puts a file on the clipboard; one that stays alive serves the clipboard. */
+export interface ClipboardCommand {
+  command: string;
+  args: string[];
+  serves: boolean;
+}
+
+/**
+ * Whether the wiki repository of a repository stands, as git says of it:
+ * `stands`, `absent` — GitHub has not made it yet — or `failed` for a reason
+ * of its own.
+ */
+export type WikiState = { state: 'stands' } | { state: 'absent' } | { state: 'failed'; message: string };
+
+/** What the wait for the first page ended with; `looks` counts the looks whether the page stands. */
+export type WikiWaitResult =
+  | { status: 'ready' | 'timeout'; looks: number }
+  | { status: 'failed'; message: string };
+
+/** How long a run waits for the first page when the line of the command says nothing. */
+export declare const WAIT_SECONDS: number;
+
+/** A span of seconds the way a person reads a clock: ten minutes are `10:00`. */
+export declare function clock(seconds: number): string;
+
+/** Opens an address in the browser of the machine; a browser that does not open is no failure. */
+export declare function openInBrowser(
+  url: string,
+  options?: { platform?: string; env?: NodeJS.ProcessEnv },
+): boolean;
+
+/**
+ * The commands that put the page on the clipboard of a platform, in the order
+ * they are asked. Only the tool of Windows reads `file`; the others take the
+ * page from their input.
+ */
+export declare function clipboardCommands(platform: string, file: string | null): ClipboardCommand[];
+
+/**
+ * Puts a text on the clipboard of the machine and says whether a tool took
+ * it. `patience` is how long a tool may take to step aside, in milliseconds.
+ */
+export declare function copyToClipboard(
+  text: string,
+  options?: { platform?: string; env?: NodeJS.ProcessEnv; patience?: number },
+): Promise<'copied' | 'none'>;
+
+/** Whether the wiki repository of a repository stands, as git says of it. */
+export declare function wikiState(gitRepository: string): WikiState;
+
+/**
+ * Looks whether the wiki repository stands until it does or `seconds` are
+ * over; `probe` is the look and `onWait` hears of every look that found
+ * nothing.
+ */
+export declare function waitForWiki(
+  gitRepository: string,
+  options?: {
+    seconds?: number;
+    interval?: number;
+    probe?: (gitRepository: string) => WikiState;
+    onWait?: (moment: { looks: number; waited: number; seconds: number }) => void;
+  },
+): Promise<WikiWaitResult>;
 
 /**
  * Puts the pages into the wiki repository of the repository named. A run

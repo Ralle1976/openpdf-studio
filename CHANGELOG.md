@@ -22,8 +22,9 @@ cut on a tree that holds them.
 
 - **The Handbook Reaches the Wiki of the Project** (`AT-H19`, `AT-H20`,
   `scripts/wiki-publish.mjs`, `scripts/wiki-publish.d.mts`,
-  `tests/config/wikiPages.test.ts`, `tests/config/wikiPublish.test.ts`,
-  `tests/config/wikiPublishCommand.test.ts`, `tests/config/wikiRepository.ts`):
+  `scripts/wiki-publish/`, `tests/config/wikiPages.test.ts`,
+  `tests/config/wikiPublish.test.ts`, `tests/config/wikiPublishCommand.test.ts`,
+  `tests/config/wikiFirstPage.test.ts`, `tests/config/wikiRepository.ts`):
   - *The publisher* (`npm run wiki:publish`): the pages of `docs/wiki/` travel
     into the wiki repository of the project on GitHub — `<repository>.wiki.git` —
     so the handbook stands beside the code, where a reader finds it. The run
@@ -32,12 +33,17 @@ cut on a tree that holds them.
     forced. A page a person wrote in the web interface stands: the publisher
     writes down which pages it manages (`.openpdf-pages.json`) and only those go
     when the tree stops generating them.
-  - *The first page* (exit code 2): GitHub makes the wiki repository with the
-    first page, and the first page is written in the web interface — no API
-    writes into a wiki that has none. A run that meets such a wiki names the
-    one address that opens the form of the first page and says what to paste
-    into it; `npm run wiki:publish -- --open` opens that form in the browser of
-    the machine.
+  - *The first page, in one run* (exit code 2): GitHub makes the wiki
+    repository with the first page, and the first page is written in the web
+    interface by a person who is signed in — no API writes into a wiki that has
+    none. `npm run wiki:publish -- --open` does everything beside it: the page
+    stands on the clipboard — PowerShell on Windows, `pbcopy` on macOS,
+    `wl-copy`, `xclip` or `xsel` on Linux — the form of the first page opens in
+    the browser, and the run looks again until GitHub has made the repository;
+    then it publishes by itself. It waits up to ten minutes, or as long as
+    `--wait=<seconds>` says, and ends with the code 2 when the page did not
+    stand in time. A run that only looks (`--check`) opens no form and touches
+    no clipboard, whatever else stands on the line.
   - *The rule of a link* (`AT-H19`): a page of the wiki is rendered beside the
     code repository and never inside it, so a link to a relative `*.md` file or
     to a file under `blob/<branch>/` dangles at the first rename. The publisher

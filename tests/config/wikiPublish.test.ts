@@ -18,6 +18,7 @@ import {
   emptyWikiRepository,
   git,
   HOME,
+  ownTempFolder,
   publisherRooms,
   room,
   run,
@@ -69,7 +70,7 @@ describe('AT-H20 the wiki repository of a project', () => {
 
   it('reads a checkout that ends its lines with a carriage return as the same page', () => {
     const { repository } = wikiRepository();
-    const carriage = room('openpdf-wiki-crlf-');
+    const carriage = room('openpdf-suite-crlf-');
     writeFileSync(join(carriage, 'Home.md'), HOME.replace(/\n/g, '\r\n'));
     const pages = readWikiPages(carriage);
 
@@ -172,7 +173,7 @@ describe('AT-H20 the wiki repository of a project', () => {
 describe('the mirror of the pages in a clone', () => {
   it('commits what it wrote and leaves nothing to stage', () => {
     const { repository } = wikiRepository();
-    const clone = join(room('openpdf-wiki-clone-'), 'clone');
+    const clone = join(room('openpdf-suite-clone-'), 'clone');
     expect(git(join(clone, '..'), ['clone', '--quiet', `${repository}.wiki.git`, clone]).status).toBe(0);
 
     expect(mirrorWikiPages(clone, new Map([['Home.md', HOME]]))).toMatchObject({
@@ -186,7 +187,7 @@ describe('the mirror of the pages in a clone', () => {
 
   it('writes nothing when it only looks', () => {
     const { repository } = wikiRepository();
-    const clone = join(room('openpdf-wiki-clone-'), 'clone');
+    const clone = join(room('openpdf-suite-clone-'), 'clone');
     expect(git(join(clone, '..'), ['clone', '--quiet', `${repository}.wiki.git`, clone]).status).toBe(0);
 
     expect(mirrorWikiPages(clone, new Map([['Home.md', HOME]]), { dryRun: true })).toMatchObject({
@@ -199,11 +200,14 @@ describe('the mirror of the pages in a clone', () => {
 });
 
 describe('a run of the publisher', () => {
-  it('leaves no room behind', () => {
+  it('leaves no room behind', async () => {
     const { repository } = wikiRepository();
-    const before = publisherRooms().length;
 
-    expect(publishWiki({ repository, pages: new Map([['Home.md', HOME]]) })).toMatchObject({ status: 'pushed' });
-    expect(publisherRooms().length).toBe(before);
+    const rooms = await ownTempFolder(() => {
+      expect(publishWiki({ repository, pages: new Map([['Home.md', HOME]]) })).toMatchObject({ status: 'pushed' });
+      return publisherRooms();
+    });
+
+    expect(rooms).toEqual([]);
   });
 });
