@@ -19,6 +19,9 @@ import {
 import type { PDFAcroForm, PDFField, PDFObject } from '@cantoo/pdf-lib';
 
 import type { FormScripts } from '../core/acroform';
+import { MAX_SCRIPT_LENGTH } from '../core/formScriptLex';
+
+const MAX_SCRIPT_BYTES = MAX_SCRIPT_LENGTH * 4;
 
 /**
  * What a dictionary carries under a name, with a reference followed.
@@ -114,7 +117,12 @@ function textOfJavaScript(entry: PDFString | PDFStream): string | undefined {
   if (entry.dict.has(PDFName.of('F'))) return undefined;
   try {
     const bytes =
-      entry instanceof PDFRawStream ? decodePDFRawStream(entry).decode() : entry.getContents();
+      entry instanceof PDFRawStream
+        ? decodePDFRawStream(entry).getBytes(MAX_SCRIPT_BYTES + 1)
+        : entry.getContents();
+    if (bytes.length > MAX_SCRIPT_BYTES) {
+      return 'x'.repeat(MAX_SCRIPT_LENGTH + 1);
+    }
     return new TextDecoder().decode(bytes);
   } catch {
     return undefined;

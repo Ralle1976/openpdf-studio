@@ -173,4 +173,28 @@ describe('AT-J01 an entry the file wrote wrong names no script', () => {
     const scripts = await read(await doc.save());
     expect(scripts.bare).toEqual({ validate: VALIDATE });
   });
+
+  it('bounds inflation of oversized compressed /JS streams before lexer (#95)', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([200, 200]);
+    const form = doc.getForm();
+    const field = form.createTextField('huge');
+    field.addToPage(doc.getPage(0), { x: 10, y: 10, width: 100, height: 20 });
+
+    // 400 KB of repeating text compresses to a few KB with FlateDecode,
+    // exceeding MAX_SCRIPT_LENGTH * 4 (256 KB) when inflated.
+    const { deflateSync } = await import('node:zlib');
+    const rawBytes = new TextEncoder().encode(`event.value = "${'a'.repeat(400_000)}";`);
+    const compressed = deflateSync(rawBytes);
+    const stream = doc.context.stream(compressed, { Filter: 'FlateDecode' });
+    field.acroField.dict.set(
+      PDFName.of('AA'),
+      doc.context.obj({ C: doc.context.obj({ S: 'JavaScript', JS: doc.context.register(stream) }) }),
+    );
+
+    const scripts = await read(await doc.save());
+    expect(scripts.huge?.calculate).toBeDefined();
+    expect(scripts.huge!.calculate!.length).toBeGreaterThan(64 * 1024);
+    expect(scripts.huge!.calculate!.length).toBeLessThan(400_000);
+  });
 });

@@ -62,8 +62,10 @@ function stored(store: Storage): Record<string, number> {
 /** Whether any export-filename counters currently exist in memory or browser storage. */
 export function hasExportCounts(): boolean {
   if (memory.size > 0) return true;
+  const store = profile();
+  if (!store) return false;
   try {
-    const raw = window.localStorage.getItem(EXPORT_COUNT_STORAGE_KEY);
+    const raw = store.getItem(EXPORT_COUNT_STORAGE_KEY);
     if (!raw) return false;
     const parsed: unknown = JSON.parse(raw);
     return Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.keys(parsed).length > 0);

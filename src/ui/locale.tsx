@@ -98,6 +98,16 @@ export function useSetLocale(): (locale: Locale) => void {
   return useContext(SetLocaleContext);
 }
 
+/** Removes any stored locale preference from browser storage. */
+export function clearStoredLocale(storage?: Pick<Storage, 'removeItem'> | null): void {
+  try {
+    const store = storage !== undefined ? storage : (typeof localStorage === 'undefined' ? null : localStorage);
+    store?.removeItem(LOCALE_KEY);
+  } catch {
+    // Ignore storage removal errors in restricted browser contexts.
+  }
+}
+
 /** The words of an export report, in the language of the session. */
 export function useLossWords() {
   return lossWordsFor(useLocale());

@@ -64,6 +64,8 @@ export interface SignatureVaultStoreOptions {
   useIndexedDb?: boolean;
 }
 
+export type VaultClearOutcome = 'cleared' | 'held-by-other-tab' | 'sweep-failed';
+
 export interface SignatureVaultStore {
   getState: () => SignatureVaultData;
   getPersistError: () => string | null;
@@ -73,7 +75,7 @@ export interface SignatureVaultStore {
   rename: (id: string, name: string, now?: number) => void;
   remove: (id: string) => void;
   setDefault: (id: string, now?: number) => void;
-  clear: () => void;
+  clear: () => Promise<VaultClearOutcome>;
   reload: () => SignatureVaultData;
   /** Detaches any cross-tab `storage` and `BroadcastChannel` listeners registered by this store instance. */
   dispose: () => void;
@@ -413,7 +415,10 @@ type IdbDeleteResult =
 async function clearVaultIndexedDbDetailed(): Promise<IdbDeleteResult> {
   if (typeof indexedDB === 'undefined') return { status: 'deleted' };
   const existing = getPendingIdbDelete();
-  if (existing) return { status: 'blocked', settled: existing.settled };
+  if (existing && !existing.timedOut) return { status: 'blocked', settled: existing.settled };
+  if (existing?.timedOut) {
+    pendingIdbDelete = null;
+  }
   const idb = indexedDB;
   return new Promise<IdbDeleteResult>((resolve) => {
     let resolved = false;
@@ -1539,7 +1544,9 @@ export function createSignatureVaultStore(
     const seq = mutationSeq;
     state = next;
     if (!canPersist()) {
-      persistError = null;
+      if (pendingOps.clearedAt === null && !isIdbDeleteBlocked()) {
+        persistError = null;
+      }
       emit();
       return;
     }
@@ -1883,40 +1890,54 @@ export function createSignatureVaultStore(
           persistError = err instanceof Error ? err.message : 'Storage clear failed';
         }
       }
+      let result: Promise<VaultClearOutcome>;
       if (useIndexedDb && typeof indexedDB !== 'undefined') {
         pendingOps.clearedAt = Date.now();
         for (const id of knownIds) pendingOps.clearedIds.add(id);
+        let resolveResult!: (outcome: VaultClearOutcome) => void;
+        result = new Promise<VaultClearOutcome>((resolve) => {
+          resolveResult = resolve;
+        });
         enqueueIdb(async () => {
           // Execute clear() unconditionally in FIFO queue order so a follow-up
           // save(), reload(), or dispose() can never skip wiping IDB and let
           // deleted signatures return.
-          const res = await clearVaultIndexedDbDetailed();
-          if (res.status === 'deleted') {
-            idbHydrated = true;
-            if (myClearGen === clearGen && !localClearFailed) {
-              pendingOps.clearedAt = null;
-              pendingOps.clearedIds.clear();
+          let outcome: VaultClearOutcome = localClearFailed ? 'sweep-failed' : 'cleared';
+          try {
+            const res = await clearVaultIndexedDbDetailed();
+            if (res.status === 'deleted') {
+              idbHydrated = true;
+              if (myClearGen === clearGen && !localClearFailed) {
+                pendingOps.clearedAt = null;
+                pendingOps.clearedIds.clear();
+              }
+              if (!disposed && canPersist() && hasPendingOps(pendingOps)) {
+                hydrateFromIndexedDb(mutationSeq);
+              }
+            } else if (res.status === 'blocked') {
+              outcome = 'held-by-other-tab';
+              activeClearSettled = {
+                settled: res.settled,
+                clearGen: myClearGen,
+                localClearFailed,
+              };
+              if (!disposed && !persistError) {
+                persistError = BLOCKED_CLEAR_ERROR;
+                emit();
+              }
+              watchBlockedDelete(res.settled);
+            } else {
+              outcome = 'sweep-failed';
+              if (!disposed && !persistError) {
+                persistError = 'Storage clear failed';
+                emit();
+              }
             }
-            if (!disposed && canPersist() && hasPendingOps(pendingOps)) {
-              hydrateFromIndexedDb(mutationSeq);
+            if (!disposed) {
+              notifyBroadcast();
             }
-          } else if (res.status === 'blocked') {
-            activeClearSettled = {
-              settled: res.settled,
-              clearGen: myClearGen,
-              localClearFailed,
-            };
-            if (!disposed && !persistError) {
-              persistError = BLOCKED_CLEAR_ERROR;
-              emit();
-            }
-            watchBlockedDelete(res.settled);
-          } else if (!disposed && !persistError) {
-            persistError = 'Storage clear failed';
-            emit();
-          }
-          if (!disposed) {
-            notifyBroadcast();
+          } finally {
+            resolveResult(outcome);
           }
         });
       } else {
@@ -1925,8 +1946,10 @@ export function createSignatureVaultStore(
           for (const id of knownIds) pendingOps.clearedIds.add(id);
         }
         notifyBroadcast();
+        result = Promise.resolve(localClearFailed ? 'sweep-failed' : 'cleared');
       }
       emit();
+      return result;
     },
     reload,
     dispose: () => {

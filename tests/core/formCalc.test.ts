@@ -281,4 +281,35 @@ describe('sandbox resilience: ReDoS, document budgets, wall-clock deadline and o
     expect(byField.manyAlerts!.kind).toBe('invalid');
     expect(byField.manyAlerts!.detail.length).toBeLessThanOrEqual(MAX_ISSUE_DETAIL_LENGTH);
   });
+
+  it('bounds circle issue detail construction linearly for large circles (#92)', () => {
+    const count = 4_000;
+    const fields = Array.from({ length: count }, (_, i) =>
+      calculating(`f${i}`, `event.value = this.getField("f${(i + 1) % count}").value + 1;`),
+    );
+    const start = performance.now();
+    const resolved = resolveForm(fields, {});
+    const elapsedMs = performance.now() - start;
+
+    expect(resolved.issues).toHaveLength(count);
+    expect(resolved.issues[0]!.kind).toBe('circle');
+    expect(resolved.issues[0]!.detail.length).toBeLessThanOrEqual(MAX_ISSUE_DETAIL_LENGTH);
+    expect(resolved.issues[count - 1]!.detail).toBe(resolved.issues[0]!.detail);
+    expect(elapsedMs).toBeLessThan(2_000);
+  });
+
+  it('does not leak Object.prototype or Object constructor for fields named __proto__ or constructor (#94)', () => {
+    const fields = [
+      calculating('__proto__', 'event.value = typeof event.value;'),
+      calculating('constructor', 'event.value = typeof event.value;'),
+      calculating('reader', 'event.value = this.getField("__proto__").value + ":" + this.getField("constructor").value;'),
+    ];
+    const resolved = resolveForm(fields, {});
+
+    expect(resolved.issues).toEqual([]);
+    expect(resolved.values.reader).toBe('string:string');
+    expect(Object.prototype.hasOwnProperty.call(resolved.values, '__proto__')).toBe(true);
+    expect(resolved.values['__proto__']).toBe('string');
+    expect(resolved.values['constructor']).toBe('string');
+  });
 });

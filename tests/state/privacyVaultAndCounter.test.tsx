@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { KEEP_SETTING_KEY } from '../../src/state/keepSetting';
 import {
@@ -115,5 +115,19 @@ describe('Issue #27: Tier-2 privacy for signature vault and export counter', () 
     expect(nextExportCount('toString.pdf')).toBe(1);
     expect(nextExportCount('__proto__.pdf')).toBe(1);
     expect(nextExportCount('hasOwnProperty.pdf')).toBe(1);
+  });
+
+  it('Issue #96: hasExportCounts() does not read or parse localStorage while keeping is OFF', async () => {
+    const { hasExportCounts } = await import('../../src/state/exportCounter');
+    window.localStorage.setItem(EXPORT_COUNT_STORAGE_KEY, JSON.stringify({ 'secret-doc': 3 }));
+    const getSpy = vi.spyOn(Storage.prototype, 'getItem');
+
+    expect(hasExportCounts()).toBe(false);
+    expect(getSpy).not.toHaveBeenCalledWith(EXPORT_COUNT_STORAGE_KEY);
+
+    window.localStorage.setItem(KEEP_SETTING_KEY, 'on');
+    expect(hasExportCounts()).toBe(true);
+    expect(getSpy).toHaveBeenCalledWith(EXPORT_COUNT_STORAGE_KEY);
+    getSpy.mockRestore();
   });
 });

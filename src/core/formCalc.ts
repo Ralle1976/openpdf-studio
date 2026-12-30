@@ -239,10 +239,23 @@ function resolve(
 ): ResolvedForm {
   const issues: FormIssue[] = [...parsed.stopped];
   const { order, circles, blocked } = orderOf(parsed.rules);
-  const names = (group: readonly Rule[]) =>
-    truncateText(group.map((rule) => rule.field.name).join(', '), MAX_ISSUE_DETAIL_LENGTH);
+  const nameCache = new Map<readonly Rule[], string>();
+  const names = (group: readonly Rule[]) => {
+    const cached = nameCache.get(group);
+    if (cached !== undefined) return cached;
+    let joined = '';
+    for (let i = 0; i < group.length; i += 1) {
+      const part = i === 0 ? group[i]!.field.name : `, ${group[i]!.field.name}`;
+      joined += part;
+      if (joined.length >= MAX_ISSUE_DETAIL_LENGTH) break;
+    }
+    const result = truncateText(joined, MAX_ISSUE_DETAIL_LENGTH);
+    nameCache.set(group, result);
+    return result;
+  };
   for (const circle of circles) {
-    for (const member of circle) issues.push({ field: member.field.name, kind: 'circle', detail: names(circle) });
+    const detail = names(circle);
+    for (const member of circle) issues.push({ field: member.field.name, kind: 'circle', detail });
   }
   for (const [rule, circle] of blocked) {
     const reason: ScriptReason = { word: 'it reads the circle of {names}', args: { names: names(circle) } };
@@ -262,12 +275,22 @@ function resolve(
     else if (first.values.get(name) !== second.values.get(name)) {
       issues.push({ field: name, kind: 'unsettled', detail: '' });
     } else {
-      out[name] = second.values.get(name)!;
+      Object.defineProperty(out, name, {
+        value: second.values.get(name)!,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
       calculated.add(name);
     }
   }
 
-  const shown = new Map(fields.map((field) => [field.name, out[field.name] ?? fieldValue(field, values)]));
+  const shown = new Map(
+    fields.map((field) => [
+      field.name,
+      Object.prototype.hasOwnProperty.call(out, field.name) ? out[field.name]! : fieldValue(field, values),
+    ]),
+  );
   for (const field of fields) {
     if (field.required && (shown.get(field.name) ?? '').trim() === '') {
       issues.push({ field: field.name, kind: 'empty', detail: '' });

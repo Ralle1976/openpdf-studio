@@ -35,6 +35,8 @@ import { KeepWriter } from './keepWrite';
 import type { OpenedDocument } from './opening';
 import { initialState } from './reducer';
 import { signatureVaultStore } from './signatureVaultStore';
+import type { VaultClearOutcome } from './signatureVaultStore';
+import { LOCALE_KEY } from '../ui/words';
 import type { Action, SessionState } from './types';
 
 export type ClearOutcome = 'cleared' | 'held-by-other-tab' | 'sweep-failed' | 'unsupported';
@@ -184,6 +186,11 @@ export class Keeper {
    */
   async clearAll(): Promise<ClearOutcome> {
     if (!this.running) return 'cleared';
+    try {
+      window.localStorage.removeItem(LOCALE_KEY);
+    } catch {
+      // Ignore storage removal errors in restricted browser contexts.
+    }
     if (this.frozen) {
       this.frozen = false;
       this.clearFirst = false;
@@ -192,16 +199,28 @@ export class Keeper {
     if (!this.off) {
       return await this.switchOff(true);
     }
-    // The keeping already stands off: the slot is asked for once more, so that
-    // what it holds is thrown away. A slot that another tab holds stays for
-    // now; the tab asks again for it when the user comes back.
+    // The keeping already stands off: the switch entry (in case a stale
+    // non-'on' value remained) and the slot are cleared once more.
+    this.setting.turn(true);
     this.forgetWaiting();
+    const vaultClear = signatureVaultStore.clear();
+    clearExportCounts();
     this.generation += 1;
     this.cleared = false;
     this.starting = null;
     this.release();
-    const outcome = await this.begin();
-    return outcome ?? 'sweep-failed';
+    const [slotOutcome, vaultOutcome] = await Promise.all([this.begin(), vaultClear]);
+    return this.combineClearOutcome(slotOutcome ?? 'sweep-failed', vaultOutcome);
+  }
+
+  private combineClearOutcome(slot: ClearOutcome, vault: VaultClearOutcome): ClearOutcome {
+    if (vault !== 'cleared') {
+      this.cleared = false;
+    }
+    if (slot === 'unsupported') return 'unsupported';
+    if (slot === 'held-by-other-tab' || vault === 'held-by-other-tab') return 'held-by-other-tab';
+    if (slot === 'sweep-failed' || vault === 'sweep-failed') return 'sweep-failed';
+    return 'cleared';
   }
 
   /** The switch is off, here or in another tab. */
@@ -225,7 +244,7 @@ export class Keeper {
     this.clearFirst = false;
     // What the slot held goes with it, the work that waited for a password too.
     this.forgetWaiting();
-    signatureVaultStore.clear();
+    const vaultClear = signatureVaultStore.clear();
     clearExportCounts();
     // Nothing of the work is written now; a switch turned on again writes it, changed or not.
     this.writer.reset();
@@ -234,8 +253,8 @@ export class Keeper {
     this.publish('off');
     await this.writer.settled();
     if (generation !== this.generation || !this.off) return 'sweep-failed';
-    const outcome = await this.begin();
-    return outcome ?? 'sweep-failed';
+    const [slotOutcome, vaultOutcome] = await Promise.all([this.begin(), vaultClear]);
+    return this.combineClearOutcome(slotOutcome ?? 'sweep-failed', vaultOutcome);
   }
 
   /** Ends the wait of work kept on a sealed file: its copy in the slot is thrown away with the rest. */
@@ -421,6 +440,9 @@ export class Keeper {
     if (!this.running || this.frozen || this.ready || this.starting || this.shown === 'on') return;
     // Off, the slot is asked for only while a copy is still to be discarded.
     if (this.off && this.cleared) return;
+    if (this.off && signatureVaultStore.getPersistError() !== null) {
+      void signatureVaultStore.clear();
+    }
     this.begin();
   };
 

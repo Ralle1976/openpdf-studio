@@ -160,7 +160,7 @@ export function checkboxValue(checked: boolean): string {
  * The value the user sees: their own entry, or the value of the document.
  */
 export function fieldValue(field: FormField, values: FormValues): string {
-  const own = values[field.name];
+  const own = Object.prototype.hasOwnProperty.call(values, field.name) ? values[field.name] : undefined;
   return own === undefined ? field.value : own;
 }
 
@@ -178,7 +178,10 @@ export function editableFields(fields: readonly FormField[]): FormField[] {
  */
 export function changedFields(fields: readonly FormField[], values: FormValues): string[] {
   return fields
-    .filter((field) => values[field.name] !== undefined && values[field.name] !== field.value)
+    .filter(
+      (field) =>
+        Object.prototype.hasOwnProperty.call(values, field.name) && values[field.name] !== field.value,
+    )
     .map((field) => field.name);
 }
 
