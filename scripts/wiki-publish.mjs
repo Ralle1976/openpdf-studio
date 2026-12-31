@@ -26,9 +26,10 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, w
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { validateHttpUrl } from './wiki-publish/desktop.mjs';
 import { WAIT_SECONDS, clock, firstPageRun } from './wiki-publish/first-page.mjs';
 import { wikiLinkFindings } from './wiki-publish/links.mjs';
-import { git, gitMessage, wikiState } from './wiki-publish/repository.mjs';
+import { git, gitMessage, validateRepositoryTarget, wikiState } from './wiki-publish/repository.mjs';
 
 export { browserCommand, clipboardCommands, copyToClipboard, openInBrowser } from './wiki-publish/desktop.mjs';
 export { WAIT_SECONDS, clock, waitForWiki } from './wiki-publish/first-page.mjs';
@@ -52,7 +53,14 @@ const MANAGED_PAGES = '.openpdf-pages.json';
  * the web interface that writes the first page, and the home of the wiki.
  */
 export function wikiAddresses(repository) {
-  const base = String(repository).trim().replace(/\/+$/, '').replace(/\.git$/, '');
+  const target = validateRepositoryTarget(repository);
+  if (target === null) {
+    throw new Error('repository must not be empty, start with "-", or contain control characters');
+  }
+  const base = target.replace(/\/+$/, '').replace(/\.git$/, '');
+  if (base === '' || base.startsWith('-')) {
+    throw new Error('repository must not be empty, start with "-", or contain control characters');
+  }
   return { git: `${base}.wiki.git`, bootstrap: `${base}/wiki/_new`, home: `${base}/wiki` };
 }
 
@@ -147,7 +155,12 @@ export function mirrorWikiPages(clone, pages, options = {}) {
 export function publishWiki({ repository, pages, dryRun = false }) {
   const findings = wikiLinkFindings(pages);
   if (findings.length > 0) return { status: 'failed', findings };
-  const addresses = wikiAddresses(repository);
+  let addresses;
+  try {
+    addresses = wikiAddresses(repository);
+  } catch (error) {
+    return { status: 'failed', message: error.message };
+  }
 
   const state = wikiState(addresses.git);
   if (state.state === 'absent') {
@@ -160,11 +173,13 @@ export function publishWiki({ repository, pages, dryRun = false }) {
   // Every run starts from the wiki as it stands, so its push is a fast-forward or nothing.
   const room = mkdtempSync(path.join(tmpdir(), 'openpdf-wiki-'));
   try {
-    const clone = git(ROOT, ['clone', '--quiet', addresses.git, room]);
+    const safeRoom = validateRepositoryTarget(room);
+    if (safeRoom === null) return { status: 'failed', message: 'invalid temporary clone directory' };
+    const clone = git(ROOT, ['clone', '--quiet', '--', addresses.git, safeRoom]);
     if (clone.status !== 0) return { status: 'failed', message: gitMessage(clone) };
-    const mirror = mirrorWikiPages(room, pages, { dryRun });
+    const mirror = mirrorWikiPages(safeRoom, pages, { dryRun });
     if (mirror.status !== 'pushed') return mirror;
-    const push = git(room, ['push', '--quiet', 'origin', 'HEAD']);
+    const push = git(safeRoom, ['push', '--quiet', 'origin', 'HEAD']);
     if (push.status !== 0) {
       return {
         status: 'failed',
@@ -217,6 +232,12 @@ async function command() {
     process.exitCode = 1;
     return;
   }
+  const repoUrl = validateHttpUrl(manifest.repoUrl);
+  if (repoUrl === null) {
+    say('FAILED — docs/help-manifest.json repoUrl must be a valid http(s) URL without control characters.');
+    process.exitCode = 1;
+    return;
+  }
   const pages = readWikiPages(WIKI_DIR);
 
   const report = (result) => {
@@ -237,7 +258,7 @@ async function command() {
       say(`PUSHED — added: ${list(result.added)}; changed: ${list(result.changed)}; removed: ${list(result.removed)}`);
     }
   };
-  const publish = () => publishWiki({ repository: manifest.repoUrl, pages, dryRun: check });
+  const publish = () => publishWiki({ repository: repoUrl, pages, dryRun: check });
 
   let result = publish();
   if (result.status === 'bootstrap') {

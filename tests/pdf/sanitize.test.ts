@@ -155,4 +155,177 @@ describe('document sanitization bundle', () => {
     const directNames = directDoc.catalog.lookupMaybe(PDFName.of('Names'), PDFDict);
     expect(directNames?.has(PDFName.of('EmbeddedFiles'))).toBe(false);
   });
+
+  it('strips non-JS unsafe actions, /JS without /S, unsafe /Next chains, and nested AcroForm /Kids actions while keeping safe actions', async () => {
+    const doc = await PDFDocument.create();
+    const context = doc.context;
+    const page = doc.addPage([595, 842]);
+
+    const launchAnnot = context.register(
+      context.obj({
+        Type: 'Annot',
+        Subtype: 'Link',
+        Rect: [10, 10, 40, 30],
+        A: { S: 'Launch', F: PDFString.of('cmd.exe') },
+      }),
+    );
+    const submitAnnot = context.register(
+      context.obj({
+        Type: 'Annot',
+        Subtype: 'Link',
+        Rect: [50, 10, 80, 30],
+        A: { S: 'SubmitForm', F: PDFString.of('https://evil.example/steal') },
+      }),
+    );
+    const importAnnot = context.register(
+      context.obj({
+        Type: 'Annot',
+        Subtype: 'Link',
+        Rect: [90, 10, 120, 30],
+        A: { S: 'ImportData', F: PDFString.of('secret.fdf') },
+      }),
+    );
+    const gotorAnnot = context.register(
+      context.obj({
+        Type: 'Annot',
+        Subtype: 'Link',
+        Rect: [130, 10, 160, 30],
+        A: { S: 'GoToR', F: PDFString.of('other.pdf') },
+      }),
+    );
+    const gotoeAnnot = context.register(
+      context.obj({
+        Type: 'Annot',
+        Subtype: 'Link',
+        Rect: [170, 10, 200, 30],
+        A: { S: 'GoToE', T: { R: 'C' } },
+      }),
+    );
+    const jsWithoutSAnnot = context.register(
+      context.obj({
+        Type: 'Annot',
+        Subtype: 'Link',
+        Rect: [210, 10, 240, 30],
+        A: { JS: PDFString.of('app.alert(2)') },
+      }),
+    );
+    const unsafeUriAnnot = context.register(
+      context.obj({
+        Type: 'Annot',
+        Subtype: 'Link',
+        Rect: [250, 10, 280, 30],
+        A: { S: 'URI', URI: PDFString.of('javascript:alert(1)') },
+      }),
+    );
+    const safeWithUnsafeNext = context.register(
+      context.obj({
+        Type: 'Annot',
+        Subtype: 'Link',
+        Rect: [290, 10, 320, 30],
+        A: {
+          S: 'GoTo',
+          D: [page.ref, PDFName.of('Fit')],
+          Next: { S: 'Launch', F: PDFString.of('calc.exe') },
+        },
+      }),
+    );
+    const safeUriAnnot = context.register(
+      context.obj({
+        Type: 'Annot',
+        Subtype: 'Link',
+        Rect: [330, 10, 360, 30],
+        A: { S: 'URI', URI: PDFString.of('https://example.org/docs') },
+      }),
+    );
+
+    page.node.set(
+      PDFName.of('Annots'),
+      context.obj([
+        launchAnnot,
+        submitAnnot,
+        importAnnot,
+        gotorAnnot,
+        gotoeAnnot,
+        jsWithoutSAnnot,
+        unsafeUriAnnot,
+        safeWithUnsafeNext,
+        safeUriAnnot,
+      ]),
+    );
+
+    // Nested AcroForm.Fields[].Kids[] with /AA, unsafe /A, and cycle protection
+    const deepKid = context.register(
+      context.obj({
+        Type: 'Annot',
+        Subtype: 'Widget',
+        Rect: [10, 100, 100, 120],
+        AA: { K: { S: 'JavaScript', JS: PDFString.of('app.alert(3)') } },
+        A: { S: 'SubmitForm', F: PDFString.of('https://evil.example/form') },
+      }),
+    );
+    const midKid = context.register(
+      context.obj({
+        T: PDFString.of('NestedGroup'),
+        AA: { F: { S: 'Launch', F: PDFString.of('powershell.exe') } },
+        Kids: [deepKid],
+      }),
+    );
+    const parentField = context.register(
+      context.obj({
+        FT: 'Tx',
+        T: PDFString.of('ParentField'),
+        V: PDFString.of('Preserved Value'),
+        Kids: [midKid],
+      }),
+    );
+    // Introduce a cycle in Kids to verify cycle protection does not hang
+    context.lookup(deepKid, PDFDict).set(PDFName.of('Kids'), context.obj([parentField]));
+
+    doc.catalog.set(
+      PDFName.of('AcroForm'),
+      context.obj({
+        Fields: [parentField],
+      }),
+    );
+
+    const { sanitizeDocument } = await import('../../src/pdf/sanitize');
+    const report = sanitizeDocument(doc, [], {
+      metadata: false,
+      hiddenAnnotations: false,
+      hiddenLayers: false,
+      attachmentsAndScripts: true,
+      privateData: false,
+    });
+
+    // 7 unsafe annots + 1 unsafe /Next + 3 nested AcroForm /AA /A = 11
+    expect(report.scriptsAndActionsRemoved).toBe(11);
+
+    for (const ref of [
+      launchAnnot,
+      submitAnnot,
+      importAnnot,
+      gotorAnnot,
+      gotoeAnnot,
+      jsWithoutSAnnot,
+      unsafeUriAnnot,
+    ]) {
+      expect(context.lookup(ref, PDFDict).has(PDFName.of('A'))).toBe(false);
+    }
+
+    const keptGoTo = context.lookup(safeWithUnsafeNext, PDFDict).lookup(PDFName.of('A'), PDFDict);
+    expect(keptGoTo.lookup(PDFName.of('S'), PDFName).decodeText()).toBe('GoTo');
+    expect(keptGoTo.has(PDFName.of('Next'))).toBe(false);
+
+    const keptUri = context.lookup(safeUriAnnot, PDFDict).lookup(PDFName.of('A'), PDFDict);
+    expect(keptUri.lookup(PDFName.of('S'), PDFName).decodeText()).toBe('URI');
+
+    const midDict = context.lookup(midKid, PDFDict);
+    const deepDict = context.lookup(deepKid, PDFDict);
+    expect(midDict.has(PDFName.of('AA'))).toBe(false);
+    expect(deepDict.has(PDFName.of('AA'))).toBe(false);
+    expect(deepDict.has(PDFName.of('A'))).toBe(false);
+    expect(context.lookup(parentField, PDFDict).lookup(PDFName.of('V'), PDFString).decodeText()).toBe(
+      'Preserved Value',
+    );
+  });
 });

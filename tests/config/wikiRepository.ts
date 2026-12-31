@@ -14,11 +14,11 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { basename, delimiter, dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ChildProcess } from 'node:child_process';
 
-import { afterEach, expect } from 'vitest';
+import { afterEach, beforeEach, expect } from 'vitest';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const PUBLISHER = join(ROOT, 'scripts', 'wiki-publish.mjs');
@@ -33,6 +33,18 @@ const IDENTITY = {
 
 const rooms: string[] = [];
 const children: ChildProcess[] = [];
+const urlToGitEnv = new Map<string, Record<string, string>>();
+const treeToGitEnv = new Map<string, Record<string, string>>();
+const savedIdentity = new Map<string, string | undefined>();
+
+// In-process publishWiki/mirrorWikiPages calls inherit process.env; CI runners carry no global git identity.
+beforeEach(() => {
+  savedIdentity.clear();
+  for (const [key, value] of Object.entries(IDENTITY)) {
+    savedIdentity.set(key, process.env[key]);
+    process.env[key] = value;
+  }
+});
 
 export function git(cwd: string, args: string[]): { status: number | null; stdout: string; stderr: string } {
   const run = spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...IDENTITY } });
@@ -65,8 +77,10 @@ export async function ownTempFolder<T>(work: () => T | Promise<T>): Promise<T> {
 interface Place {
   /** The folder that holds the repository and its wiki. */
   base: string;
-  /** The repository the wiki belongs to — a path, where the manifest names an address. */
+  /** The repository the wiki belongs to — a local path for direct unit calls. */
   repository: string;
+  /** The https address of the repository, mapped to `base` via git insteadOf in CLI runs. */
+  url: string;
   /** The bare repository of the wiki. */
   bare: string;
 }
@@ -74,7 +88,15 @@ interface Place {
 /** The place of a wiki that does not exist yet: what a push refuses on GitHub. */
 export function emptyWikiRepository(): Place {
   const base = room('openpdf-suite-place-');
-  return { base, repository: join(base, 'project'), bare: join(base, 'project.wiki.git') };
+  const urlPrefix = `https://github.com/openpdf-test/${basename(base)}/`;
+  const url = `${urlPrefix}project`;
+  const fileBase = pathToFileURL(base).href.replace(/\/?$/, '/');
+  urlToGitEnv.set(url, {
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: `url.${fileBase}.insteadOf`,
+    GIT_CONFIG_VALUE_0: urlPrefix,
+  });
+  return { base, repository: join(base, 'project'), url, bare: join(base, 'project.wiki.git') };
 }
 
 /** A wiki repository that exists and carries no page yet. */
@@ -90,6 +112,8 @@ export function tree(repository: string, pages: Record<string, string>): string 
   mkdirSync(join(base, 'docs', 'wiki'), { recursive: true });
   writeFileSync(join(base, 'docs', 'help-manifest.json'), JSON.stringify({ repoUrl: repository }));
   for (const [name, text] of Object.entries(pages)) writeFileSync(join(base, 'docs', 'wiki', name), text);
+  const gitEnv = urlToGitEnv.get(repository);
+  if (gitEnv) treeToGitEnv.set(base, gitEnv);
   return base;
 }
 
@@ -99,8 +123,8 @@ interface Verdict {
 }
 
 /** The environment of a run the publisher starts: the environment of the test, and what the test adds. */
-function environment(env: Record<string, string>): NodeJS.ProcessEnv {
-  return { ...process.env, ...IDENTITY, ...env };
+function environment(treeDir: string, env: Record<string, string>): NodeJS.ProcessEnv {
+  return { ...process.env, ...IDENTITY, ...(treeToGitEnv.get(treeDir) ?? {}), ...env };
 }
 
 /** Runs the publisher over a tree; `env` stands beside the environment of the test, a PATH with stubs for instance. */
@@ -108,7 +132,7 @@ export function run(treeDir: string, args: string[] = [], env: Record<string, st
   const spawned = spawnSync(process.execPath, [PUBLISHER, ...args], {
     cwd: treeDir,
     encoding: 'utf8',
-    env: environment(env),
+    env: environment(treeDir, env),
     timeout: 60_000,
   });
   return { status: spawned.status, output: `${spawned.stdout}${spawned.stderr}` };
@@ -123,7 +147,7 @@ export interface Started {
 
 /** Starts the publisher and lets the test act while the run goes on. */
 export function start(treeDir: string, args: string[], env: Record<string, string> = {}): Started {
-  const child = spawn(process.execPath, [PUBLISHER, ...args], { cwd: treeDir, env: environment(env) });
+  const child = spawn(process.execPath, [PUBLISHER, ...args], { cwd: treeDir, env: environment(treeDir, env) });
   children.push(child);
   let output = '';
   const hear = (text: string) => {
@@ -206,4 +230,11 @@ export const SIDEBAR = '### Pages\n\n- [Home](Home)\n';
 afterEach(() => {
   for (const child of children.splice(0)) child.kill();
   for (const made of rooms.splice(0)) rmSync(made, { recursive: true, force: true });
+  urlToGitEnv.clear();
+  treeToGitEnv.clear();
+  for (const [key, previous] of savedIdentity) {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  }
+  savedIdentity.clear();
 });

@@ -19,6 +19,35 @@ export interface PageLink {
   box: { x: number; y: number; width: number; height: number };
 }
 
+const ALLOWED_LINK_SCHEMES: ReadonlySet<string> = new Set(['http:', 'https:', 'mailto:']);
+
+/**
+ * Validates a PDF link URL against the app-level scheme allowlist
+ * (`http:`, `https:`, `mailto:`), rejecting control characters,
+ * percent-encoded schemes, and unsafe protocols such as `javascript:` or `data:`.
+ */
+export function sanitizeLinkUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return null;
+
+  const compact = trimmed.replace(/\s+/g, '');
+  const colon = compact.indexOf(':');
+  if (colon <= 0) return null;
+
+  const rawScheme = compact.slice(0, colon);
+  if (rawScheme.includes('%')) return null;
+  const scheme = `${rawScheme.toLowerCase()}:`;
+  if (!ALLOWED_LINK_SCHEMES.has(scheme)) return null;
+
+  try {
+    const parsed = new URL(trimmed);
+    return ALLOWED_LINK_SCHEMES.has(parsed.protocol.toLowerCase()) ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The links of a page, in the pixels of the page as it is shown.
  *
@@ -45,7 +74,9 @@ export async function pageLinks(
     const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = rect as number[];
     if (![x1, y1, x2, y2].every(Number.isFinite)) continue;
 
-    const url = typeof annotation.url === 'string' && annotation.url ? annotation.url : null;
+    const rawUrl = typeof annotation.url === 'string' && annotation.url ? annotation.url : null;
+    const url = rawUrl ? sanitizeLinkUrl(rawUrl) : null;
+    if (rawUrl && !url) continue;
     const target = url ? null : await destinationPage(annotation.dest, viewer);
     if (!url && target === null) continue;
 

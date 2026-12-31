@@ -7,7 +7,7 @@
  * private page/catalog data — while keeping visible pages and user form field
  * values intact.
  */
-import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef, PDFStream } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFStream, PDFString } from '@cantoo/pdf-lib';
 import type { PDFContext, PDFDocument } from '@cantoo/pdf-lib';
 
 import { readOperators } from './contentStream';
@@ -220,16 +220,111 @@ function stripHiddenLayersFromDoc(output: PDFDocument, sources: readonly PdfSour
   return hiddenNames.size;
 }
 
-function isJavaScriptAction(context: PDFContext, actionObj: unknown): boolean {
-  const dict =
-    actionObj instanceof PDFDict
-      ? actionObj
-      : actionObj instanceof PDFRef
-        ? context.lookupMaybe(actionObj, PDFDict)
-        : undefined;
-  if (!dict) return false;
-  const s = dict.get(PDFName.of('S'));
-  return s instanceof PDFName && s.decodeText() === 'JavaScript';
+const ALLOWED_URI_SCHEMES: ReadonlySet<string> = new Set(['http', 'https', 'mailto', 'ftp']);
+const SAFE_ACTION_TYPES: ReadonlySet<string> = new Set(['GoTo', 'URI', 'Named']);
+
+function isScriptAddress(address: string): boolean {
+  const compact = address.replace(/[\s\u0000-\u001f\u007f]/g, '');
+  const colon = compact.indexOf(':');
+  if (colon <= 0) return true;
+  const rawScheme = compact.slice(0, colon);
+  if (rawScheme.includes('%')) return true;
+  return !ALLOWED_URI_SCHEMES.has(rawScheme.toLowerCase());
+}
+
+function isUnsafeActionDict(context: PDFContext, dict: PDFDict): boolean {
+  if (dict.has(PDFName.of('JS'))) return true;
+
+  const rawS = dict.get(PDFName.of('S'));
+  const s = rawS instanceof PDFRef ? context.lookup(rawS) : rawS;
+  if (!(s instanceof PDFName)) return true;
+
+  const actionType = s.decodeText();
+  if (!SAFE_ACTION_TYPES.has(actionType)) return true;
+
+  if (actionType === 'URI') {
+    const rawUri = dict.get(PDFName.of('URI'));
+    const uri = rawUri instanceof PDFRef ? context.lookup(rawUri) : rawUri;
+    if (uri instanceof PDFString || uri instanceof PDFHexString) {
+      return isScriptAddress(uri.decodeText());
+    }
+    return true;
+  }
+
+  return false;
+}
+
+function sanitizeNextChain(context: PDFContext, action: PDFDict, seen: Set<PDFDict>): number {
+  const nextKey = PDFName.of('Next');
+  const nextRaw = action.get(nextKey);
+  if (!nextRaw) return 0;
+
+  const nextObj = nextRaw instanceof PDFRef ? context.lookup(nextRaw) : nextRaw;
+  if (nextObj instanceof PDFDict) {
+    if (seen.has(nextObj)) return 0;
+    seen.add(nextObj);
+    if (isUnsafeActionDict(context, nextObj)) {
+      action.delete(nextKey);
+      return 1;
+    }
+    return sanitizeNextChain(context, nextObj, seen);
+  }
+
+  if (nextObj instanceof PDFArray) {
+    let removed = 0;
+    for (let i = nextObj.size() - 1; i >= 0; i -= 1) {
+      const itemRaw = nextObj.get(i);
+      const item = itemRaw instanceof PDFRef ? context.lookup(itemRaw) : itemRaw;
+      if (item instanceof PDFDict) {
+        if (seen.has(item)) continue;
+        seen.add(item);
+        if (isUnsafeActionDict(context, item)) {
+          nextObj.remove(i);
+          removed += 1;
+        } else {
+          removed += sanitizeNextChain(context, item, seen);
+        }
+      }
+    }
+    if (nextObj.size() === 0) action.delete(nextKey);
+    return removed;
+  }
+
+  return 0;
+}
+
+function sanitizeActionEntry(context: PDFContext, holder: PDFDict, key: PDFName): number {
+  const raw = holder.get(key);
+  if (!raw) return 0;
+  const resolved = raw instanceof PDFRef ? context.lookup(raw) : raw;
+
+  if (resolved instanceof PDFDict) {
+    if (isUnsafeActionDict(context, resolved)) {
+      holder.delete(key);
+      return 1;
+    }
+    return sanitizeNextChain(context, resolved, new Set([resolved]));
+  }
+
+  if (resolved instanceof PDFArray) {
+    let removed = 0;
+    for (let i = resolved.size() - 1; i >= 0; i -= 1) {
+      const itemRaw = resolved.get(i);
+      const item = itemRaw instanceof PDFRef ? context.lookup(itemRaw) : itemRaw;
+      if (item instanceof PDFDict) {
+        if (isUnsafeActionDict(context, item)) {
+          resolved.remove(i);
+          removed += 1;
+        } else {
+          removed += sanitizeNextChain(context, item, new Set([item]));
+        }
+      }
+    }
+    if (resolved.size() === 0) holder.delete(key);
+    return removed;
+  }
+
+  return 0;
 }
 
 /**
@@ -332,10 +427,8 @@ export function sanitizeDocument(
             dict.delete(PDFName.of('AA'));
             report.scriptsAndActionsRemoved += 1;
           }
-          const action = dict.get(PDFName.of('A'));
-          if (action && isJavaScriptAction(context, action)) {
-            dict.delete(PDFName.of('A'));
-            report.scriptsAndActionsRemoved += 1;
+          if (dict.has(PDFName.of('A'))) {
+            report.scriptsAndActionsRemoved += sanitizeActionEntry(context, dict, PDFName.of('A'));
           }
         }
         kept.push(raw);
@@ -346,22 +439,33 @@ export function sanitizeDocument(
       }
     }
 
-    // Preserve user field values (/V, /DV) while stripping field scripts/additional actions.
+    // Preserve user field values (/V, /DV) while stripping field scripts/additional actions
+    // recursively across nested /Kids with cycle protection.
     const acro = output.catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict);
     const fields = acro?.lookupMaybe(PDFName.of('Fields'), PDFArray);
     if (fields) {
+      const seenFields = new Set<PDFDict>();
+      const sanitizeField = (field: PDFDict): void => {
+        if (seenFields.has(field)) return;
+        seenFields.add(field);
+        if (field.has(PDFName.of('AA'))) {
+          field.delete(PDFName.of('AA'));
+          report.scriptsAndActionsRemoved += 1;
+        }
+        if (field.has(PDFName.of('A'))) {
+          report.scriptsAndActionsRemoved += sanitizeActionEntry(context, field, PDFName.of('A'));
+        }
+        const kids = field.lookupMaybe(PDFName.of('Kids'), PDFArray);
+        if (kids) {
+          for (let j = 0; j < kids.size(); j += 1) {
+            const kid = context.lookupMaybe(kids.get(j), PDFDict);
+            if (kid) sanitizeField(kid);
+          }
+        }
+      };
       for (let i = 0; i < fields.size(); i += 1) {
         const f = context.lookupMaybe(fields.get(i), PDFDict);
-        if (!f) continue;
-        if (f.has(PDFName.of('AA'))) {
-          f.delete(PDFName.of('AA'));
-          report.scriptsAndActionsRemoved += 1;
-        }
-        const a = f.get(PDFName.of('A'));
-        if (a && isJavaScriptAction(context, a)) {
-          f.delete(PDFName.of('A'));
-          report.scriptsAndActionsRemoved += 1;
-        }
+        if (f) sanitizeField(f);
       }
     }
   }

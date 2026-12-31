@@ -12,7 +12,7 @@
  * their own: a Linux desktop differs from one machine to the next, and the
  * machine of a test carries none of them.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -115,22 +115,39 @@ describe('AT-H20 the wait for the first page', () => {
     firstPageStands(bare, 'Home.md', HOME);
     expect(wikiState(bare)).toEqual({ state: 'stands' });
   });
+
+  it('rejects --upload-pack=..., dangerous protocols, and control characters in wikiState before git runs', () => {
+    const dir = desktopRoom();
+    const marker = join(dir, 'pwned');
+    expect(wikiState(`--upload-pack=touch ${marker}`)).toMatchObject({ state: 'failed' });
+    expect(wikiState(`ext::sh -c touch ${marker}`)).toMatchObject({ state: 'failed' });
+    expect(existsSync(marker)).toBe(false);
+    expect(wikiState(' -o')).toMatchObject({ state: 'failed' });
+    expect(wikiState('fd::17/repo.wiki.git')).toMatchObject({ state: 'failed' });
+    expect(wikiState('ssh://-oProxyCommand=id/repo.wiki.git')).toMatchObject({ state: 'failed' });
+    expect(wikiState('https://github.com/o/r\nfoo.wiki.git')).toMatchObject({ state: 'failed' });
+  });
 });
 
 describe('the clipboard of the machine', () => {
-  it('reads the page in PowerShell on Windows, because clip reads the bytes in the code page of the console', () => {
-    expect(clipboardCommands('win32', "Temp\\it's openpdf\\page.md")).toEqual([
+  it('passes the file path to PowerShell via OPENPDF_CLIPBOARD_FILE without interpolating quotes or smart quotes', () => {
+    const trickyPath = "Temp\\O\u2019Brien's; calc.exe\\page.md";
+    const commands = clipboardCommands('win32', trickyPath);
+    expect(commands).toEqual([
       {
-        command: 'powershell',
+        command: 'powershell.exe',
         args: [
           '-NoProfile',
           '-NonInteractive',
           '-Command',
-          "Set-Clipboard -Value (Get-Content -Raw -LiteralPath 'Temp\\it''s openpdf\\page.md' -Encoding UTF8)",
+          'Set-Clipboard -Value (Get-Content -Raw -LiteralPath $env:OPENPDF_CLIPBOARD_FILE -Encoding UTF8)',
         ],
+        env: { OPENPDF_CLIPBOARD_FILE: trickyPath },
         serves: false,
       },
     ]);
+    expect(commands[0]?.args.join(' ')).not.toContain('Brien');
+    expect(commands[0]?.args.join(' ')).not.toContain('calc.exe');
   });
 
   it('asks pbcopy on macOS', () => {
@@ -224,6 +241,58 @@ describe('the clipboard of the machine', () => {
 
     it('says when no browser opened', () => {
       expect(openInBrowser('https://github.com/o/r/wiki/_new', { env: { PATH: desktopRoom() } })).toBe(false);
+    });
+
+    it('passes the validated URL via OPENPDF_OPEN_URL on Windows without shell interpolation', () => {
+      const dir = desktopRoom();
+      stubTool(dir, 'powershell.exe', [
+        `printf '%s\\n' "$@" > "${dir}/ps.args"`,
+        `printf '%s' "$OPENPDF_OPEN_URL" > "${dir}/ps.url"`,
+      ]);
+      const url = 'https://github.com/o/r/wiki/_new?a=1&b=2';
+      expect(openInBrowser(url, { platform: 'win32', env: { PATH: pathWithStubs(dir) } })).toBe(true);
+      expect(readFileSync(join(dir, 'ps.url'), 'utf8')).toBe(url);
+      const passedArgs = readFileSync(join(dir, 'ps.args'), 'utf8');
+      expect(passedArgs).toContain('Start-Process -FilePath $env:OPENPDF_OPEN_URL');
+      expect(passedArgs).not.toContain('github.com');
+    });
+
+    it.each([
+      ['file URI', 'file:///etc/passwd'],
+      ['javascript URI', 'javascript:alert(1)'],
+      ['ms-msdt URI', 'ms-msdt:/id%20PCWDiagnostic'],
+      ['leading dash', '-https://github.com/o/r'],
+      ['control char newline', 'https://github.com/o/r\ncalc.exe'],
+      ['control char tab', 'https://github.com/o/r\t/wiki'],
+      ['local path', '/tmp/project/wiki/_new'],
+    ])('refuses %s in openInBrowser without spawning a process', (_label, badUrl) => {
+      const dir = desktopRoom();
+      stubTool(dir, 'xdg-open', [`touch "${dir}/ran"`]);
+      stubTool(dir, 'powershell.exe', [`touch "${dir}/ran"`]);
+
+      expect(openInBrowser(badUrl, { platform: 'linux', env: { PATH: pathWithStubs(dir) } })).toBe(false);
+      expect(openInBrowser(badUrl, { platform: 'win32', env: { PATH: pathWithStubs(dir) } })).toBe(false);
+      expect(existsSync(join(dir, 'ran'))).toBe(false);
+    });
+
+    it('passes OPENPDF_CLIPBOARD_FILE to powershell.exe on Windows even with Unicode smart quotes in TMPDIR', async () => {
+      const dir = desktopRoom();
+      stubTool(dir, 'powershell.exe', [
+        `printf '%s\\n' "$@" > "${dir}/ps.args"`,
+        `cat "$OPENPDF_CLIPBOARD_FILE" > "${dir}/ps.page"`,
+      ]);
+      const copied = await ownTempFolder(async () => {
+        const smartDir = join(tmpdir(), "O\u2019Brien's-tmp");
+        mkdirSync(smartDir, { recursive: true });
+        process.env.TMPDIR = smartDir;
+        return copyToClipboard(PAGE, { platform: 'win32', env: { PATH: pathWithStubs(dir) } });
+      });
+
+      expect(copied).toBe('copied');
+      expect(readFileSync(join(dir, 'ps.page'), 'utf8')).toBe(PAGE);
+      const passedArgs = readFileSync(join(dir, 'ps.args'), 'utf8');
+      expect(passedArgs).toContain('$env:OPENPDF_CLIPBOARD_FILE');
+      expect(passedArgs).not.toContain('Brien');
     });
   });
 });

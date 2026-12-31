@@ -84,4 +84,11 @@ describe('the addresses of the wiki', () => {
       expect(wikiAddresses(repository).git).toBe('https://github.com/o/r.wiki.git');
     },
   );
+
+  it.each(['--upload-pack=id', ' -o', 'https://github.com/o/r\nfoo', ''])(
+    'rejects unsafe repository target %s',
+    (bad) => {
+      expect(() => wikiAddresses(bad)).toThrow();
+    },
+  );
 });
