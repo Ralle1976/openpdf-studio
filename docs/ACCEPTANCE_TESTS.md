@@ -629,6 +629,7 @@ word it speaks, not by its name.
 | AT-T60 | the notice over work that waits | it names the file and says where the work stands — kept in this browser, or in the session file; the first cannot be waved away, the second can |
 | AT-T61 | a session file written while work waits, and read again | the waiting work travels with its sealed file and is handed over again where the file is read; the file is written for work that waits alone, under the name of its file |
 | AT-T62 | work that waits, nothing open, then a document opened | the notice stands in the row of the first screen, under the switch of the keeping, and over the page once a document is open |
+| AT-T63 | a record the studio wrote with a form value named like a member of `Object.prototype`, a signature image the vault takes by its type alone, and a PNG that does not decode | every document is brought back with its other work, and the notice does not say the record cannot be read |
 
 ## T. Fields the workbench authors (§2.16)
 

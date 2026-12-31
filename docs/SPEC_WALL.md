@@ -499,6 +499,15 @@ does not cost the work. It is a record of version 1:
 - Not part of a kept session: the undo stacks, the selection, the zoom, the panels,
   the armed tool, the merge queue, the search and a signature that waits to be placed.
 - A record of another version than the one the studio writes is not read.
+- What the studio itself wrote but cannot keep inside its bounds costs that value
+  or image and never the record: a form value past 65 536 characters or named with
+  a control character, an entry of the tab order of that kind, an image past its
+  cap, and a PNG or JPEG that does not decode. Every other value, layer and
+  document of the record is brought back. A form value named like a member of
+  `Object.prototype` — `__proto__`, `constructor`, `prototype` — is a value like
+  any other: the values are kept as their own object without a prototype.
+- The signature image of a layer is of a raster type the vault takes — PNG, JPEG,
+  WebP, GIF, BMP or AVIF. The export embeds PNG and JPEG only.
 
 ### 2.14 The switch of the keeping (v0.6)
 
