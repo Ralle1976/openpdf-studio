@@ -15,10 +15,12 @@
  * configuration is read out of the sources and set beside them, so the written
  * file names the groups it carries itself.
  */
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFStream, PDFString } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNull, PDFRef, PDFStream, PDFString } from '@cantoo/pdf-lib';
 import type { PDFContext, PDFDocument, PDFObject, PDFPageLeaf } from '@cantoo/pdf-lib';
 
 import type { PdfSource } from './exportTypes';
+
+const MAX_VE_DEPTH = 32;
 
 /** What the written file carries of optional content, counted. */
 export interface OptionalContent {
@@ -181,8 +183,9 @@ export function hiddenNamesOf(sources: readonly PdfSource[]): Set<string> {
 }
 
 /** The /Name of a group, read through the value kinds the format names. */
-export function ocgNameOf(dict: PDFDict): string | null {
-  const name = dict.get(PDFName.of('Name'));
+export function ocgNameOf(dict: PDFDict, context?: PDFContext): string | null {
+  const raw = dict.get(PDFName.of('Name'));
+  const name = context && raw instanceof PDFRef ? context.lookup(raw) : raw;
   if (name instanceof PDFName) return name.decodeText();
   if (name instanceof PDFString) return name.decodeText();
   if (name instanceof PDFHexString) return name.decodeText();
@@ -193,4 +196,146 @@ export function ocgNameOf(dict: PDFDict): string | null {
 function dictionarySizeOfHidden(dictionary: PDFDict): number {
   const config = dictionary.lookupMaybe(PDFName.of('D'), PDFDict);
   return config?.lookupMaybe(PDFName.of('OFF'), PDFArray)?.size() ?? 0;
+}
+
+/**
+ * Evaluates a PDF 1.6 OCMD `/VE` visibility expression as 3-state logic:
+ * `true` (visible), `false` (hidden), or `null` (malformed / cyclic / too deep).
+ * Propagating `null` ensures `/Not` never flips an error into fail-open visibility,
+ * and `memo` keeps shared `/VE` DAG evaluation strictly linear O(V+E).
+ */
+function evalVisibilityExpression(
+  context: PDFContext,
+  node: PDFObject | undefined,
+  hiddenNames: ReadonlySet<string>,
+  visiting: Set<PDFObject>,
+  memo: Map<PDFObject, boolean | null>,
+  depth: number,
+): boolean | null {
+  if (!node || depth > MAX_VE_DEPTH) return null;
+  const resolved = node instanceof PDFRef ? context.lookup(node) : node;
+  if (!resolved) return null;
+
+  if (resolved instanceof PDFDict) {
+    const name = ocgNameOf(resolved, context);
+    return name === null ? null : !hiddenNames.has(name);
+  }
+  if (!(resolved instanceof PDFArray) || resolved.size() < 2) return null;
+  if (memo.has(resolved)) return memo.get(resolved)!;
+  if (visiting.has(resolved)) return null;
+
+  visiting.add(resolved);
+  let result: boolean | null = null;
+  try {
+    const opRaw = resolved.get(0);
+    const op = opRaw instanceof PDFRef ? context.lookup(opRaw) : opRaw;
+    if (!(op instanceof PDFName)) return null;
+    const opName = op.decodeText();
+    if (opName === 'Not') {
+      if (resolved.size() !== 2) return null;
+      const inner = evalVisibilityExpression(context, resolved.get(1), hiddenNames, visiting, memo, depth + 1);
+      result = inner === null ? null : !inner;
+    } else if (opName === 'And') {
+      let hasUnknown = false;
+      result = true;
+      for (let i = 1; i < resolved.size(); i += 1) {
+        const sub = evalVisibilityExpression(context, resolved.get(i), hiddenNames, visiting, memo, depth + 1);
+        if (sub === false) {
+          result = false;
+          break;
+        }
+        if (sub === null) hasUnknown = true;
+      }
+      if (result === true && hasUnknown) result = null;
+    } else if (opName === 'Or') {
+      let hasUnknown = false;
+      result = false;
+      for (let i = 1; i < resolved.size(); i += 1) {
+        const sub = evalVisibilityExpression(context, resolved.get(i), hiddenNames, visiting, memo, depth + 1);
+        if (sub === true) {
+          result = true;
+          break;
+        }
+        if (sub === null) hasUnknown = true;
+      }
+      if (result === false && hasUnknown) result = null;
+    }
+    memo.set(resolved, result);
+    return result;
+  } finally {
+    visiting.delete(resolved);
+  }
+}
+
+/**
+ * Returns `true` when an OCG or OCMD dictionary evaluates as hidden under the
+ * active layer configuration. Unknown policies or malformed `/VE` expressions
+ * fail closed (hidden) so content cannot reappear after `/OCProperties` is
+ * deleted.
+ */
+export function isHiddenOcObject(
+  context: PDFContext,
+  raw: PDFObject | undefined,
+  hiddenNames: ReadonlySet<string>,
+): boolean {
+  if (!raw) return false;
+  const dict = raw instanceof PDFDict ? raw : context.lookupMaybe(raw, PDFDict);
+  if (!dict) return false;
+
+  // Per ISO 32000-1 Table 100, /VE takes precedence over /OCGs and /P.
+  if (dict.has(PDFName.of('VE'))) {
+    const visible = evalVisibilityExpression(
+      context,
+      dict.get(PDFName.of('VE')),
+      hiddenNames,
+      new Set(),
+      new Map(),
+      0,
+    );
+    return visible !== true;
+  }
+
+  const ocgs = dict.get(PDFName.of('OCGs'));
+  if (ocgs) {
+    const resolved = ocgs instanceof PDFArray || ocgs instanceof PDFDict ? ocgs : context.lookup(ocgs);
+    const states: boolean[] = [];
+    if (resolved instanceof PDFDict) {
+      const name = ocgNameOf(resolved, context);
+      states.push(name !== null && !hiddenNames.has(name));
+    } else if (resolved instanceof PDFArray) {
+      for (let i = 0; i < resolved.size(); i += 1) {
+        const item = resolved.get(i);
+        if (!item || item === PDFNull) continue;
+        const target = item instanceof PDFRef ? context.lookup(item) : item;
+        if (target === PDFNull) continue;
+        if (!(target instanceof PDFDict)) {
+          // Malformed non-null, non-dict OCG entry fails closed.
+          states.push(false);
+          continue;
+        }
+        const name = ocgNameOf(target, context);
+        states.push(name !== null && !hiddenNames.has(name));
+      }
+    } else {
+      return true;
+    }
+    if (states.length === 0) return false;
+
+    const rawPolicy = dict.get(PDFName.of('P'));
+    const policyObj = rawPolicy instanceof PDFRef ? context.lookup(rawPolicy) : rawPolicy;
+    const policy = rawPolicy
+      ? policyObj instanceof PDFName
+        ? policyObj.decodeText()
+        : null
+      : 'AnyOn';
+
+    if (policy === 'AnyOn') return !states.some(Boolean);
+    if (policy === 'AllOn') return !states.every(Boolean);
+    if (policy === 'AnyOff') return !states.some((on) => !on);
+    if (policy === 'AllOff') return !states.every((on) => !on);
+    return true;
+  }
+
+  const name = ocgNameOf(dict, context);
+  return name !== null && hiddenNames.has(name);
 }
