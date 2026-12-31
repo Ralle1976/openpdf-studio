@@ -22,17 +22,25 @@
  * Exit codes: 0 the wiki carries the pages or carries them now, 1 a page
  * breaks the rule or git refused, 2 the wiki waits for its first page.
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { validateHttpUrl } from './wiki-publish/desktop.mjs';
-import { WAIT_SECONDS, clock, firstPageRun } from './wiki-publish/first-page.mjs';
+import { repositoryRoot, validateHttpUrl } from './wiki-publish/desktop.mjs';
+import { WAIT_MAX_SECONDS, WAIT_SECONDS, clock, firstPageRun } from './wiki-publish/first-page.mjs';
 import { wikiLinkFindings } from './wiki-publish/links.mjs';
 import { git, gitMessage, validateRepositoryTarget, wikiState } from './wiki-publish/repository.mjs';
 
 export { browserCommand, clipboardCommands, copyToClipboard, openInBrowser } from './wiki-publish/desktop.mjs';
-export { WAIT_SECONDS, clock, waitForWiki } from './wiki-publish/first-page.mjs';
+export { WAIT_MAX_SECONDS, WAIT_SECONDS, clock, waitForWiki } from './wiki-publish/first-page.mjs';
 export { wikiLinkFindings } from './wiki-publish/links.mjs';
 export { wikiState } from './wiki-publish/repository.mjs';
 
@@ -68,22 +76,31 @@ export function wikiAddresses(repository) {
  * The pages of the wiki as the tree carries them, by file name, their lines
  * ended the way the wiki repository reads them. A checkout on Windows ends a
  * line with a carriage return and one on Linux does not; the wiki keeps one.
+ * A link is not a page: it would publish a file from outside the tree.
  */
 export function readWikiPages(directory) {
   const pages = new Map();
   for (const name of readdirSync(directory).sort()) {
     const file = path.join(directory, name);
-    if (!name.endsWith('.md') || !statSync(file).isFile()) continue;
+    if (!name.endsWith('.md') || !isFile(file)) continue;
     pages.set(name, readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
   }
   return pages;
 }
 
-/** The pages a clone of the wiki repository carries. */
+/**
+ * The pages a clone of the wiki repository carries. A link is not a page: it
+ * would be a door out of the clone, and a run writes through no door.
+ */
 function pagesOf(clone) {
   return readdirSync(clone).filter((name) => {
-    return name.endsWith('.md') && statSync(path.join(clone, name)).isFile();
+    return name.endsWith('.md') && isFile(path.join(clone, name));
   });
+}
+
+/** Whether a path is a file of its own, and not a link to one somewhere else. */
+function isFile(file) {
+  return lstatSync(file, { throwIfNoEntry: false })?.isFile() === true;
 }
 
 /**
@@ -92,7 +109,7 @@ function pagesOf(clone) {
  */
 export function managedPages(clone) {
   const file = path.join(clone, MANAGED_PAGES);
-  if (!existsSync(file)) return new Set();
+  if (!isFile(file)) return new Set();
   try {
     const written = JSON.parse(readFileSync(file, 'utf8'));
     const names = Array.isArray(written?.pages) ? written.pages : [];
@@ -126,17 +143,23 @@ export function mirrorWikiPages(clone, pages, options = {}) {
   const removed = [...before].filter((name) => managed.has(name) && !pages.has(name));
   const ledger = `${JSON.stringify({ pages: [...pages.keys()].sort() }, null, 2)}\n`;
   const ledgerFile = path.join(clone, MANAGED_PAGES);
-  const ledgerChanged = !existsSync(ledgerFile) || readFileSync(ledgerFile, 'utf8') !== ledger;
+  const ledgerChanged = !isFile(ledgerFile) || readFileSync(ledgerFile, 'utf8') !== ledger;
 
   if (added.length + changed.length + removed.length === 0 && !ledgerChanged) {
     return { status: 'current', added, changed, removed };
   }
   if (dryRun) return { status: 'outdated', added, changed, removed };
 
-  for (const name of added) writeFileSync(path.join(clone, name), pages.get(name), 'utf8');
-  for (const name of changed) writeFileSync(path.join(clone, name), pages.get(name), 'utf8');
-  for (const name of removed) rmSync(path.join(clone, name));
+  // What goes is taken away before what comes is written: on a disk that tells
+  // `faq.md` and `FAQ.md` apart by nothing, the one name would else eat the other.
+  const written = [...added, ...changed];
+  for (const name of [...removed, ...written, MANAGED_PAGES]) rmSync(path.join(clone, name), { force: true });
+  for (const name of written) writeFileSync(path.join(clone, name), pages.get(name), 'utf8');
   writeFileSync(ledgerFile, ledger, 'utf8');
+  // The index is told what went and what came: a disk that tells names apart by
+  // nothing would keep the old name, and a link that stood for a page would keep its kind.
+  const unstaged = git(clone, ['rm', '--cached', '--quiet', '--ignore-unmatch', '--', ...removed, ...written, MANAGED_PAGES]);
+  if (unstaged.status !== 0) return { status: 'failed', message: gitMessage(unstaged) };
   git(clone, ['add', '--all']);
   const commit = git(clone, ['commit', '--quiet', '-m', 'docs(wiki): mirror the pages of docs/wiki']);
   if (commit.status !== 0) return { status: 'failed', message: gitMessage(commit) };
@@ -195,13 +218,20 @@ export function publishWiki({ repository, pages, dryRun = false }) {
 
 /**
  * The seconds the line of the command names with `--wait=<seconds>`: the
- * standard when it names none, and nothing when it names no number.
+ * standard when it names none, and nothing when it names no number or one
+ * longer than a person is asked to wait.
  */
 function waitSeconds(args) {
   const named = args.find((arg) => arg === '--wait' || arg.startsWith('--wait='));
   if (named === undefined) return WAIT_SECONDS;
   const value = named.replace(/^--wait=?/, '');
-  return /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) return null;
+  return Number(value) <= WAIT_MAX_SECONDS ? Number(value) : null;
+}
+
+/** The flags the run does not know: everything that starts with `--` and is none of the three it reads. */
+function unknownFlags(args) {
+  return args.filter((arg) => arg.startsWith('--') && !['--check', '--open', '--wait'].includes(arg.split('=')[0]));
 }
 
 /** Reads the line of the command and says what became of the pages. */
@@ -216,9 +246,16 @@ async function command() {
   const say = (line) => console.log(`[wiki-publish] ${line}`);
   const list = (names) => (names.length > 0 ? names.join(', ') : 'none');
   const args = process.argv.slice(2);
+  const unknown = unknownFlags(args);
+  if (unknown.length > 0) {
+    // A flag nobody reads would else be a run that waits for the standard time, or looks when it was to publish.
+    say(`FAILED — the run knows --check, --open and --wait=<seconds>, and not ${unknown.join(' ')}.`);
+    process.exitCode = 1;
+    return;
+  }
   const seconds = waitSeconds(args);
   if (seconds === null) {
-    say('FAILED — --wait names a number of seconds: --wait=300, or --wait=0 for a run that does not wait.');
+    say(`FAILED — --wait names a number of seconds up to ${WAIT_MAX_SECONDS}: --wait=300, or --wait=0 for a run that does not wait.`);
     process.exitCode = 1;
     return;
   }
@@ -232,12 +269,14 @@ async function command() {
     process.exitCode = 1;
     return;
   }
-  const repoUrl = validateHttpUrl(manifest.repoUrl);
-  if (repoUrl === null) {
-    say('FAILED — docs/help-manifest.json repoUrl must be a valid http(s) URL without control characters.');
+  const address = validateHttpUrl(manifest.repoUrl);
+  if (address === null) {
+    say('FAILED — docs/help-manifest.json repoUrl must be an https address without a password.');
     process.exitCode = 1;
     return;
   }
+  // The form of the first page is reached from the root of the repository: a query or a fragment stays behind.
+  const repoUrl = repositoryRoot(address);
   const pages = readWikiPages(WIKI_DIR);
 
   const report = (result) => {

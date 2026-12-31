@@ -15,6 +15,9 @@ import { wikiState } from './repository.mjs';
 /** How long a run waits for the page when the line of the command says nothing. */
 export const WAIT_SECONDS = 600;
 
+/** The longest a line of the command may ask a run to wait: an hour, and not until the machine dies. */
+export const WAIT_MAX_SECONDS = 3600;
+
 /** How much time goes by between two looks whether the page stands. */
 const LOOK_EVERY_SECONDS = 5;
 

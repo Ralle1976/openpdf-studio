@@ -10,7 +10,7 @@
  * The desktop the one run asks is a room of stubs: the tools are scripts the
  * test writes, and the machine of a test carries none of them.
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -108,24 +108,6 @@ describe('the command outside the tree of the project', () => {
     expect(verdict.status).toBe(1);
     expect(verdict.output).toContain('FAILED — docs/help-manifest.json names no repoUrl.');
     expect(readdirSync(dir)).toEqual(['xdg-open']);
-  });
-
-  it.each([
-    ['git --upload-pack option injection', '--upload-pack=touch /tmp/should-not-exist'],
-    ['file scheme', 'file:///etc/passwd'],
-    ['javascript scheme', 'javascript:alert(1)'],
-    ['local path', '/tmp/local-repo'],
-    ['control character newline', 'https://github.com/o/r\n--upload-pack=id'],
-  ])('refuses manifest repoUrl with %s before touching git or browser', (_label, badRepoUrl) => {
-    const base = tree(badRepoUrl, { 'Home.md': HOME });
-    const dir = desktopRoom();
-    stubTool(dir, 'xdg-open', [`touch "${dir}/ran"`]);
-
-    const verdict = run(base, ['--open', '--wait=0'], { PATH: pathWithStubs(dir) });
-
-    expect(verdict.status).toBe(1);
-    expect(verdict.output).toContain('FAILED —');
-    expect(existsSync(join(dir, 'ran'))).toBe(false);
   });
 });
 

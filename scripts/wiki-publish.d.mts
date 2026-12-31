@@ -95,6 +95,9 @@ export type WikiWaitResult =
 /** How long a run waits for the first page when the line of the command says nothing. */
 export declare const WAIT_SECONDS: number;
 
+/** The longest a line of the command may ask a run to wait for the page. */
+export declare const WAIT_MAX_SECONDS: number;
+
 /** A span of seconds the way a person reads a clock: ten minutes are `10:00`. */
 export declare function clock(seconds: number): string;
 

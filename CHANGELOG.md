@@ -118,6 +118,34 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **The Publisher of the Wiki Against What a Repository, an Environment or a
+  Line of the Command Can Bring** (`scripts/wiki-publish.mjs`,
+  `scripts/wiki-publish/repository.mjs`, `scripts/wiki-publish/desktop.mjs`,
+  `scripts/wiki-publish/first-page.mjs`, `scripts/wiki-publish.d.mts`,
+  `tests/config/wikiHardening.test.ts`, `tests/config/wikiPublishLine.test.ts`,
+  `tests/config/wikiPublish.test.ts`, `tests/config/wikiPublishCommand.test.ts`):
+  - *The index of the clone*: a page that changes its case alone (`faq.md` →
+    `FAQ.md`) is committed under its new name on every disk. Before, a disk that
+    tells names apart by nothing kept the old name in the index of the clone and
+    the run added the page anew at every run; the index is now told what went
+    and what came before `git add` reads.
+  - *A link is not a page*: a link in the wiki repository where a page goes is
+    written over as a file of its own — the clone is read without links, a page
+    and the ledger are taken away before they are written, and the kind of the
+    entry is rebuilt — so nothing is written through it. A link under
+    `docs/wiki/` is not read as a page.
+  - *The environment of a hook*: the run asks git without `GIT_DIR`,
+    `GIT_WORK_TREE` and the other variables that name a repository, so a run
+    that starts inside a hook of another repository stages nothing into it.
+  - *The address of the repository*: a password in the address and plain
+    `http` are refused before git or a browser is asked, and the form of the
+    first page is named from the root of the address — without a query or a
+    fragment, which would else stand in its middle;
+    `file://localhost/…` is read as a network path and refused.
+  - *The line of the command*: a flag the run does not know ends the run with
+    the code 1 instead of a run that looks or waits past it, and `--wait` takes
+    up to an hour and no more.
+
 - **Angles, Magnitudes and Signature Images Cannot Stop an Export (#88, #89, #90) and Linux Visual-Proof Baselines Renewed (#91)**
   (`src/core/frame.ts`, `src/core/imageDataUrl.ts`, `src/core/keptParse.ts`,
   `src/core/keptRecord.ts`, `src/core/bates.ts`, `src/pdf/burn.ts`,
