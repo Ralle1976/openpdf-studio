@@ -21,7 +21,7 @@ describe('the address the manifest names', () => {
     ['javascript scheme', 'javascript:alert(1)'],
     ['local path', '/tmp/local-repo'],
     ['control character newline', 'https://github.com/o/r\n--upload-pack=id'],
-    ['a password in the address', 'https://user:hunter2@github.com/o/r'],
+    ['a password in the address', 'https://user:hunter2@example.com/o/r'],
     ['plain http', 'http://github.com/o/r'],
   ])('refuses manifest repoUrl with %s before touching git or browser', (_label, badRepoUrl) => {
     const base = tree(badRepoUrl, { 'Home.md': HOME });
