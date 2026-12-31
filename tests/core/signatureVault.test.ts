@@ -364,5 +364,104 @@ describe('signatureVault persistence, migration, and cap rules', () => {
     });
     expect(upserted.saved.imageDataUrl).toBeUndefined();
     expect(upserted.saved.svgPath).toBeUndefined();
+    expect(upserted.vault.items).toEqual([]);
+  });
+
+  it('Issue #109: does not insert an empty zombie item or demote an existing default when rejecting invalid imageDataUrl', () => {
+    const initial = upsertSignature(
+      createEmptyVault(),
+      {
+        id: 'valid-1',
+        name: 'Primary',
+        kind: 'signature',
+        mode: 'type',
+        text: 'Ada Lovelace',
+        isDefault: true,
+      },
+      100,
+    );
+    expect(initial.vault.items).toHaveLength(1);
+    expect(getDefaultSignature(initial.vault, 'signature')?.id).toBe('valid-1');
+
+    const rejected = upsertSignature(
+      initial.vault,
+      {
+        id: 'bad-svg',
+        name: 'Bad SVG',
+        kind: 'signature',
+        mode: 'image',
+        imageDataUrl: 'data:image/svg+xml,<svg onload=alert(1)>',
+        isDefault: true,
+      },
+      200,
+    );
+
+    expect(rejected.vault).toBe(initial.vault);
+    expect(rejected.vault.items.some((item) => item.id === 'bad-svg')).toBe(false);
+    expect(rejected.vault.items).toHaveLength(1);
+    expect(rejected.vault.items[0]?.isDefault).toBe(true);
+    expect(rejected.saved.isDefault).toBe(false);
+
+    const roundtrip = parseSignatureVault(serializeSignatureVault(rejected.vault));
+    expect(roundtrip.items).toHaveLength(1);
+    expect(getDefaultSignature(roundtrip, 'signature')?.id).toBe('valid-1');
+  });
+
+  it('Issue #109: enforces inkColor, strokeWidth, fontPreset, strokes, and text bounds in both upsertSignature and parseSignatureVault', () => {
+    const manyStrokes = Array.from({ length: 1_500 }, () => [
+      { x: 0.1, y: 0.2 },
+      { x: 0.8, y: 0.8 },
+    ]);
+    const oversizedText = 'A'.repeat(100_000);
+
+    const upserted = upsertSignature(
+      createEmptyVault(),
+      {
+        id: 'bounded-1',
+        name: 'Bounded',
+        kind: 'signature',
+        mode: 'draw',
+        inkColor: 'red; background-image: url(https://evil.example/leak)',
+        strokeWidth: -999,
+        fontPreset: 'evil-font' as unknown as 'classic-script',
+        aspectRatio: Number.NaN,
+        strokes: manyStrokes,
+        text: oversizedText,
+      },
+      500,
+    );
+
+    expect(upserted.saved.inkColor).toBe('#14171d');
+    expect(upserted.saved.strokeWidth).toBeUndefined();
+    expect(upserted.saved.fontPreset).toBeUndefined();
+    expect(upserted.saved.aspectRatio).toBe(3);
+    expect(upserted.saved.strokes.length).toBe(1_000);
+    expect(upserted.saved.text.length).toBe(65_536);
+
+    const parsed = parseSignatureVault(
+      JSON.stringify({
+        version: 1,
+        items: [
+          {
+            id: 'bounded-2',
+            name: 'Parsed Bounded',
+            kind: 'signature',
+            mode: 'draw',
+            inkColor: 'red; background-image: url(https://evil.example/leak)',
+            strokeWidth: -999,
+            fontPreset: 'evil-font',
+            strokes: manyStrokes,
+            text: oversizedText,
+          },
+        ],
+      }),
+    );
+
+    expect(parsed.items).toHaveLength(1);
+    expect(parsed.items[0]!.inkColor).toBe('#14171d');
+    expect(parsed.items[0]!.strokeWidth).toBeUndefined();
+    expect(parsed.items[0]!.fontPreset).toBeUndefined();
+    expect(parsed.items[0]!.strokes.length).toBe(1_000);
+    expect(parsed.items[0]!.text.length).toBe(65_536);
   });
 });

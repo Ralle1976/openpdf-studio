@@ -10,7 +10,7 @@
  * the fixtures of the veto's C6: red once, and the export answers them with
  * counts.
  */
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, StandardFonts } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString, StandardFonts } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 
 import { exportPdf } from '../../src/pdf/export';
@@ -240,5 +240,80 @@ describe('the layers of a document (AT-P2-B06, B13)', () => {
     );
     expect(redactionHygiene?.contentGroups).toBe(1);
     expect(redactionHygiene?.hiddenGroups).toBe(0);
+  });
+
+  it('Issue #107: normal export preserves hidden OCGs declared in /Resources/Properties, Form XObjects, /BaseState /OFF, and multi-doc merges', async () => {
+    // Doc A: visible OCG in /Resources/Properties
+    const docA = await PDFDocument.create();
+    const helvA = await docA.embedFont(StandardFonts.Helvetica);
+    const pageA = docA.addPage([595, 842]);
+    const visibleOcg = docA.context.register(docA.context.obj({ Type: 'OCG', Name: PDFString.of('VisibleA') }));
+    docA.catalog.set(
+      PDFName.of('OCProperties'),
+      docA.context.obj({ OCGs: [visibleOcg], D: { ON: [visibleOcg] } }),
+    );
+    pageA.node.Resources()!.set(PDFName.of('Font'), docA.context.obj({ F1: helvA.ref }));
+    pageA.node.Resources()!.set(PDFName.of('Properties'), docA.context.obj({ VA: visibleOcg }));
+    pageA.node.set(PDFName.of('Contents'), docA.context.stream('BT /F1 12 Tf 72 700 Td (DOC A) Tj ET'));
+
+    // Doc B: hidden OCG via /BaseState /OFF inside /Resources/Properties and a Form XObject
+    const docB = await PDFDocument.create();
+    const helvB = await docB.embedFont(StandardFonts.Helvetica);
+    const pageB = docB.addPage([595, 842]);
+    const hiddenPageOcg = docB.context.register(
+      docB.context.obj({ Type: 'OCG', Name: PDFString.of('HiddenPageB') }),
+    );
+    const hiddenFormOcg = docB.context.register(
+      docB.context.obj({ Type: 'OCG', Name: PDFString.of('HiddenFormB') }),
+    );
+    docB.catalog.set(
+      PDFName.of('OCProperties'),
+      docB.context.obj({
+        OCGs: [hiddenPageOcg, hiddenFormOcg],
+        D: { BaseState: 'OFF' },
+      }),
+    );
+    const formStream = docB.context.flateStream(
+      '/OC /FL1 BDC BT /F1 12 Tf 72 640 Td (FORM HIDDEN) Tj ET EMC',
+      {
+        Type: 'XObject',
+        Subtype: 'Form',
+        BBox: [0, 0, 300, 100],
+        Resources: {
+          Font: { F1: helvB.ref },
+          Properties: { FL1: hiddenFormOcg },
+        },
+      },
+    );
+    const formRef = docB.context.register(formStream);
+    pageB.node.Resources()!.set(PDFName.of('Font'), docB.context.obj({ F1: helvB.ref }));
+    pageB.node.Resources()!.set(PDFName.of('Properties'), docB.context.obj({ PB: hiddenPageOcg }));
+    pageB.node.Resources()!.set(PDFName.of('XObject'), docB.context.obj({ Fm1: formRef }));
+    pageB.node.set(
+      PDFName.of('Contents'),
+      docB.context.stream(
+        'BT /F1 12 Tf 72 700 Td (DOC B) Tj ET /OC /PB BDC BT /F1 12 Tf 72 680 Td (PAGE HIDDEN) Tj ET EMC /Fm1 Do',
+      ),
+    );
+
+    const loadedA = await loadPdf(await docA.save());
+    const loadedB = await loadPdf(await docB.save());
+    const result = await exportPdf(
+      [
+        { docId: 'a', document: loadedA },
+        { docId: 'b', document: loadedB },
+      ],
+      [exportPage('a', 0), exportPage('b', 0)],
+      {},
+    );
+
+    expect(result.redactionHygiene?.contentGroups).toBe(3);
+    expect(result.redactionHygiene?.hiddenGroups).toBe(2);
+
+    const outDoc = await PDFDocument.load(result.bytes);
+    const ocProps = outDoc.catalog.lookupMaybe(PDFName.of('OCProperties'), PDFDict);
+    expect(ocProps).toBeTruthy();
+    expect(ocProps!.lookupMaybe(PDFName.of('OCGs'), PDFArray)?.size()).toBe(3);
+    expect(ocProps!.lookupMaybe(PDFName.of('D'), PDFDict)?.lookupMaybe(PDFName.of('OFF'), PDFArray)?.size()).toBe(2);
   });
 });

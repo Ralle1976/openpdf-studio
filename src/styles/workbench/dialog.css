@@ -7,9 +7,8 @@
 
 .dialog {
   position: fixed;
-  /* The bar of the page operations is sticky and paints in a layer of its own:
-   * a dialog that names no layer is painted below it. */
-  z-index: 3;
+  /* Modals sit above sticky workbench bars, banners, popovers, and sheet overlays. */
+  z-index: 20;
   inset: 0;
   display: flex;
   /* A dialog hangs from a fixed top edge: a message or a longer list grows

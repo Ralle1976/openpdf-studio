@@ -8,7 +8,7 @@
  * values intact.
  */
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFStream, PDFString } from '@cantoo/pdf-lib';
-import type { PDFContext, PDFDocument } from '@cantoo/pdf-lib';
+import type { PDFContext, PDFDocument, PDFObject } from '@cantoo/pdf-lib';
 
 import { readOperators } from './contentStream';
 import { PdfError } from './document';
@@ -141,35 +141,116 @@ function stripHiddenLayerSpans(bytes: Uint8Array | null, propKeys: ReadonlySet<s
   return spans;
 }
 
+function isHiddenOcObject(
+  context: PDFContext,
+  raw: PDFObject | undefined,
+  hiddenNames: ReadonlySet<string>,
+): boolean {
+  if (!raw) return false;
+  const dict = raw instanceof PDFDict ? raw : context.lookupMaybe(raw, PDFDict);
+  if (!dict) return false;
+  const name = ocgNameOf(dict);
+  if (name !== null && hiddenNames.has(name)) return true;
+  // Optional Content Membership Dictionary (/Type /OCMD)
+  const ocgs = dict.get(PDFName.of('OCGs'));
+  if (!ocgs) return false;
+  const resolved = ocgs instanceof PDFArray || ocgs instanceof PDFDict ? ocgs : context.lookup(ocgs);
+  if (resolved instanceof PDFDict) {
+    const ocgName = ocgNameOf(resolved);
+    return ocgName !== null && hiddenNames.has(ocgName);
+  }
+  if (resolved instanceof PDFArray) {
+    for (let i = 0; i < resolved.size(); i += 1) {
+      const entry = resolved.lookupMaybe(i, PDFDict);
+      const entryName = entry ? ocgNameOf(entry) : null;
+      if (entryName !== null && hiddenNames.has(entryName)) return true;
+    }
+  }
+  return false;
+}
+
 function stripHiddenLayersFromDoc(output: PDFDocument, sources: readonly PdfSource[]): number {
   const hiddenNames = hiddenNamesOf(sources);
   if (hiddenNames.size === 0) return 0;
 
   const context = output.context;
-  const seenStreams = new Set<PDFStream>();
+  // Track which property keys have already been stripped from each stream so
+  // shared Form XObjects are scrubbed under every inherited key set without
+  // infinite recursion on cyclic XObject graphs.
+  const walkedStreams = new Set<PDFStream>();
+  const strippedStreamKeys = new Map<PDFStream, Set<string>>();
 
-  const scrubForm = (stream: PDFStream, inheritedProps: Set<string>): void => {
-    if (seenStreams.has(stream)) return;
-    seenStreams.add(stream);
-    const res = stream.dict.lookupMaybe(PDFName.of('Resources'), PDFDict);
-    const propDict = res?.lookupMaybe(PDFName.of('Properties'), PDFDict);
-    const ownProps = hiddenPropertyNames(context, propDict, hiddenNames);
-    const active = new Set([...inheritedProps, ...ownProps]);
-    if (active.size > 0) {
-      const bytes = streamBytes(stream);
-      const spans = stripHiddenLayerSpans(bytes, active);
-      if (spans.length > 0 && bytes) {
-        const nextBytes = rebuilt(bytes, spans);
-        const fresh = PDFRawStream.of(rebuiltDict(stream, context, nextBytes.length), nextBytes);
-        // Replace referenced form XObject in-place across IndirectObjects so caller keeps same ref.
-        for (const [ref, obj] of context.enumerateIndirectObjects()) {
-          if (obj === stream) {
-            context.assign(ref, fresh);
-            break;
+  const scrubForm = (
+    holder: PDFDict,
+    entryKey: PDFName,
+    stream: PDFStream,
+    inheritedProps: ReadonlySet<string>,
+    visiting: Set<PDFStream>,
+  ): void => {
+    if (visiting.has(stream)) return;
+    visiting.add(stream);
+    try {
+      const res = stream.dict.lookupMaybe(PDFName.of('Resources'), PDFDict);
+      const propDict = res?.lookupMaybe(PDFName.of('Properties'), PDFDict);
+      const ownProps = hiddenPropertyNames(context, propDict, hiddenNames);
+      const active = new Set([...inheritedProps, ...ownProps]);
+
+      let targetStream: PDFStream = stream;
+
+      if (isHiddenOcObject(context, stream.dict.get(PDFName.of('OC')), hiddenNames)) {
+        const emptyBytes = new Uint8Array(0);
+        const freshDict = rebuiltDict(stream, context, 0);
+        freshDict.delete(PDFName.of('OC'));
+        freshDict.delete(PDFName.of('Resources'));
+        const fresh = PDFRawStream.of(freshDict, emptyBytes);
+        installStream(context, holder, entryKey, stream, fresh);
+        targetStream = fresh;
+        walkedStreams.add(stream);
+        walkedStreams.add(fresh);
+        for (const k of ownProps) propDict?.delete(PDFName.of(k));
+        return;
+      }
+
+      if (active.size > 0) {
+        const alreadyStripped = strippedStreamKeys.get(stream) ?? new Set<string>();
+        const unstripped = new Set<string>();
+        for (const k of active) {
+          if (!alreadyStripped.has(k)) unstripped.add(k);
+        }
+        if (unstripped.size > 0) {
+          const bytes = streamBytes(stream);
+          const spans = stripHiddenLayerSpans(bytes, unstripped);
+          if (spans.length > 0 && bytes) {
+            const nextBytes = rebuilt(bytes, spans);
+            const fresh = PDFRawStream.of(rebuiltDict(stream, context, nextBytes.length), nextBytes);
+            installStream(context, holder, entryKey, stream, fresh);
+            targetStream = fresh;
+          }
+          for (const k of unstripped) alreadyStripped.add(k);
+          strippedStreamKeys.set(stream, alreadyStripped);
+          strippedStreamKeys.set(targetStream, alreadyStripped);
+        }
+        for (const k of ownProps) propDict?.delete(PDFName.of(k));
+      }
+
+      const alreadyWalked = walkedStreams.has(stream) && active.size === 0;
+      if (alreadyWalked) return;
+      walkedStreams.add(stream);
+      walkedStreams.add(targetStream);
+
+      const nestedXObjects = res?.lookupMaybe(PDFName.of('XObject'), PDFDict);
+      if (nestedXObjects) {
+        for (const [nestedKey, raw] of nestedXObjects.entries()) {
+          const xobj = raw instanceof PDFStream ? raw : context.lookupMaybe(raw, PDFStream);
+          if (!xobj) continue;
+          const sub = xobj.dict.get(PDFName.of('Subtype'));
+          if (sub instanceof PDFName && sub.decodeText() === 'Form') {
+            scrubForm(nestedXObjects, nestedKey, xobj, active, visiting);
           }
         }
       }
-      for (const k of ownProps) propDict?.delete(PDFName.of(k));
+    } finally {
+      visiting.delete(stream);
     }
   };
 
@@ -198,20 +279,24 @@ function stripHiddenLayersFromDoc(output: PDFDocument, sources: readonly PdfSour
         }
       }
 
-      const xobjects = res?.lookupMaybe(PDFName.of('XObject'), PDFDict);
-      if (xobjects) {
-        for (const [, raw] of xobjects.entries()) {
-          const xobj = raw instanceof PDFStream ? raw : context.lookupMaybe(raw, PDFStream);
-          if (xobj) {
-            const sub = xobj.dict.get(PDFName.of('Subtype'));
-            if (sub instanceof PDFName && sub.decodeText() === 'Form') scrubForm(xobj, hiddenKeys);
-          }
-        }
-      }
-
       for (const k of hiddenKeys) {
         pageProps?.delete(PDFName.of(k));
         resProps?.delete(PDFName.of(k));
+      }
+    }
+
+    // Always inspect page Form XObjects recursively — even when the page itself
+    // declares no hidden /Properties keys — because Form XObjects may define
+    // their own hidden OCGs in their own /Resources/Properties or via /OC.
+    const xobjects = res?.lookupMaybe(PDFName.of('XObject'), PDFDict);
+    if (xobjects) {
+      for (const [xobjKey, raw] of xobjects.entries()) {
+        const xobj = raw instanceof PDFStream ? raw : context.lookupMaybe(raw, PDFStream);
+        if (!xobj) continue;
+        const sub = xobj.dict.get(PDFName.of('Subtype'));
+        if (sub instanceof PDFName && sub.decodeText() === 'Form') {
+          scrubForm(xobjects, xobjKey, xobj, hiddenKeys, new Set());
+        }
       }
     }
   }
@@ -222,9 +307,21 @@ function stripHiddenLayersFromDoc(output: PDFDocument, sources: readonly PdfSour
 
 const ALLOWED_URI_SCHEMES: ReadonlySet<string> = new Set(['http', 'https', 'mailto', 'ftp']);
 const SAFE_ACTION_TYPES: ReadonlySet<string> = new Set(['GoTo', 'URI', 'Named']);
+const NON_ACTION_DICT_TYPES: ReadonlySet<string> = new Set([
+  'Page',
+  'Pages',
+  'Catalog',
+  'Font',
+  'XObject',
+  'ExtGState',
+  'OCG',
+  'OCMD',
+]);
+const SKIPPED_NESTED_KEYS: ReadonlySet<string> = new Set(['Next', 'Parent', 'P', 'Kids']);
 
 function isScriptAddress(address: string): boolean {
-  const compact = address.replace(/[\s\u0000-\u001f\u007f]/g, '');
+  if (/[\u0000-\u001f\u007f]/.test(address)) return true;
+  const compact = address.replace(/\s+/g, '');
   const colon = compact.indexOf(':');
   if (colon <= 0) return true;
   const rawScheme = compact.slice(0, colon);
@@ -232,7 +329,59 @@ function isScriptAddress(address: string): boolean {
   return !ALLOWED_URI_SCHEMES.has(rawScheme.toLowerCase());
 }
 
-function isUnsafeActionDict(context: PDFContext, dict: PDFDict): boolean {
+function isActionLikeDict(context: PDFContext, dict: PDFDict): boolean {
+  if (dict.has(PDFName.of('JS')) || dict.has(PDFName.of('S')) || dict.has(PDFName.of('URI'))) {
+    return true;
+  }
+  const rawType = dict.get(PDFName.of('Type'));
+  const type = rawType instanceof PDFRef ? context.lookup(rawType) : rawType;
+  return type instanceof PDFName && type.decodeText() === 'Action';
+}
+
+function isStructuralDict(context: PDFContext, dict: PDFDict): boolean {
+  const rawType = dict.get(PDFName.of('Type'));
+  const type = rawType instanceof PDFRef ? context.lookup(rawType) : rawType;
+  return type instanceof PDFName && NON_ACTION_DICT_TYPES.has(type.decodeText());
+}
+
+function hasNestedUnsafeAction(context: PDFContext, dict: PDFDict, seen: Set<PDFDict>): boolean {
+  for (const [key, rawVal] of dict.entries()) {
+    const keyName = key.decodeText();
+    if (SKIPPED_NESTED_KEYS.has(keyName)) continue;
+    const val = rawVal instanceof PDFRef ? context.lookup(rawVal) : rawVal;
+    if (val instanceof PDFDict) {
+      if (seen.has(val) || isStructuralDict(context, val)) continue;
+      if (isActionLikeDict(context, val)) {
+        if (isUnsafeActionDict(context, val, seen)) return true;
+      } else {
+        seen.add(val);
+        if (hasNestedUnsafeAction(context, val, seen)) return true;
+      }
+    } else if (val instanceof PDFArray) {
+      for (let i = 0; i < val.size(); i += 1) {
+        const itemRaw = val.get(i);
+        const item = itemRaw instanceof PDFRef ? context.lookup(itemRaw) : itemRaw;
+        if (!(item instanceof PDFDict) || seen.has(item) || isStructuralDict(context, item)) continue;
+        if (isActionLikeDict(context, item)) {
+          if (isUnsafeActionDict(context, item, seen)) return true;
+        } else {
+          seen.add(item);
+          if (hasNestedUnsafeAction(context, item, seen)) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function isUnsafeActionDict(
+  context: PDFContext,
+  dict: PDFDict,
+  seen: Set<PDFDict> = new Set(),
+): boolean {
+  if (seen.has(dict)) return false;
+  seen.add(dict);
+
   if (dict.has(PDFName.of('JS'))) return true;
 
   const rawS = dict.get(PDFName.of('S'));
@@ -246,12 +395,13 @@ function isUnsafeActionDict(context: PDFContext, dict: PDFDict): boolean {
     const rawUri = dict.get(PDFName.of('URI'));
     const uri = rawUri instanceof PDFRef ? context.lookup(rawUri) : rawUri;
     if (uri instanceof PDFString || uri instanceof PDFHexString) {
-      return isScriptAddress(uri.decodeText());
+      if (isScriptAddress(uri.decodeText())) return true;
+    } else {
+      return true;
     }
-    return true;
   }
 
-  return false;
+  return hasNestedUnsafeAction(context, dict, seen);
 }
 
 function sanitizeNextChain(context: PDFContext, action: PDFDict, seen: Set<PDFDict>): number {
@@ -430,6 +580,9 @@ export function sanitizeDocument(
           if (dict.has(PDFName.of('A'))) {
             report.scriptsAndActionsRemoved += sanitizeActionEntry(context, dict, PDFName.of('A'));
           }
+          if (dict.has(PDFName.of('PA'))) {
+            report.scriptsAndActionsRemoved += sanitizeActionEntry(context, dict, PDFName.of('PA'));
+          }
         }
         kept.push(raw);
       }
@@ -454,6 +607,9 @@ export function sanitizeDocument(
         }
         if (field.has(PDFName.of('A'))) {
           report.scriptsAndActionsRemoved += sanitizeActionEntry(context, field, PDFName.of('A'));
+        }
+        if (field.has(PDFName.of('PA'))) {
+          report.scriptsAndActionsRemoved += sanitizeActionEntry(context, field, PDFName.of('PA'));
         }
         const kids = field.lookupMaybe(PDFName.of('Kids'), PDFArray);
         if (kids) {

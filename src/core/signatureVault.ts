@@ -6,10 +6,18 @@
  * and vault migration rule can be unit-tested without a DOM or canvas.
  */
 import { uid } from './ids';
-import { CONTROL_CHARS, MAX_IMAGE_DATA_URL_LENGTH, MAX_SVG_PATH_LENGTH } from './keptParse';
+import {
+  CONTROL_CHARS,
+  MAX_IMAGE_DATA_URL_LENGTH,
+  MAX_STROKE_POINTS,
+  MAX_STROKES,
+  MAX_SVG_PATH_LENGTH,
+  MAX_TEXT_LENGTH,
+} from './keptParse';
 import type { Point, Rect } from './types';
 
 const RASTER_IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);/i;
+const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 function sanitizeImageDataUrl(value: unknown): string | undefined {
   if (
@@ -33,6 +41,32 @@ function sanitizeSvgPath(value: unknown): string | undefined {
     return undefined;
   }
   return value;
+}
+
+function sanitizeInkColor(value: unknown, fallback = DEFAULT_SIGNATURE_INK): string {
+  return typeof value === 'string' && HEX_COLOR.test(value) ? value : fallback;
+}
+
+function sanitizeStrokeWidth(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.min(8, Math.max(0.8, value))
+    : undefined;
+}
+
+function sanitizeFontPreset(value: unknown): SignatureFontPreset | undefined {
+  return SIGNATURE_TYPE_PRESETS.some((p) => p.id === value)
+    ? (value as SignatureFontPreset)
+    : undefined;
+}
+
+function sanitizeAspectRatio(value: unknown, fallback = 3): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(12, Math.max(0.25, value))
+    : fallback;
+}
+
+function sanitizeText(value: unknown): string {
+  return typeof value === 'string' ? value.trim().slice(0, MAX_TEXT_LENGTH) : '';
 }
 
 export type SignatureKind = 'signature' | 'initials';
@@ -589,8 +623,14 @@ function normalizeStrokes(raw: unknown): Point[][] {
   if (!Array.isArray(raw)) return [];
   const out: Point[][] = [];
   for (const stroke of raw) {
+    if (out.length >= MAX_STROKES) break;
     if (!Array.isArray(stroke)) continue;
-    const points = stroke.filter(isPoint).map((pt) => ({ x: clamp01(pt.x), y: clamp01(pt.y) }));
+    const points: Point[] = [];
+    for (const pt of stroke) {
+      if (points.length >= MAX_STROKE_POINTS) break;
+      if (!isPoint(pt)) continue;
+      points.push({ x: clamp01(pt.x), y: clamp01(pt.y) });
+    }
     if (points.length > 0) out.push(points);
   }
   return out;
@@ -602,11 +642,13 @@ function normalizeSavedSignature(raw: unknown): SavedSignature | null {
   if (typeof obj.id !== 'string' || obj.id.trim().length === 0) return null;
 
   const strokes = normalizeStrokes(obj.strokes);
-  const text = typeof obj.text === 'string' ? obj.text : '';
+  const text = sanitizeText(obj.text);
   const imageDataUrl = sanitizeImageDataUrl(obj.imageDataUrl);
-  const safeSvgPath = sanitizeSvgPath(obj.svgPath);
+  const safeSvgPath =
+    sanitizeSvgPath(obj.svgPath) ??
+    (strokes.length > 0 ? sanitizeSvgPath(strokesToSvgPath(strokes)) : undefined);
 
-  if (strokes.length === 0 && text.trim().length === 0 && !imageDataUrl) return null;
+  if (strokes.length === 0 && text.length === 0 && !imageDataUrl) return null;
 
   const kind: SignatureKind = obj.kind === 'initials' ? 'initials' : 'signature';
   const mode: SignatureCreateMode =
@@ -614,30 +656,19 @@ function normalizeSavedSignature(raw: unknown): SavedSignature | null {
       ? obj.mode
       : imageDataUrl && strokes.length === 0 && !text
         ? 'image'
-        : text.trim().length > 0 && strokes.length === 0
+        : text.length > 0 && strokes.length === 0
           ? 'type'
           : 'draw';
 
-  const inkColor =
-    typeof obj.inkColor === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(obj.inkColor)
-      ? obj.inkColor
-      : DEFAULT_SIGNATURE_INK;
-  const strokeWidth =
-    typeof obj.strokeWidth === 'number' && Number.isFinite(obj.strokeWidth) && obj.strokeWidth > 0
-      ? Math.min(8, Math.max(0.8, obj.strokeWidth))
-      : undefined;
-
-  const fontPreset = SIGNATURE_TYPE_PRESETS.some((p) => p.id === obj.fontPreset)
-    ? (obj.fontPreset as SignatureFontPreset)
-    : undefined;
-
-  const rawRatio = typeof obj.aspectRatio === 'number' && Number.isFinite(obj.aspectRatio) ? obj.aspectRatio : 3;
-  const aspectRatio = Math.min(12, Math.max(0.25, rawRatio));
+  const inkColor = sanitizeInkColor(obj.inkColor);
+  const strokeWidth = sanitizeStrokeWidth(obj.strokeWidth);
+  const fontPreset = sanitizeFontPreset(obj.fontPreset);
+  const aspectRatio = sanitizeAspectRatio(obj.aspectRatio);
 
   const name =
     typeof obj.name === 'string' && obj.name.trim().length > 0
       ? obj.name.trim().slice(0, 80)
-      : text.trim() || (kind === 'initials' ? 'Initials' : 'Signature');
+      : text || (kind === 'initials' ? 'Initials' : 'Signature');
 
   const createdAt =
     typeof obj.createdAt === 'number' && Number.isFinite(obj.createdAt) ? obj.createdAt : 0;
@@ -652,11 +683,7 @@ function normalizeSavedSignature(raw: unknown): SavedSignature | null {
     inkColor,
     ...(strokeWidth !== undefined ? { strokeWidth } : {}),
     strokes,
-    ...(safeSvgPath
-      ? { svgPath: safeSvgPath }
-      : strokes.length > 0
-        ? { svgPath: strokesToSvgPath(strokes) }
-        : {}),
+    ...(safeSvgPath ? { svgPath: safeSvgPath } : {}),
     text,
     ...(fontPreset ? { fontPreset } : {}),
     ...(imageDataUrl ? { imageDataUrl } : {}),
@@ -741,7 +768,10 @@ export interface SaveSignatureInput {
 }
 
 /**
- * Inserts or updates a signature/initials item in the vault, enforcing cap & defaults.
+ * Inserts or updates a signature/initials item in the vault, enforcing cap,
+ * defaults, and boundary validation. When sanitized content is empty (no
+ * strokes, text, or valid raster image), returns the original `vault`
+ * unchanged without inserting an entry or demoting existing defaults.
  */
 export function upsertSignature(
   vault: SignatureVaultData,
@@ -752,39 +782,46 @@ export function upsertSignature(
   const existing = existingIndex >= 0 ? vault.items[existingIndex] : undefined;
 
   const strokes = normalizeStrokes(input.strokes ?? existing?.strokes ?? []);
-  const text = (input.text ?? existing?.text ?? '').trim();
+  const text = sanitizeText(input.text ?? existing?.text ?? '');
   const imageDataUrl = sanitizeImageDataUrl(input.imageDataUrl ?? existing?.imageDataUrl);
-  const safeSvgPath = sanitizeSvgPath(input.svgPath ?? existing?.svgPath);
+  const safeSvgPath =
+    sanitizeSvgPath(input.svgPath ?? existing?.svgPath) ??
+    (strokes.length > 0 ? sanitizeSvgPath(strokesToSvgPath(strokes)) : undefined);
+  const kind: SignatureKind = input.kind === 'initials' ? 'initials' : 'signature';
+  const mode: SignatureCreateMode =
+    input.mode === 'type' || input.mode === 'image' || input.mode === 'draw' ? input.mode : 'draw';
+  const inkColor = sanitizeInkColor(input.inkColor, sanitizeInkColor(existing?.inkColor));
+  const strokeWidth = sanitizeStrokeWidth(input.strokeWidth) ?? sanitizeStrokeWidth(existing?.strokeWidth);
+  const fontPreset = sanitizeFontPreset(input.fontPreset) ?? sanitizeFontPreset(existing?.fontPreset);
+  const aspectRatio = sanitizeAspectRatio(input.aspectRatio, sanitizeAspectRatio(existing?.aspectRatio));
+
+  const hasContent = strokes.length > 0 || text.length > 0 || Boolean(imageDataUrl);
   const hasSameKindDefault = vault.items.some(
-    (item) => item.kind === input.kind && item.isDefault && item.id !== existing?.id,
+    (item) => item.kind === kind && item.isDefault && item.id !== existing?.id,
   );
-  const isDefault = input.isDefault ?? (existing?.isDefault || !hasSameKindDefault);
+  const isDefault = hasContent ? (input.isDefault ?? (existing?.isDefault || !hasSameKindDefault)) : false;
 
   const saved: SavedSignature = {
     id: existing?.id ?? input.id ?? uid('sig'),
-    name: input.name.trim().slice(0, 80) || text || (input.kind === 'initials' ? 'Initials' : 'Signature'),
-    kind: input.kind,
-    mode: input.mode,
-    inkColor: input.inkColor ?? existing?.inkColor ?? DEFAULT_SIGNATURE_INK,
-    ...(input.strokeWidth ?? existing?.strokeWidth
-      ? { strokeWidth: input.strokeWidth ?? existing?.strokeWidth }
-      : {}),
+    name: input.name.trim().slice(0, 80) || text || (kind === 'initials' ? 'Initials' : 'Signature'),
+    kind,
+    mode,
+    inkColor,
+    ...(strokeWidth !== undefined ? { strokeWidth } : {}),
     strokes,
-    ...(safeSvgPath
-      ? { svgPath: safeSvgPath }
-      : strokes.length > 0
-        ? { svgPath: strokesToSvgPath(strokes) }
-        : {}),
+    ...(safeSvgPath ? { svgPath: safeSvgPath } : {}),
     text,
-    ...(input.fontPreset ?? existing?.fontPreset
-      ? { fontPreset: input.fontPreset ?? existing?.fontPreset }
-      : {}),
+    ...(fontPreset ? { fontPreset } : {}),
     ...(imageDataUrl ? { imageDataUrl } : {}),
-    aspectRatio: Math.min(12, Math.max(0.25, input.aspectRatio ?? existing?.aspectRatio ?? 3)),
+    aspectRatio,
     isDefault,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
   };
+
+  if (!hasContent) {
+    return { vault, saved };
+  }
 
   let nextItems = vault.items.map((item) =>
     isDefault && item.kind === saved.kind && item.id !== saved.id

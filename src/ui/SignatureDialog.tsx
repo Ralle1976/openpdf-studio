@@ -234,7 +234,9 @@ export function SignatureDialog({
         imageDataUrl: payload.imageDataUrl,
         aspectRatio: payload.aspectRatio,
       });
-      payload.vaultId = saved.id;
+      if (saved.strokes.length > 0 || saved.text.length > 0 || Boolean(saved.imageDataUrl)) {
+        payload.vaultId = saved.id;
+      }
     }
     onPlace(payload);
   };

@@ -8,7 +8,7 @@
  * sweeping runs. Any resource dict whose stream fails syntax parsing is
  * left untouched so non-standard streams stay intact.
  */
-import { PDFArray, PDFDict, PDFName, PDFObject, PDFRawStream, PDFRef, PDFStream } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFObject, PDFRef, PDFStream } from '@cantoo/pdf-lib';
 import type { PDFContext, PDFDocument } from '@cantoo/pdf-lib';
 
 import { readOperators } from './contentStream';
@@ -65,16 +65,6 @@ function lookupStream(context: PDFContext, raw: PDFObject | undefined): PDFStrea
 }
 
 function decodedStreamBytes(stream: PDFStream): Uint8Array | null {
-  if (stream.dict.has(PDFName.of('F'))) return null;
-  if (stream instanceof PDFRawStream) return streamBytes(stream);
-  const unencoded = (stream as PDFStream & { getUnencodedContents?: () => Uint8Array }).getUnencodedContents;
-  if (typeof unencoded === 'function') {
-    try {
-      return unencoded.call(stream);
-    } catch {
-      return null;
-    }
-  }
   return streamBytes(stream);
 }
 
