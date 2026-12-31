@@ -40,6 +40,21 @@ export function streamBytes(stream: PDFStream): Uint8Array | null {
       return null;
     }
   }
+  const unencoded = (stream as PDFStream & { getUnencodedContents?: () => Uint8Array }).getUnencodedContents;
+  if (typeof unencoded === 'function') {
+    try {
+      return unencoded.call(stream);
+    } catch {
+      return null;
+    }
+  }
+  if (stream.dict.has(PDFName.of('Filter'))) {
+    try {
+      return decodePDFRawStream(PDFRawStream.of(stream.dict, stream.getContents())).decode();
+    } catch {
+      return null;
+    }
+  }
   return stream.getContents();
 }
 

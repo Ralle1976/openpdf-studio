@@ -8,6 +8,7 @@
 .canvas {
   grid-area: canvas;
   overflow: auto;
+  isolation: isolate;
   background: var(--canvas);
 }
 
@@ -55,6 +56,7 @@
 .sheet {
   position: relative;
   display: inline-block;
+  isolation: isolate;
 }
 
 .sheet__canvas {

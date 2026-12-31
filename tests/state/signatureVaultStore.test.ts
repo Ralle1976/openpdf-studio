@@ -2435,5 +2435,48 @@ describe('signatureVaultStore', () => {
 
     tabA.dispose();
   });
+
+  it('Issue #109: store.save refuses empty sanitized imageDataUrl without inserting a zombie or demoting default', () => {
+    const backing = makeMemoryStorage();
+    const store = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+
+    const valid = store.save({
+      id: 'valid-default',
+      name: 'Valid Default',
+      kind: 'signature',
+      mode: 'type',
+      text: 'Ada Lovelace',
+      isDefault: true,
+    });
+    expect(store.getState().items).toHaveLength(1);
+    expect(valid.isDefault).toBe(true);
+
+    store.save({
+      id: 'bad-svg-zombie',
+      name: 'Bad SVG',
+      kind: 'signature',
+      mode: 'image',
+      imageDataUrl: 'data:image/svg+xml,<svg onload=alert(1)>',
+      isDefault: true,
+    });
+
+    expect(store.getState().items.map((item) => item.id)).toEqual(['valid-default']);
+    expect(store.getState().items[0]?.isDefault).toBe(true);
+
+    const reloaded = createSignatureVaultStore(backing, {
+      canPersist: () => true,
+      useIndexedDb: false,
+      listenToStorage: false,
+    });
+    expect(reloaded.getState().items.map((item) => item.id)).toEqual(['valid-default']);
+    expect(reloaded.getState().items[0]?.isDefault).toBe(true);
+
+    reloaded.dispose();
+    store.dispose();
+  });
 });
 

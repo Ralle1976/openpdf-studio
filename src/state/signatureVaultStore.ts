@@ -1799,6 +1799,13 @@ export function createSignatureVaultStore(
       }
 
       const { vault, saved } = upsertSignature(base, input, now);
+      if (vault === base) {
+        if (changed) {
+          state = base;
+          emit();
+        }
+        return saved;
+      }
       pendingOps.deletes.delete(saved.id);
       pendingOps.clearedIds.delete(saved.id);
       dropFromRetireBase(saved.id);

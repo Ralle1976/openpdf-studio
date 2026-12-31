@@ -180,6 +180,32 @@ describe('the stylesheets of the zones', () => {
     expect(layerOf('.dialog')).toBeGreaterThan(layerOf('.banner'));
   });
 
+  it('Issue #110: isolates canvas and sheet stacking contexts and keeps modals above every sheet edit layer', () => {
+    const canvasCss = sheet('workbench/canvas.css');
+    const dialogCss = sheet('workbench/dialog.css');
+    const shellCss = sheet('workbench/shell.css');
+    const toolbarCss = sheet('workbench/toolbar.css');
+
+    expect(canvasCss.match(/^\.canvas\s*\{([^}]*)\}/m)?.[1]).toContain('isolation: isolate');
+    expect(canvasCss.match(/^\.sheet\s*\{([^}]*)\}/m)?.[1]).toContain('isolation: isolate');
+
+    const dialogLayer = Number(dialogCss.match(/^\.dialog\s*\{[^}]*?z-index:\s*(\d+)/m)?.[1]);
+    const bannerLayer = Number(shellCss.match(/^\.banner\s*\{[^}]*?z-index:\s*(\d+)/m)?.[1]);
+    const popoverLayer = Number(toolbarCss.match(/^\.toolbar__popover\s*\{[^}]*?z-index:\s*(\d+)/m)?.[1]);
+
+    const sheetLayers = [...canvasCss.matchAll(/^\.sheet__[a-z0-9_-]+\s*\{[^}]*?z-index:\s*(\d+)/gm)].map((m) =>
+      Number(m[1]),
+    );
+    expect(sheetLayers.length).toBeGreaterThan(0);
+    const maxSheetLayer = Math.max(...sheetLayers);
+
+    expect(dialogLayer).toBeGreaterThan(maxSheetLayer);
+    expect(dialogLayer).toBeGreaterThan(bannerLayer);
+    expect(dialogLayer).toBeGreaterThan(popoverLayer);
+    expect(bannerLayer).toBeGreaterThan(maxSheetLayer);
+    expect(popoverLayer).toBeGreaterThan(maxSheetLayer);
+  });
+
   it('AT-U78 keeps the count of the ink on the corner of its thumbnail', () => {
     // The count is placed against the nearest box that is positioned; that has
     // to be the frame of the thumbnail, not the row that also holds its number.

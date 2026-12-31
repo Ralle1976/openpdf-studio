@@ -88,10 +88,10 @@ the measure strip do not jitter while they update.
   physically casts a shadow; no other element does.
 - **Radii:** controls `4px`, panels `8px`, the page sheet `2px`, swatches `3px`.
   Never `rounded-2xl`.
-- **Layers.** The workbench has three: the sticky bar of the page operations
-  (`z-index: 1`), the banner of a message (`2`) and a dialog (`3`). An overlay that
-  names no layer is painted under the sticky bar — over an open dialog in the narrow
-  window.
+- **Layers.** The workbench keeps sticky bars at `z-index: 1`, isolates the canvas and
+  each page sheet (`isolation: isolate`) so page overlays stay scoped inside the sheet,
+  places banners and toolbar popovers at `z-index: 10`, and renders modal dialogs above
+  everything at `z-index: 20`.
 - **Motion:** `duration-150` on `color` and `transform` only. No `transition-all`, no
   bounce. `prefers-reduced-motion: reduce` sets all durations to `0ms`.
 

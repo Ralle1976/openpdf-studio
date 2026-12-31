@@ -171,4 +171,18 @@ describe('the actions of a page', () => {
     expect(annotationText(mailto!.lookup(PDFName.of('A'), PDFDict), 'URI')).toBe('mailto:billing@example.org');
     expect(annotationText(ftp!.lookup(PDFName.of('A'), PDFDict), 'URI')).toBe('ftp://files.example.org/spec.pdf');
   });
+
+  it('Issue #108: rejects control characters in /URI addresses during normal export', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    const { context } = doc;
+
+    addLink(page, { A: address(context, 'https://example.org/\r\nX-Inject: 1') });
+    addLink(page, { A: address(context, 'https://example.org/clean') });
+
+    const exported = await loadDocument(await exportFirst(await doc.save()));
+    const [crlf, clean] = annotations(exported, 0);
+    expect(crlf?.has(PDFName.of('A'))).toBe(false);
+    expect(annotationText(clean!.lookup(PDFName.of('A'), PDFDict), 'URI')).toBe('https://example.org/clean');
+  });
 });

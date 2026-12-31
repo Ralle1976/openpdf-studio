@@ -137,7 +137,8 @@ function carriesScript(context: PDFContext, action: PDFDict): boolean {
  * malformed, script or unknown scheme is dropped.
  */
 function isScriptAddress(address: string): boolean {
-  const compact = address.replace(/[\s\u0000-\u001f\u007f]/g, '');
+  if (/[\u0000-\u001f\u007f]/.test(address)) return true;
+  const compact = address.replace(/\s+/g, '');
   const colon = compact.indexOf(':');
   if (colon <= 0) return true;
   const rawScheme = compact.slice(0, colon);

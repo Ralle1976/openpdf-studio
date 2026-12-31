@@ -367,7 +367,7 @@
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  z-index: 2;
+  z-index: 10;
   width: min(340px, 90vw);
   max-height: 320px;
   overflow-y: auto;
