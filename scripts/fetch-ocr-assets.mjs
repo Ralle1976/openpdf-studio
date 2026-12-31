@@ -12,8 +12,8 @@
  *
  * The script lays the files into `public/ocr/`:
  *
- * - `engine/worker.min.js` — the worker of tesseract.js, corrected in three
- *   places. Upstream 6.0.1 hands the raw bytes of a language entry to
+ * - `engine/worker.min.js` — the worker of tesseract.js, corrected in four
+ *   places. Upstream 7.0.0 hands the raw bytes of a language entry to
  *   `Init` where it should hand the language name (`{code, data}` entries are
  *   the documented shape, but the worker maps them to `.data` instead of
  *   `.code` — the engine then looks for a file named like a string of
@@ -22,6 +22,9 @@
  *   what makes the bytes usable at all. And upstream, started without the
  *   address of its core or of its language data, asks a public CDN for them;
  *   that address is replaced by a path beside the worker where nothing lies.
+ *   And on a browser that has it, upstream asks for a core of the newer
+ *   relaxed-SIMD tier — a file the tree does not carry; the detection is
+ *   closed so the worker chooses among the cores the tree lays here.
  *   Every correction is applied by exact match, not by a fuzzy edit, and is
  *   asserted to hit exactly as often as it must.
  * - `engine/tesseract-core-simd-lstm.wasm.js` and
@@ -46,8 +49,8 @@ const ENGINE = join(OCR, 'engine');
 const LANG = join(OCR, 'lang');
 
 /** The versions the assets are cut from, named in one place. */
-export const ENGINE_VERSION = '6.0.1';
-export const CORE_VERSION = '6.1.2';
+export const ENGINE_VERSION = '7.0.0';
+export const CORE_VERSION = '7.0.0';
 
 /** Pinned commit SHA of https://github.com/tesseract-ocr/tessdata_fast. */
 export const TESSDATA_FAST_COMMIT = '87416418657359cb625c412a48b6e1d6d41c29bd';
@@ -68,9 +71,9 @@ export const LANGUAGES = [
 
 /** Expected SHA-256 digests of every shipped asset under `public/ocr/`. */
 export const ASSET_SHA256 = {
-  'engine/worker.min.js': '1ae21bdd97fdb976decbf3a3da388da04be52b8ba59320dafaa16a6a51539d61',
-  'engine/tesseract-core-simd-lstm.wasm.js': '9d7c43fb206dc9f48475228b46bf35f888fa9e6259da2e67d5a75c77049f2dc7',
-  'engine/tesseract-core-lstm.wasm.js': '775a35df6f2ae100e02609443e6bd5cafcd07983dd6175454ca4a432a7730687',
+  'engine/worker.min.js': '9b296f117461d998f002cbd6ddfd8cef7405b8c65e7f783dc9e7edfefb6bffa3',
+  'engine/tesseract-core-simd-lstm.wasm.js': 'c58b46a4c796c0b8afccf77591d5b875b6896b45d402bbce8caa6f5362447b38',
+  'engine/tesseract-core-lstm.wasm.js': 'eef5f8b2f8e20e150680b20adaec4a60babafee3adbe8a94583c81fee46e8680',
   'lang/eng.traineddata.gz': '22d975baf864a9d30757dccd47020e08c433ba4b2324d1edbfc645df996a15be',
   'lang/deu.traineddata.gz': 'f5bb2017edf9026b96f6eaf19520051bdd7527041b5cde7744c82c43b31dd13e',
 };
@@ -98,13 +101,20 @@ const WORKER_FIXES = [
     times: 1,
   },
   { from: 'https://cdn.jsdelivr.net/npm/', to: './not-shipped/', times: 2 },
+  {
+    from: 'u();case 13:y=t.sent,l=',
+    to: 'u();case 13:y=!1,l=',
+    times: 1,
+  },
 ];
 const WORKER_NOTICE =
   '/* Same-origin proof asset of OpenPDF Studio. Corrected against tesseract.js\n' +
-  ' * 6.0.1 by scripts/fetch-ocr-assets.mjs: the worker hands the bytes of a\n' +
-  ' * {code, data} language entry to Init where it must hand the code, and it\n' +
-  ' * asks no public CDN by default: the address of a core or a language data\n' +
-  ' * it is started without is a path beside this file where nothing lies.\n' +
+  ' * 7.0.0 by scripts/fetch-ocr-assets.mjs: the worker hands the bytes of a\n' +
+  ' * {code, data} language entry to Init where it must hand the code, it asks\n' +
+  ' * no public CDN by default — the address of a core or a language data it\n' +
+  ' * is started without is a path beside this file where nothing lies — and\n' +
+  ' * it chooses a core among the ones this tree carries: the tier of the\n' +
+  ' * newer WebAssembly feature is closed so no address finds nothing.\n' +
   ' * Upstream: https://github.com/naptha/tesseract.js */\n';
 
 /**
