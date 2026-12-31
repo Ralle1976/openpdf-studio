@@ -20,6 +20,18 @@ cut on a tree that holds them.
 
 ### Added
 
+- **The Live Smoke Is Held to the Chunk Graph of a Real Build (#76)**
+  (`scripts/live-smoke.mjs`, `scripts/live-smoke.d.mts`,
+  `tests/config/liveSmoke.test.ts`): since the merge of PR #120 the smoke finds
+  the path of the reader worker in every bundle the page names, because pdf.js
+  writes it into a chunk of its own and not into the entry. The discovery
+  stands in a function of its own now, `readerWorkerPathOf`, and four tests
+  hold it: a page whose entry names no worker is read up to the chunk that
+  does, a page where no bundle names a worker fails by name, a bundle without
+  long-lived caching or without an answer fails, and the chunk graph of a real
+  build gives the path of a file the build made. The test the issue asked for
+  at its closing was not added then; this is it.
+
 - **The Handbook Reaches the Wiki of the Project** (`AT-H19`, `AT-H20`,
   `scripts/wiki-publish.mjs`, `scripts/wiki-publish.d.mts`,
   `scripts/wiki-publish/`, `tests/config/wikiPages.test.ts`,
@@ -116,6 +128,16 @@ cut on a tree that holds them.
   dictionary is the same; the gate of the words reads the new table beside the
   others.
 
+- **Three Smaller Steps of a Batch That Are Not Whole Fixes Yet (#71, #73, #74)**
+  (`src/state/signatureVaultStore.ts`, `src/styles/workbench/signature-pad.css`,
+  `src/styles/workbench/status.css`): the vault store writes to the storage of
+  the browser at its start only while the storage holds the vault key (#71 — the
+  path over the broadcast channel stays open); the rows of the saved signatures
+  clip their content and wrap their actions on a narrow screen (#73 — the
+  popover is still anchored at `left: 0`); the hit area of the repository link
+  reaches 4 px further up and down (#74 — the audit of the merge measures the
+  area still under 44 px in height). The three issues stay open.
+
 ### Fixed
 
 - **The Videos of the Academy Take Every Step, Keep the Take of a Release, and
@@ -157,6 +179,77 @@ cut on a tree that holds them.
     tracks of `v0.21.0` and stamped. The narration of video 04 changed since
     that release, and no release speaks it: the video is produced when the
     studio voice can.
+
+- **A Form Value Named Like `__proto__`, and a Signature Image the Vault Takes,
+  No Longer Cost the Whole Kept Session (#127, #128)** (`src/core/keptRecord.ts`,
+  `src/core/keptParse.ts`, `src/core/signatureVault.ts`,
+  `docs/SPEC_WALL.md` §2.13, `AT-T63`, `tests/core/keptRecordDegrade.test.ts`,
+  `tests/state/keptBoundaryWorkflow.test.ts`):
+  - *A field is a field*: the keeper wrote a form value named `__proto__`,
+    `constructor` or `prototype` — names a field of a PDF can carry — and the
+    boundary refused the whole record on reload: the notice said the kept work
+    could not be read, and the work of every open document was lost. The values
+    are their own object without a prototype, so the three names are read like
+    any other.
+  - *An image costs the image*: a signature the vault keeps by its type alone —
+    WebP, GIF, BMP, AVIF — or a PNG or JPEG that does not decode made the record
+    unreadable the same way. The boundary now takes every raster type the vault
+    takes; a PNG or JPEG that does not decode costs the image and keeps the layer.
+  - *A value costs the value*: a form value past 65 536 characters or named with
+    a control character, and an entry of the tab order of that kind, cost the
+    record before; they now cost the value or the entry alone.
+  - *One list of the raster types* (`src/core/keptParse.ts`): the vault and the
+    boundary read the same list instead of a copy each.
+
+- **Export Actions by an Allowlist, Dependabot for npm and the Worker CSP of the
+  Assets Location (#77, #79, #80)** (`src/pdf/actions.ts`, `tests/pdf/actions.test.ts`,
+  `.github/dependabot.yml`, `docs/HOST_SECURITY_HEADERS.md`):
+  - *The export keeps two action subtypes only*: `/GoTo`, and a `/URI` the
+    allowlist of the export takes. `/Launch`, `/JavaScript`, `/SubmitForm`,
+    `/ImportData`, `/ResetForm` and every subtype the workbench does not know are
+    stripped — before, only `/Launch` and `/JavaScript` were taken out and an
+    action without a recognised subtype travelled on.
+  - *Dependabot for the packages*: `.github/dependabot.yml` names the `npm`
+    ecosystem beside `github-actions`, weekly.
+  - *The worker CSP under `/assets/`*: the reference configuration of the host
+    carries the worker CSP and `nosniff` on `location ^~ /assets/` as well. The
+    prefix location wins over the block of the worker, so the pdf.js worker was
+    served without them.
+
+- **The Live Smoke Reads Every Bundle for the Reader Worker (#76)**
+  (`scripts/live-smoke.mjs`): the path of the pdf.js worker stands in the chunk
+  of pdf.js since the split of the bundle, not in the entry. The smoke now reads
+  every hashed asset the page carries for it and asserts the cache headers of
+  each; before, the check of the worker CSP could not run on a current build.
+
+- **A Text, a Stroke or a Placed Field Past Its Cap No Longer Costs the Whole
+  Kept Session (#131)** (`src/core/keptParse.ts`, `src/core/keptRecord.ts`,
+  `src/core/outline.ts`, `src/pdf/outline.ts`, `docs/SPEC_WALL.md` §2.13,
+  `AT-T64`, `tests/core/keptRecordCaps.test.ts`,
+  `tests/state/keptLongTextWorkflow.test.ts`):
+  - *A text costs the text*: the studio wrote what a person typed or a file
+    carried — the note of 70 000 characters, the title of a bookmark, a
+    property of the metadata, the words of a layer, of a text edit, of a
+    placed field, of the watermark, of the numbering and of the header and
+    footer — and the boundary refused the whole record on reload for one text
+    past 65 536 characters: the notice said the kept work could not be read,
+    and the work of every open document was lost. A text past its cap is now
+    read as empty. A bookmark, which never stands without a title, is read as
+    `Untitled`, the title the studio gives a bookmark a file carries without
+    one.
+  - *Ink costs the ink*: a layer or a drawing with a stroke of more than
+    20 000 points, with more than 1 000 strokes or with a path past 500 000
+    characters keeps its place and costs the strokes or the path.
+  - *A field past its cap costs the field*: a placed field whose name is
+    longer than 4 096 characters is dropped, and the fields beside it stay. The
+    inspector cuts a name to 256 characters before it is written, so this
+    stands for a record written another way.
+  - *What the studio never writes is refused as before*: a text that is a
+    number, strokes that are not a list, a point that is not a point — a
+    record of a shape the studio does not know is still refused whole.
+  - *The loss is silent*: a text past its cap comes back empty without a
+    word. The inputs of the inspector take any length today; a limit where
+    the text is typed would make this plain, and it is not part of this fix.
 
 - **The Publisher of the Wiki Against What a Repository, an Environment or a
   Line of the Command Can Bring** (`scripts/wiki-publish.mjs`,

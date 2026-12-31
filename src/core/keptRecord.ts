@@ -5,6 +5,11 @@
  * shape or value the studio does not know, is refused whole: it is left as it
  * is and nothing is written over it. Unknown properties are dropped at the
  * boundary instead of carried into the session.
+ *
+ * What the studio itself wrote but cannot keep inside its bounds — a value or
+ * image past its cap, a PNG or JPEG that does not decode, a field named with a
+ * control character — costs that value or image and never the record: the work
+ * of every other field, layer and document is brought back.
  */
 import { BATES_POSITIONS, BATES_SCOPES, normalizeBates } from './bates';
 import type { BatesConfig } from './bates';
@@ -20,17 +25,17 @@ import { MEASURE_UNITS } from './measure';
 import type { DistanceMeasurement } from './measure';
 import { METADATA_FIELDS } from './metadata';
 import type { PdfMetadata } from './metadata';
-import { MAX_OUTLINE_DEPTH } from './outline';
+import { MAX_OUTLINE_DEPTH, UNTITLED_BOOKMARK } from './outline';
 import type { OutlineEntry } from './outline';
 import { BURN_KINDS, MARKUP_KINDS, QUICK_MARKS, ROTATIONS, SIGNATURE_FONT_PRESETS } from './types';
-import type { BurnLayer, Markup, PageEntry, PlacedField, TextEdit } from './types';
+import type { BurnLayer, Markup, PageEntry, PlacedField, Point, TextEdit } from './types';
 import { normalizeWatermark, WATERMARK_SCOPES } from './watermark';
 import type { WatermarkConfig } from './watermark';
 
 import { isValidRasterImageDataUrl } from './imageDataUrl';
 import {
   CONTROL_CHARS,
-  DANGEROUS_KEYS,
+  EMBEDDABLE_IMAGE_DATA_URL,
   FAIL,
   MAX_COORDINATE,
   MAX_DOCUMENT_NAME_LENGTH,
@@ -41,13 +46,13 @@ import {
   MAX_STROKE_WIDTH,
   MAX_SVG_PATH_LENGTH,
   MAX_TEXT_LENGTH,
+  RASTER_IMAGE_DATA_URL,
   angleDegrees,
-  boundedListOf,
-  boundedString,
   boundedText,
   count,
   flag,
   fontSizeNumber,
+  freeText,
   keyText,
   listOf,
   nullable,
@@ -80,8 +85,6 @@ export {
   MAX_SVG_PATH_LENGTH,
   MAX_TEXT_LENGTH,
 } from './keptParse';
-
-const IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);/i;
 
 /**
  * Normalizes a local OS filename at the ingestion/write boundary so characters
@@ -123,27 +126,52 @@ const documentName: Parser<string> = (value) => {
 };
 
 const imageDataUrl: Parser<string | undefined> = (value) => {
-  if (typeof value !== 'string' || !IMAGE_DATA_URL.test(value) || CONTROL_CHARS.test(value)) {
+  if (typeof value !== 'string' || !RASTER_IMAGE_DATA_URL.test(value) || CONTROL_CHARS.test(value)) {
     return FAIL;
   }
-  // Drop only an oversized valid raster data URL rather than rejecting the whole record.
+  // An image the studio cannot keep whole costs the image and never the record.
   if (value.length > MAX_IMAGE_DATA_URL_LENGTH) return ok(undefined);
-  if (!isValidRasterImageDataUrl(value)) return FAIL;
+  // The vault takes a signature by its type alone, so a PNG or JPEG it holds may
+  // not decode: that is no image the layer could show or the export embed.
+  if (EMBEDDABLE_IMAGE_DATA_URL.test(value) && !isValidRasterImageDataUrl(value)) return ok(undefined);
   return ok(value);
 };
 
-const string = boundedString(MAX_TEXT_LENGTH);
-const svgPath = boundedString(MAX_SVG_PATH_LENGTH);
-// The strokes of a layer: polylines of points, each inside the cap of the boundary.
-const strokes = boundedListOf(boundedListOf(parsePoint, MAX_STROKE_POINTS), MAX_STROKES);
+// Every text of the record. The studio itself wrote it — typed or read from a
+// file — so a reload must not lose the record for one past its cap: it costs
+// the text alone.
+const string = freeText(MAX_TEXT_LENGTH);
+// A path past its cap costs the path: the layer keeps its strokes.
+const svgPath: Parser<string | undefined> = (value) => {
+  const parsed = freeText(MAX_SVG_PATH_LENGTH)(value);
+  return parsed.ok ? ok(parsed.value || undefined) : FAIL;
+};
+
+// The strokes of a layer: polylines of points. A layer past a cap of the
+// boundary keeps its place and costs its strokes.
+const strokes: Parser<Point[][]> = (value) => {
+  if (!Array.isArray(value)) return FAIL;
+  const out: Point[][] = [];
+  let overlong = value.length > MAX_STROKES;
+  for (const stroke of value) {
+    const parsed = listOf(parsePoint)(stroke);
+    if (!parsed.ok) return FAIL;
+    overlong ||= stroke.length > MAX_STROKE_POINTS;
+    out.push(parsed.value);
+  }
+  return ok(overlong ? [] : out);
+};
 
 const parseFormValues: Parser<FormValues> = (value) => {
   if (!shape(value)) return FAIL;
   const out: FormValues = emptyFormValues();
   for (const [k, v] of Object.entries(value)) {
-    if (DANGEROUS_KEYS.has(k) || CONTROL_CHARS.test(k)) return FAIL;
-    if (typeof v !== 'string' || v.length > MAX_TEXT_LENGTH) return FAIL;
-    if (k.length > MAX_FIELD_NAME_LENGTH) continue;
+    // The studio writes text only: anything else is not a record it wrote.
+    if (typeof v !== 'string') return FAIL;
+    // A value it wrote outside its bounds costs the value and never the record. The
+    // values are their own object without a prototype, so a name like `__proto__`
+    // or `constructor` is a field name like any other.
+    if (CONTROL_CHARS.test(k) || v.length > MAX_TEXT_LENGTH || k.length > MAX_FIELD_NAME_LENGTH) continue;
     out[k] = v;
   }
   return ok(out);
@@ -153,8 +181,8 @@ const parseFormTabOrder: Parser<string[]> = (value) => {
   if (!Array.isArray(value)) return FAIL;
   const out: string[] = [];
   for (const entry of value) {
-    if (typeof entry !== 'string' || CONTROL_CHARS.test(entry)) return FAIL;
-    if (entry.length > MAX_FIELD_NAME_LENGTH) continue;
+    if (typeof entry !== 'string') return FAIL;
+    if (CONTROL_CHARS.test(entry) || entry.length > MAX_FIELD_NAME_LENGTH) continue;
     out.push(entry);
   }
   return ok(out);
@@ -230,6 +258,20 @@ const parsePlacedField: Parser<PlacedField> = (value) => {
   return parsed ? ok(parsed as PlacedField) : FAIL;
 };
 
+// A field cannot stand without its name: one whose name is past its cap
+// costs the field alone, and the fields beside it stay.
+const placedFields: Parser<PlacedField[]> = (value) => {
+  if (!Array.isArray(value)) return FAIL;
+  const out: PlacedField[] = [];
+  for (const entry of value) {
+    if (shape(entry) && typeof entry.name === 'string' && entry.name.length > MAX_FIELD_NAME_LENGTH) continue;
+    const parsed = parsePlacedField(entry);
+    if (!parsed.ok) return FAIL;
+    out.push(parsed.value);
+  }
+  return ok(out);
+};
+
 const parseTextEdit: Parser<TextEdit> = (value) => {
   const parsed = read(value, {
     id: keyText,
@@ -284,7 +326,7 @@ const parseEntry: Parser<PageEntry> = (value) => {
     deleted: flag,
     markups: listOf(parseMarkup),
     burns: listOf(parseBurn),
-    fields: optional(listOf(parsePlacedField)),
+    fields: optional(placedFields),
     textEdits: optional(listOf(parseTextEdit)),
     // A record of an older version carries no drawing and no measurement; one
     // that carries them must carry them whole.
@@ -297,11 +339,18 @@ const parseEntry: Parser<PageEntry> = (value) => {
   return parsed ? ok(parsed as PageEntry) : FAIL;
 };
 
+// A bookmark never stands without a title: one past its cap is read as the
+// title the studio gives a bookmark a file carries without one.
+const outlineTitle: Parser<string> = (value) => {
+  const parsed = string(value);
+  return parsed.ok ? ok(parsed.value || UNTITLED_BOOKMARK) : FAIL;
+};
+
 function parseOutlineEntry(depth: number): Parser<OutlineEntry> {
   return (value) => {
     const parsed = read(value, {
       id: keyText,
-      title: string,
+      title: outlineTitle,
       pageIndex: nullable(count),
       children:
         depth >= MAX_OUTLINE_DEPTH

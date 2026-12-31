@@ -11,6 +11,9 @@
 /** Maximum nesting depth of bookmark trees (0 = root level). */
 export const MAX_OUTLINE_DEPTH = 32;
 
+/** The title of a bookmark that carries none of its own. */
+export const UNTITLED_BOOKMARK = 'Untitled';
+
 /** One bookmark of the outline. */
 export interface OutlineEntry {
   /** A stable handle of the entry, used by the user interface. */

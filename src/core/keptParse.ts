@@ -41,7 +41,12 @@ export const MAX_STROKE_WIDTH = 1_000;
 export const MAX_ANGLE_DEGREES = 360;
 
 export const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
-export const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** The raster types a signature of the vault and of a kept layer may carry. */
+export const RASTER_IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);/i;
+
+/** Of those, the types the export can embed. */
+export const EMBEDDABLE_IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g);/i;
 
 export const shape = (value: unknown): value is Shape =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -65,10 +70,16 @@ export function read<T extends Record<string, Parser<unknown>>>(
   return out as { [K in keyof T]: T[K] extends Parser<infer R> ? R : never };
 }
 
-export const boundedString =
+/**
+ * A text of the work, typed or read from a file: one past `maxLength` is read
+ * as empty, so it costs the text and never the record it stands in.
+ */
+export const freeText =
   (maxLength: number): Parser<string> =>
-  (value) =>
-    typeof value === 'string' && value.length <= maxLength ? ok(value) : FAIL;
+  (value) => {
+    if (typeof value !== 'string') return FAIL;
+    return ok(value.length <= maxLength ? value : '');
+  };
 
 export const boundedText =
   (maxLength: number): Parser<string> =>
@@ -144,20 +155,6 @@ export function oneOf<T extends string | number>(values: readonly T[]): Parser<T
 export function listOf<T>(item: Parser<T>): Parser<T[]> {
   return (value) => {
     if (!Array.isArray(value)) return FAIL;
-    const out: T[] = [];
-    for (const entry of value) {
-      const parsed = item(entry);
-      if (!parsed.ok) return FAIL;
-      out.push(parsed.value);
-    }
-    return ok(out);
-  };
-}
-
-/** A list of at most `max` items; a longer one is not read. */
-export function boundedListOf<T>(item: Parser<T>, max: number): Parser<T[]> {
-  return (value) => {
-    if (!Array.isArray(value) || value.length > max) return FAIL;
     const out: T[] = [];
     for (const entry of value) {
       const parsed = item(entry);

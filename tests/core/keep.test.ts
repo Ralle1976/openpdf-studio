@@ -476,25 +476,17 @@ describe('the numbers a record carries into the PDF engine (Issue #86)', () => {
     expect(parseKeptSession(watermark)?.documents[0]?.order[0]?.burns[0]?.opacity).toBe(0.35);
   });
 
-  it('refuses strokes beyond the cap of the boundary', () => {
-    expect(
-      parseKeptSession(altered(['drawings', 0, 'strokes'], () => [points(MAX_STROKE_POINTS + 1)])),
-    ).toBeNull();
-    expect(
-      parseKeptSession(
-        altered(['drawings', 0, 'strokes'], () =>
-          Array.from({ length: MAX_STROKES + 1 }, () => [{ x: 1, y: 1 }]),
-        ),
-      ),
-    ).toBeNull();
-    expect(
-      parseKeptSession(changed([...burn, 'strokes'], () => [points(MAX_STROKE_POINTS + 1)])),
-    ).toBeNull();
+  it('reads strokes past the cap of the boundary as none, and keeps the drawing and the layer (#131)', () => {
+    const many = Array.from({ length: MAX_STROKES + 1 }, () => [{ x: 1, y: 1 }]);
+    const strokesOf = (record: unknown, kind: 'drawings' | 'burns') =>
+      parseKeptSession(record)?.documents[0]?.order[0]?.[kind]?.[0]?.strokes;
+
+    expect(strokesOf(altered(['drawings', 0, 'strokes'], () => [points(MAX_STROKE_POINTS + 1)]), 'drawings')).toEqual([]);
+    expect(strokesOf(altered(['drawings', 0, 'strokes'], () => many), 'drawings')).toEqual([]);
+    expect(strokesOf(changed([...burn, 'strokes'], () => [points(MAX_STROKE_POINTS + 1)]), 'burns')).toEqual([]);
 
     // A stroke of the cap itself is still read.
-    expect(
-      parseKeptSession(altered(['drawings', 0, 'strokes'], () => [points(MAX_STROKE_POINTS)])),
-    ).not.toBeNull();
+    expect(parseKeptSession(altered(['drawings', 0, 'strokes'], () => [points(MAX_STROKE_POINTS)]))).not.toBeNull();
   });
 });
 
@@ -559,7 +551,7 @@ describe('angles, magnitudes and signature images at the boundary (Issues #88, #
     }
   });
 
-  it('Issue #89: refuses a signature imageDataUrl that is not a valid PNG or JPEG', () => {
+  it('Issue #89, #127: a signature imageDataUrl that is not a valid PNG or JPEG costs the image and keeps the record', () => {
     const refused: [string, string][] = [
       ['truncated PNG signature only', 'data:image/png;base64,iVBORw0KGgo='],
       ['garbage JPEG bytes', 'data:image/jpeg;base64,AAAA'],
@@ -570,10 +562,10 @@ describe('angles, magnitudes and signature images at the boundary (Issues #88, #
     ];
 
     for (const [what, badUrl] of refused) {
-      expect(
-        parseKeptSession(changed([...burnPath, 'imageDataUrl'], to(badUrl))),
-        what,
-      ).toBeNull();
+      const burn = parseKeptSession(changed([...burnPath, 'imageDataUrl'], to(badUrl)))?.documents[0]?.order[0]
+        ?.burns[0];
+      expect(burn, what).toBeDefined();
+      expect(burn?.imageDataUrl, what).toBeUndefined();
     }
 
     expect(
