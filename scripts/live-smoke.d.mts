@@ -10,6 +10,15 @@ export declare function assertVideoServed(
   contentType: string | null,
   contentLength: string | null,
 ): void;
+export declare function readerWorkerPathOf(
+  bundles: readonly string[],
+  open: (name: string) => Promise<{
+    ok: boolean;
+    status: number;
+    headers: Headers | Record<string, string>;
+    text: () => Promise<string>;
+  }>,
+): Promise<string>;
 export declare function assertPageSecurityHeaders(
   headers: Headers | Record<string, string>,
   isHttps: boolean,

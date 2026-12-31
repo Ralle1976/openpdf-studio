@@ -25,10 +25,10 @@ import { MEASURE_UNITS } from './measure';
 import type { DistanceMeasurement } from './measure';
 import { METADATA_FIELDS } from './metadata';
 import type { PdfMetadata } from './metadata';
-import { MAX_OUTLINE_DEPTH } from './outline';
+import { MAX_OUTLINE_DEPTH, UNTITLED_BOOKMARK } from './outline';
 import type { OutlineEntry } from './outline';
 import { BURN_KINDS, MARKUP_KINDS, QUICK_MARKS, ROTATIONS, SIGNATURE_FONT_PRESETS } from './types';
-import type { BurnLayer, Markup, PageEntry, PlacedField, TextEdit } from './types';
+import type { BurnLayer, Markup, PageEntry, PlacedField, Point, TextEdit } from './types';
 import { normalizeWatermark, WATERMARK_SCOPES } from './watermark';
 import type { WatermarkConfig } from './watermark';
 
@@ -48,12 +48,11 @@ import {
   MAX_TEXT_LENGTH,
   RASTER_IMAGE_DATA_URL,
   angleDegrees,
-  boundedListOf,
-  boundedString,
   boundedText,
   count,
   flag,
   fontSizeNumber,
+  freeText,
   keyText,
   listOf,
   nullable,
@@ -138,10 +137,30 @@ const imageDataUrl: Parser<string | undefined> = (value) => {
   return ok(value);
 };
 
-const string = boundedString(MAX_TEXT_LENGTH);
-const svgPath = boundedString(MAX_SVG_PATH_LENGTH);
-// The strokes of a layer: polylines of points, each inside the cap of the boundary.
-const strokes = boundedListOf(boundedListOf(parsePoint, MAX_STROKE_POINTS), MAX_STROKES);
+// Every text of the record. The studio itself wrote it — typed or read from a
+// file — so a reload must not lose the record for one past its cap: it costs
+// the text alone.
+const string = freeText(MAX_TEXT_LENGTH);
+// A path past its cap costs the path: the layer keeps its strokes.
+const svgPath: Parser<string | undefined> = (value) => {
+  const parsed = freeText(MAX_SVG_PATH_LENGTH)(value);
+  return parsed.ok ? ok(parsed.value || undefined) : FAIL;
+};
+
+// The strokes of a layer: polylines of points. A layer past a cap of the
+// boundary keeps its place and costs its strokes.
+const strokes: Parser<Point[][]> = (value) => {
+  if (!Array.isArray(value)) return FAIL;
+  const out: Point[][] = [];
+  let overlong = value.length > MAX_STROKES;
+  for (const stroke of value) {
+    const parsed = listOf(parsePoint)(stroke);
+    if (!parsed.ok) return FAIL;
+    overlong ||= stroke.length > MAX_STROKE_POINTS;
+    out.push(parsed.value);
+  }
+  return ok(overlong ? [] : out);
+};
 
 const parseFormValues: Parser<FormValues> = (value) => {
   if (!shape(value)) return FAIL;
@@ -239,6 +258,20 @@ const parsePlacedField: Parser<PlacedField> = (value) => {
   return parsed ? ok(parsed as PlacedField) : FAIL;
 };
 
+// A field cannot stand without its name: one whose name is past its cap
+// costs the field alone, and the fields beside it stay.
+const placedFields: Parser<PlacedField[]> = (value) => {
+  if (!Array.isArray(value)) return FAIL;
+  const out: PlacedField[] = [];
+  for (const entry of value) {
+    if (shape(entry) && typeof entry.name === 'string' && entry.name.length > MAX_FIELD_NAME_LENGTH) continue;
+    const parsed = parsePlacedField(entry);
+    if (!parsed.ok) return FAIL;
+    out.push(parsed.value);
+  }
+  return ok(out);
+};
+
 const parseTextEdit: Parser<TextEdit> = (value) => {
   const parsed = read(value, {
     id: keyText,
@@ -293,7 +326,7 @@ const parseEntry: Parser<PageEntry> = (value) => {
     deleted: flag,
     markups: listOf(parseMarkup),
     burns: listOf(parseBurn),
-    fields: optional(listOf(parsePlacedField)),
+    fields: optional(placedFields),
     textEdits: optional(listOf(parseTextEdit)),
     // A record of an older version carries no drawing and no measurement; one
     // that carries them must carry them whole.
@@ -306,11 +339,18 @@ const parseEntry: Parser<PageEntry> = (value) => {
   return parsed ? ok(parsed as PageEntry) : FAIL;
 };
 
+// A bookmark never stands without a title: one past its cap is read as the
+// title the studio gives a bookmark a file carries without one.
+const outlineTitle: Parser<string> = (value) => {
+  const parsed = string(value);
+  return parsed.ok ? ok(parsed.value || UNTITLED_BOOKMARK) : FAIL;
+};
+
 function parseOutlineEntry(depth: number): Parser<OutlineEntry> {
   return (value) => {
     const parsed = read(value, {
       id: keyText,
-      title: string,
+      title: outlineTitle,
       pageIndex: nullable(count),
       children:
         depth >= MAX_OUTLINE_DEPTH

@@ -139,7 +139,9 @@ a write to the disk of the user, like the export, and a choice the user makes: a
 first visitor of the browser stores nothing, and a record left behind by an older
 version is thrown away at the start instead of being brought back. Where the
 keeping is on, a reload brings the documents back with their pages, ink, form values
-and properties and says so in a notice. The status bar says whether the work is
+and properties and says so in a notice. One value the studio wrote past its cap — a
+text past 65 536 characters, far past what its field is made for — comes back empty
+on that reload and costs nothing beside it. The status bar says whether the work is
 kept; where the browser cannot keep it, the tab asks before it is left. Kept work
 is not a file: export to save. The switch *Keep unsaved work in this browser* — on
 the first screen and at the end of the inspector — throws the keeping off again: a

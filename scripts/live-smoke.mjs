@@ -68,6 +68,24 @@ export function assertVideoServed(name, status, contentType, contentLength) {
   }
 }
 
+/**
+ * Finds the hashed asset that carries the reader worker among the bundles of a
+ * page or of a build, and holds the caching of every bundle it reads.
+ *
+ * The reader worker URL is emitted by pdf.js into its own chunk, which is
+ * not necessarily the entry bundle, so the bundles are read until one names it.
+ */
+export async function readerWorkerPathOf(bundles, open) {
+  for (const name of bundles) {
+    const response = await open(name);
+    if (!response.ok) throw new Error(`${name} answered ${response.status}.`);
+    assertAssetCacheHeaders(response.headers);
+    const found = extractReaderWorkerPath(await response.text());
+    if (found) return found;
+  }
+  throw new Error('could not locate hashed pdf.worker asset path in any bundle.');
+}
+
 function getHeader(headers, name) {
   if (typeof headers?.get === 'function') return headers.get(name);
   const target = name.toLowerCase();
@@ -217,22 +235,7 @@ async function main() {
 
   let readerWorkerPath = null;
   await report.check('some hashed asset carries long-lived Cache-Control and names the reader worker', async () => {
-    const entry = entryOf(carried);
-    if (entry === 'no entry bundle') throw new Error('no entry bundle found in HTML.');
-    // The reader worker URL is emitted by pdf.js into its own chunk, which is
-    // not necessarily the entry bundle, so scan every hashed asset for it.
-    for (const name of carried) {
-      const response = await fetch(new URL(name, address));
-      if (!response.ok) throw new Error(`${name} answered ${response.status}.`);
-      assertAssetCacheHeaders(response.headers);
-      const js = await response.text();
-      const found = extractReaderWorkerPath(js);
-      if (found) {
-        readerWorkerPath = found;
-        return;
-      }
-    }
-    throw new Error('could not locate hashed pdf.worker asset path in any bundle.');
+    readerWorkerPath = await readerWorkerPathOf(carried, (name) => fetch(new URL(name, address)));
   });
 
   await report.check('OCR worker script carries strict worker CSP and nosniff', async () => {

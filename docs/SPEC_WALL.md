@@ -508,6 +508,17 @@ does not cost the work. It is a record of version 1:
   any other: the values are kept as their own object without a prototype.
 - The signature image of a layer is of a raster type the vault takes — PNG, JPEG,
   WebP, GIF, BMP or AVIF. The export embeds PNG and JPEG only.
+- What the studio itself wrote past a cap costs that value and never the record
+  (`AT-T64`). A text past 65 536 characters — the body or the author of a note
+  or of a layer, a property of the metadata, the text of a text edit, of the
+  watermark, of the numbering or of the header and footer, an option or the
+  default value of a placed field — is read as empty. The title of a bookmark is
+  read as `Untitled`, since a bookmark never stands without one. A layer or a
+  drawing with more than 1 000 strokes or with a stroke of more than 20 000
+  points keeps its place without its strokes, and a path past 500 000 characters
+  is read as none. A placed field whose name is past 4 096 characters is dropped,
+  and the fields beside it stay. A record of a shape or value the studio does not
+  write is refused whole as before.
 
 ### 2.14 The switch of the keeping (v0.6)
 

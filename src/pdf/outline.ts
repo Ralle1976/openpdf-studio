@@ -8,7 +8,7 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 import { uid } from '../core/ids';
-import { MAX_OUTLINE_DEPTH } from '../core/outline';
+import { MAX_OUTLINE_DEPTH, UNTITLED_BOOKMARK } from '../core/outline';
 import type { OutlineEntry } from '../core/outline';
 
 /** A bookmark as pdf.js hands it over. */
@@ -38,7 +38,7 @@ async function buildEntries(
   for (const node of nodes) {
     entries.push({
       id: uid('outline'),
-      title: node.title?.trim() || 'Untitled',
+      title: node.title?.trim() || UNTITLED_BOOKMARK,
       pageIndex: await resolvePage(viewer, node.dest),
       children:
         depth >= MAX_OUTLINE_DEPTH
