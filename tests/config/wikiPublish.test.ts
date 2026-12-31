@@ -8,8 +8,9 @@
  * waits for its first page, one that carries pages, one a file was put into by
  * hand — and reads what the repository holds afterwards.
  */
-import { readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
@@ -40,18 +41,18 @@ describe('AT-H20 a wiki without a first page', () => {
   });
 
   it('ends the command with 2 and says where the first page is written', () => {
-    const { repository } = emptyWikiRepository();
-    const verdict = run(tree(repository, { 'Home.md': HOME }));
+    const { url } = emptyWikiRepository();
+    const verdict = run(tree(url, { 'Home.md': HOME }));
     expect(verdict.status).toBe(2);
-    expect(verdict.output).toContain(`${repository}/wiki/_new`);
+    expect(verdict.output).toContain(`${url}/wiki/_new`);
     expect(verdict.output).toContain('paste docs/wiki/Home.md');
   });
 });
 
 describe('AT-H20 the wiki repository of a project', () => {
   it('takes every page of the tree at the first run, and the command says so', () => {
-    const { repository, bare } = wikiRepository();
-    const verdict = run(tree(repository, { 'Home.md': HOME, '_Sidebar.md': SIDEBAR }));
+    const { url, bare } = wikiRepository();
+    const verdict = run(tree(url, { 'Home.md': HOME, '_Sidebar.md': SIDEBAR }));
     expect(verdict.status).toBe(0);
     expect(verdict.output).toContain('PUSHED — added: Home.md, _Sidebar.md; changed: none; removed: none');
     expect(git(bare, ['show', 'HEAD:Home.md']).stdout).toBe(HOME);
@@ -162,11 +163,50 @@ describe('AT-H20 the wiki repository of a project', () => {
   });
 
   it('ends the command with 1 for such a page and names it', () => {
-    const { repository } = wikiRepository();
-    const verdict = run(tree(repository, { 'Home.md': 'see [x](../SECURITY.md)' }));
+    const { url } = wikiRepository();
+    const verdict = run(tree(url, { 'Home.md': 'see [x](../SECURITY.md)' }));
     expect(verdict.status).toBe(1);
     expect(verdict.output).toContain('REFUSED');
     expect(verdict.output).toContain('docs/wiki/Home.md:1 — ../SECURITY.md');
+  });
+});
+
+describe('CWE-88 git option injection defense', () => {
+  it('rejects --upload-pack=... in publishWiki before git runs', () => {
+    const marker = join(room('openpdf-suite-cwe88-'), 'pwned');
+    const result = publishWiki({
+      repository: `--upload-pack=touch ${marker}`,
+      pages: new Map([['Home.md', HOME]]),
+    });
+    expect(result).toMatchObject({ status: 'failed' });
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it.each([
+    ['leading dash with spaces', ' --upload-pack=id'],
+    ['newline control char', 'https://github.com/o/r\n--upload-pack=id'],
+    ['nul byte', 'https://github.com/o/r\0'],
+    ['git ext remote helper', 'ext::sh -c touch /tmp/should-not-exist'],
+    ['git fd remote helper', 'fd::17/repo'],
+    ['ssh URL with option injection', 'ssh://-oProxyCommand=id/repo'],
+    ['SCP-style ssh target', 'git@example.com:o/r'],
+    ['javascript scheme', 'javascript:alert(1)'],
+    ['data scheme', 'data:text/plain,hello'],
+    ['remote file host', 'file://evil.example/share/repo'],
+  ])('rejects repository target with %s', (_label, badRepo) => {
+    expect(publishWiki({ repository: badRepo, pages: new Map([['Home.md', HOME]]) })).toMatchObject({
+      status: 'failed',
+    });
+  });
+
+  it('publishes to a local bare repository referenced via file:// URL', () => {
+    const { repository, bare } = wikiRepository();
+    const fileUrl = pathToFileURL(repository).href;
+    expect(publishWiki({ repository: fileUrl, pages: new Map([['Home.md', HOME]]) })).toMatchObject({
+      status: 'pushed',
+      added: ['Home.md'],
+    });
+    expect(git(bare, ['show', 'HEAD:Home.md']).stdout).toBe(HOME);
   });
 });
 

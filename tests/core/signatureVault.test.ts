@@ -290,4 +290,79 @@ describe('signatureVault persistence, migration, and cap rules', () => {
     expect(vault.items).toHaveLength(SIGNATURE_VAULT_CAP);
     expect(vault.items.some((item) => item.id === 'sig-0' && item.isDefault)).toBe(true);
   });
+
+  it('rejects SVG data URLs, control characters, and oversized imageDataUrl or svgPath payloads', () => {
+    const { MAX_IMAGE_DATA_URL_LENGTH, MAX_SVG_PATH_LENGTH } = {
+      MAX_IMAGE_DATA_URL_LENGTH: 5_000_000,
+      MAX_SVG_PATH_LENGTH: 500_000,
+    };
+
+    const parsed = parseSignatureVault(
+      JSON.stringify({
+        version: 1,
+        items: [
+          {
+            id: 'svg-xss',
+            name: 'SVG XSS',
+            kind: 'signature',
+            mode: 'image',
+            strokes: [],
+            text: '',
+            imageDataUrl: 'data:image/svg+xml,<svg onload=alert(1)>',
+          },
+          {
+            id: 'ctrl-img',
+            name: 'Ctrl Char Image',
+            kind: 'signature',
+            mode: 'image',
+            strokes: [],
+            text: '',
+            imageDataUrl: 'data:image/png;base64,AAA\nBBB',
+          },
+          {
+            id: 'huge-img',
+            name: 'Huge Image',
+            kind: 'signature',
+            mode: 'image',
+            strokes: [],
+            text: '',
+            imageDataUrl: `data:image/png;base64,${'A'.repeat(MAX_IMAGE_DATA_URL_LENGTH)}`,
+          },
+          {
+            id: 'huge-svg-path',
+            name: 'Huge SVG Path',
+            kind: 'signature',
+            mode: 'type',
+            strokes: [],
+            text: 'Alice',
+            svgPath: `M 0 0 ${'L 1 1 '.repeat(Math.ceil(MAX_SVG_PATH_LENGTH / 6))}`,
+          },
+          {
+            id: 'valid-png',
+            name: 'Valid PNG',
+            kind: 'signature',
+            mode: 'image',
+            strokes: [],
+            text: '',
+            imageDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+          },
+        ],
+      }),
+    );
+
+    expect(parsed.items.map((item) => item.id)).toEqual(['huge-svg-path', 'valid-png']);
+    expect(parsed.items[0]?.svgPath).toBeUndefined();
+    expect(parsed.items[1]?.imageDataUrl).toBe('data:image/png;base64,iVBORw0KGgo=');
+
+    const upserted = upsertSignature(createEmptyVault(), {
+      id: 'upsert-svg',
+      name: 'SVG Upload',
+      kind: 'signature',
+      mode: 'image',
+      imageDataUrl: 'data:image/svg+xml;utf8,<svg onload=alert(1)/>',
+      svgPath: 'M 0 0\u0000L 10 10',
+    });
+    expect(upserted.saved.imageDataUrl).toBeUndefined();
+    expect(upserted.saved.svgPath).toBeUndefined();
+  });
 });

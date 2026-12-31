@@ -14,23 +14,57 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+/** Control characters (ASCII C0, DEL, C1) are stripped by WHATWG URL parsing unless rejected first. */
+const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/;
+
+/** Validates an http(s) URL strictly without control characters or leading `-`. */
+export function validateHttpUrl(raw) {
+  if (typeof raw !== 'string' || CONTROL_CHARS.test(raw)) return null;
+  const trimmed = raw.trim();
+  if (trimmed === '' || raw.startsWith('-') || trimmed.startsWith('-')) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The command that opens an address in the browser of the machine.
  *
  * The form of the first page is written in the web interface of GitHub, and a
  * person who does not know its address cannot get there; the command opens it
- * on the machine that asks.
+ * on the machine that asks. On Windows the URL travels exclusively through
+ * `OPENPDF_OPEN_URL` so neither cmd.exe nor PowerShell parses URL metacharacters.
  */
 export function browserCommand(url, platform) {
-  if (platform === 'win32') return { command: 'cmd', args: ['/c', 'start', '', url] };
-  if (platform === 'darwin') return { command: 'open', args: [url] };
-  return { command: 'xdg-open', args: [url] };
+  const validUrl = validateHttpUrl(url);
+  if (validUrl === null) {
+    throw new Error('browser URL must be a valid http(s) URL without control characters');
+  }
+  if (platform === 'win32') {
+    return {
+      command: 'powershell.exe',
+      args: ['-NoProfile', '-NonInteractive', '-Command', 'Start-Process -FilePath $env:OPENPDF_OPEN_URL'],
+      env: { OPENPDF_OPEN_URL: validUrl },
+    };
+  }
+  if (platform === 'darwin') return { command: 'open', args: [validUrl] };
+  return { command: 'xdg-open', args: [validUrl] };
 }
 
 /** Opens an address in the browser; a browser that does not open is not a failure. */
 export function openInBrowser(url, { platform = process.platform, env = process.env } = {}) {
-  const { command, args } = browserCommand(url, platform);
-  const run = spawnSync(command, args, { stdio: 'ignore', env, windowsHide: true });
+  const validUrl = validateHttpUrl(url);
+  if (validUrl === null) return false;
+  const { command, args, env: extraEnv } = browserCommand(validUrl, platform);
+  const run = spawnSync(command, args, {
+    stdio: 'ignore',
+    env: extraEnv ? { ...env, ...extraEnv } : env,
+    windowsHide: true,
+  });
   return run.status === 0;
 }
 
@@ -41,15 +75,28 @@ export function openInBrowser(url, { platform = process.platform, env = process.
  * input.
  *
  * Windows reads the page as UTF-8 in PowerShell: `clip` reads the bytes in the
- * code page of the console and bends a sign outside it. A sign of the path
- * never meets the command line of PowerShell — the path stands in a string of
- * the command, where a single quote is written twice.
+ * code page of the console and bends a sign outside it. The file path travels
+ * exclusively through `OPENPDF_CLIPBOARD_FILE` so Unicode smart quotes or
+ * PowerShell metacharacters in the temp path cannot break out of `-Command`.
  */
 export function clipboardCommands(platform, file) {
   if (platform === 'win32') {
-    const quoted = `'${file.replace(/'/g, "''")}'`;
-    const read = `Set-Clipboard -Value (Get-Content -Raw -LiteralPath ${quoted} -Encoding UTF8)`;
-    return [{ command: 'powershell', args: ['-NoProfile', '-NonInteractive', '-Command', read], serves: false }];
+    if (typeof file !== 'string' || file === '' || CONTROL_CHARS.test(file)) {
+      throw new Error('clipboard file path must be a non-empty string without control characters');
+    }
+    return [
+      {
+        command: 'powershell.exe',
+        args: [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          'Set-Clipboard -Value (Get-Content -Raw -LiteralPath $env:OPENPDF_CLIPBOARD_FILE -Encoding UTF8)',
+        ],
+        env: { OPENPDF_CLIPBOARD_FILE: file },
+        serves: false,
+      },
+    ];
   }
   if (platform === 'darwin') return [{ command: 'pbcopy', args: [], serves: false }];
   return [
@@ -122,7 +169,9 @@ export async function copyToClipboard(text, { platform = process.platform, env =
     if (file !== null) writeFileSync(file, text, 'utf8');
     for (const tool of clipboardCommands(platform, file)) {
       // The tools of a Linux desktop read the page by their locale; the others are told how to read it, or know it.
-      const verdict = await feed(tool, tool.serves ? inUtf8(env) : env, text, patience);
+      const baseEnv = tool.serves ? inUtf8(env) : env;
+      const toolEnv = tool.env ? { ...baseEnv, ...tool.env } : baseEnv;
+      const verdict = await feed(tool, toolEnv, text, patience);
       if (verdict === 'copied' || verdict === 'kept') return 'copied';
     }
     return 'none';

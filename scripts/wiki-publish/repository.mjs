@@ -12,9 +12,46 @@ import { spawnSync } from 'node:child_process';
 /** What git says of a repository that does not exist — on GitHub and on a disk. */
 const NOT_FOUND = /repository not found|not appear to be a git repository|does not exist/i;
 
+/** Control characters (ASCII C0, DEL, C1) never belong in a repository target or URL. */
+const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/;
+
+/** Rejects leading `-` (git option injection), control characters, and unsafe Git protocols. */
+export function validateRepositoryTarget(target) {
+  if (typeof target !== 'string' || CONTROL_CHARS.test(target)) return null;
+  const trimmed = target.trim();
+  if (trimmed === '' || target.startsWith('-') || trimmed.startsWith('-')) return null;
+
+  // Windows drive path (e.g. D:\path or D:/path) is a local filesystem target.
+  if (/^[A-Za-z]:[\\/]/.test(trimmed)) return trimmed;
+
+  // Reject protocol-relative and UNC targets.
+  if (/^(?:\/\/|\\\\)/.test(trimmed)) return null;
+
+  // Any colon before the first separator is a URL scheme, Git remote helper, or SCP-style remote.
+  if (/^[^\\/]*:/.test(trimmed)) {
+    if (/^[a-z0-9+.-]+::/i.test(trimmed)) return null;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return /^https?:\/\/[^/?#]/i.test(trimmed) && parsed.hostname !== '' ? trimmed : null;
+      }
+      if (parsed.protocol === 'file:') {
+        return /^file:\/\//i.test(trimmed) && (parsed.hostname === '' || parsed.hostname === 'localhost')
+          ? trimmed
+          : null;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  return trimmed;
+}
+
 export function git(cwd, args) {
   // The clone reads and writes its lines as they are, whatever the machine thinks of them.
-  const run = spawnSync('git', ['-c', 'core.autocrlf=false', ...args], {
+  const run = spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'protocol.ext.allow=never', ...args], {
     cwd,
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
@@ -37,7 +74,11 @@ export function gitMessage(run) {
  * of its own, a host that cannot be reached for instance.
  */
 export function wikiState(gitRepository) {
-  const run = git(process.cwd(), ['ls-remote', gitRepository, 'HEAD']);
+  const target = validateRepositoryTarget(gitRepository);
+  if (target === null) {
+    return { state: 'failed', message: 'invalid git repository target' };
+  }
+  const run = git(process.cwd(), ['ls-remote', '--', target, 'HEAD']);
   if (run.status === 0) return { state: 'stands' };
   return NOT_FOUND.test(run.stderr) ? { state: 'absent' } : { state: 'failed', message: gitMessage(run) };
 }

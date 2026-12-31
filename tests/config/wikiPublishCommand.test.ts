@@ -10,7 +10,7 @@
  * The desktop the one run asks is a room of stubs: the tools are scripts the
  * test writes, and the machine of a test carries none of them.
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -34,11 +34,11 @@ import {
 
 describe('AT-H20 a run that only looks', () => {
   it('names the pages of the wiki that differ and writes nothing', () => {
-    const { repository, bare } = wikiRepository();
-    publishWiki({ repository, pages: new Map([['Home.md', HOME]]) });
+    const { repository, url, bare } = wikiRepository();
+    expect(publishWiki({ repository, pages: new Map([['Home.md', HOME]]) })).toMatchObject({ status: 'pushed' });
     const before = git(bare, ['rev-parse', 'HEAD']).stdout;
 
-    const verdict = run(tree(repository, { 'Home.md': '# Home\n\nMoved on.\n' }), ['--check']);
+    const verdict = run(tree(url, { 'Home.md': '# Home\n\nMoved on.\n' }), ['--check']);
     expect(verdict.status).toBe(1);
     expect(verdict.output).toContain('OUT OF SYNC');
     expect(verdict.output).toContain('changed: Home.md');
@@ -46,30 +46,30 @@ describe('AT-H20 a run that only looks', () => {
   });
 
   it('is quiet when the wiki carries every page as the tree does', () => {
-    const { repository } = wikiRepository();
-    publishWiki({ repository, pages: new Map([['Home.md', HOME]]) });
+    const { repository, url } = wikiRepository();
+    expect(publishWiki({ repository, pages: new Map([['Home.md', HOME]]) })).toMatchObject({ status: 'pushed' });
 
-    const verdict = run(tree(repository, { 'Home.md': HOME }), ['--check']);
+    const verdict = run(tree(url, { 'Home.md': HOME }), ['--check']);
     expect(verdict.status).toBe(0);
     expect(verdict.output).toContain('CURRENT');
   });
 
   it('waits for the first page like a run that publishes does', () => {
-    const { repository } = emptyWikiRepository();
+    const { url } = emptyWikiRepository();
 
-    const verdict = run(tree(repository, { 'Home.md': HOME }), ['--check']);
+    const verdict = run(tree(url, { 'Home.md': HOME }), ['--check']);
     expect(verdict.status).toBe(2);
-    expect(verdict.output).toContain(`${repository}/wiki/_new`);
+    expect(verdict.output).toContain(`${url}/wiki/_new`);
   });
 });
 
 describe('AT-H20 a wiki without a first page', () => {
   it('names the run in one go to a person who meets it without --open', () => {
-    const { repository } = emptyWikiRepository();
+    const { url } = emptyWikiRepository();
 
-    const verdict = run(tree(repository, { 'Home.md': HOME }));
+    const verdict = run(tree(url, { 'Home.md': HOME }));
     expect(verdict.status).toBe(2);
-    expect(verdict.output).toContain(`${repository}/wiki/_new`);
+    expect(verdict.output).toContain(`${url}/wiki/_new`);
     expect(verdict.output).toContain('paste docs/wiki/Home.md');
     expect(verdict.output).toContain('npm run wiki:publish -- --open');
   });
@@ -86,8 +86,8 @@ describe('the command outside the tree of the project', () => {
   });
 
   it('says what is wrong with a manifest it cannot read, instead of a stack of errors', () => {
-    const { repository } = emptyWikiRepository();
-    const base = tree(repository, { 'Home.md': HOME });
+    const { url } = emptyWikiRepository();
+    const base = tree(url, { 'Home.md': HOME });
     writeFileSync(join(base, 'docs', 'help-manifest.json'), '{ not json');
 
     const verdict = run(base);
@@ -97,28 +97,62 @@ describe('the command outside the tree of the project', () => {
   });
 
   it('refuses a manifest that names no repository, before it opens a browser anywhere', () => {
-    const { repository } = emptyWikiRepository();
-    const base = tree(repository, { 'Home.md': HOME });
+    const { url } = emptyWikiRepository();
+    const base = tree(url, { 'Home.md': HOME });
     writeFileSync(join(base, 'docs', 'help-manifest.json'), '{}');
     const dir = desktopRoom();
     stubTool(dir, 'xdg-open', [`printf '%s\\n' "$@" > "${dir}/xdg-open.args"`]);
 
-    const verdict = run(base, ['--open'], { PATH: pathWithStubs(dir) });
+    const verdict = run(base, ['--open', '--wait=0'], { PATH: pathWithStubs(dir) });
 
     expect(verdict.status).toBe(1);
     expect(verdict.output).toContain('FAILED — docs/help-manifest.json names no repoUrl.');
     expect(readdirSync(dir)).toEqual(['xdg-open']);
   });
+
+  it.each([
+    ['git --upload-pack option injection', '--upload-pack=touch /tmp/should-not-exist'],
+    ['file scheme', 'file:///etc/passwd'],
+    ['javascript scheme', 'javascript:alert(1)'],
+    ['local path', '/tmp/local-repo'],
+    ['control character newline', 'https://github.com/o/r\n--upload-pack=id'],
+  ])('refuses manifest repoUrl with %s before touching git or browser', (_label, badRepoUrl) => {
+    const base = tree(badRepoUrl, { 'Home.md': HOME });
+    const dir = desktopRoom();
+    stubTool(dir, 'xdg-open', [`touch "${dir}/ran"`]);
+
+    const verdict = run(base, ['--open', '--wait=0'], { PATH: pathWithStubs(dir) });
+
+    expect(verdict.status).toBe(1);
+    expect(verdict.output).toContain('FAILED —');
+    expect(existsSync(join(dir, 'ran'))).toBe(false);
+  });
 });
 
 describe('the browser of the machine', () => {
+  it('uses powershell.exe with OPENPDF_OPEN_URL on Windows instead of cmd /c start', () => {
+    const url = 'https://github.com/o/r/wiki/_new';
+    expect(browserCommand(url, 'win32')).toEqual({
+      command: 'powershell.exe',
+      args: ['-NoProfile', '-NonInteractive', '-Command', 'Start-Process -FilePath $env:OPENPDF_OPEN_URL'],
+      env: { OPENPDF_OPEN_URL: url },
+    });
+  });
+
   it.each([
-    ['win32', 'cmd', ['/c', 'start', '', 'https://github.com/o/r/wiki/_new']],
     ['darwin', 'open', ['https://github.com/o/r/wiki/_new']],
     ['linux', 'xdg-open', ['https://github.com/o/r/wiki/_new']],
   ])('opens an address on %s', (platform, command, args) => {
     expect(browserCommand('https://github.com/o/r/wiki/_new', platform)).toEqual({ command, args });
   });
+
+  it.each(['file:///etc/passwd', 'javascript:alert(1)', '-flag', 'https://github.com/o/r\ncalc'])(
+    'rejects invalid URL %s in browserCommand',
+    (badUrl) => {
+      expect(() => browserCommand(badUrl, 'win32')).toThrow();
+      expect(() => browserCommand(badUrl, 'linux')).toThrow();
+    },
+  );
 });
 
 describe.skipIf(process.platform !== 'linux')('AT-H20 the first page in one run', () => {
@@ -132,16 +166,16 @@ describe.skipIf(process.platform !== 'linux')('AT-H20 the first page in one run'
   }
 
   it('hands the page to the clipboard and the form to the browser, waits for the page and goes on by itself', async () => {
-    const { repository, bare } = emptyWikiRepository();
+    const { url, bare } = emptyWikiRepository();
     const dir = desktop();
-    const started = start(tree(repository, { 'Home.md': HOME, '_Sidebar.md': SIDEBAR }), ['--open'], {
+    const started = start(tree(url, { 'Home.md': HOME, '_Sidebar.md': SIDEBAR }), ['--open'], {
       PATH: pathWithStubs(dir),
     });
 
     const said = await started.until('This run waits');
-    expect(said).toContain(`Write the first page in the web interface: ${repository}/wiki/_new`);
+    expect(said).toContain(`Write the first page in the web interface: ${url}/wiki/_new`);
     expect(readFileSync(join(dir, 'xclip.stdin'), 'utf8')).toBe(HOME);
-    expect(readFileSync(join(dir, 'xdg-open.args'), 'utf8')).toBe(`${repository}/wiki/_new\n`);
+    expect(readFileSync(join(dir, 'xdg-open.args'), 'utf8')).toBe(`${url}/wiki/_new\n`);
 
     // The person saves the first page in the form, and GitHub makes the wiki repository with it.
     firstPageStands(bare, 'Home.md', HOME);
@@ -154,10 +188,10 @@ describe.skipIf(process.platform !== 'linux')('AT-H20 the first page in one run'
   }, 30_000);
 
   it('ends with 2 when the page does not stand within the time given', () => {
-    const { repository } = emptyWikiRepository();
+    const { url } = emptyWikiRepository();
     const dir = desktop();
 
-    const verdict = run(tree(repository, { 'Home.md': HOME }), ['--open', '--wait=0'], { PATH: pathWithStubs(dir) });
+    const verdict = run(tree(url, { 'Home.md': HOME }), ['--open', '--wait=0'], { PATH: pathWithStubs(dir) });
 
     expect(verdict.status).toBe(2);
     expect(verdict.output).toContain('The wiki still has no page after 0:00');
@@ -167,10 +201,10 @@ describe.skipIf(process.platform !== 'linux')('AT-H20 the first page in one run'
   });
 
   it('opens no form and touches no clipboard when it only looks, though --open stands beside --check', () => {
-    const { repository } = emptyWikiRepository();
+    const { url } = emptyWikiRepository();
     const dir = desktop();
 
-    const verdict = run(tree(repository, { 'Home.md': HOME }), ['--check', '--open'], { PATH: pathWithStubs(dir) });
+    const verdict = run(tree(url, { 'Home.md': HOME }), ['--check', '--open'], { PATH: pathWithStubs(dir) });
 
     expect(verdict.status).toBe(2);
     expect(verdict.output).not.toContain('This run waits');
@@ -179,10 +213,10 @@ describe.skipIf(process.platform !== 'linux')('AT-H20 the first page in one run'
   });
 
   it('refuses a --wait that names no number of seconds, before it asks the wiki or the desktop', () => {
-    const { repository } = emptyWikiRepository();
+    const { url } = emptyWikiRepository();
     const dir = desktop();
 
-    const verdict = run(tree(repository, { 'Home.md': HOME }), ['--open', '--wait=soon'], { PATH: pathWithStubs(dir) });
+    const verdict = run(tree(url, { 'Home.md': HOME }), ['--open', '--wait=soon'], { PATH: pathWithStubs(dir) });
 
     expect(verdict.status).toBe(1);
     expect(verdict.output).toContain('FAILED — --wait names a number of seconds');
@@ -190,10 +224,10 @@ describe.skipIf(process.platform !== 'linux')('AT-H20 the first page in one run'
   });
 
   it('hands over nothing when the tree carries no page: no form, no clipboard, no wait', () => {
-    const { repository } = emptyWikiRepository();
+    const { url } = emptyWikiRepository();
     const dir = desktop();
 
-    const verdict = run(tree(repository, {}), ['--open'], { PATH: pathWithStubs(dir) });
+    const verdict = run(tree(url, {}), ['--open'], { PATH: pathWithStubs(dir) });
 
     expect(verdict.status).toBe(2);
     expect(verdict.output).toContain('docs/wiki carries no page: `npm run wiki:sync` writes them.');

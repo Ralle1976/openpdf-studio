@@ -70,12 +70,13 @@ export declare function mirrorWikiPages(
 export declare function browserCommand(
   url: string,
   platform: string,
-): { command: string; args: string[] };
+): { command: string; args: string[]; env?: Record<string, string> };
 
 /** A command that puts a file on the clipboard; one that stays alive serves the clipboard. */
 export interface ClipboardCommand {
   command: string;
   args: string[];
+  env?: Record<string, string>;
   serves: boolean;
 }
 
