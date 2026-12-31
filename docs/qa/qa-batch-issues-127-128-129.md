@@ -22,7 +22,7 @@ A probe wrote a record through the real reducer (`keptSession`) and read it back
 | form value named with `Tab`, `LF` or `BEL` | refused whole |
 | form value of 70,000 characters | refused whole |
 | signature image: WebP; truncated PNG | refused whole |
-| note of 70,000 characters; placed field name of 5,000 characters; bookmark title of 70,000 characters | refused whole — **still open**, see below |
+| note of 70,000 characters; placed field name of 5,000 characters; bookmark title of 70,000 characters | refused whole — **still open**, tracked in #131 |
 | form value named `toString`, `invoice.recipient`; note with a line break; placed field named with a tab; form value name of 5,000 characters | read |
 
 ## What was changed
@@ -91,6 +91,7 @@ A probe wrote a record through the real reducer (`keptSession`) and read it back
 
 ## Noted, not changed
 
+Tracked in #131, beside the three parsers above.
 - `npm run docs:check-drift` exits 1: the videos 02–06 are stale
   (`watched_source_changed`), as before this batch (#126, #47).
 - `src/core/signatureVault.ts` (904 lines), `tests/core/keep.test.ts` (633) and
