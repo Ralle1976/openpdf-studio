@@ -186,6 +186,7 @@ export const germanTools: Record<string, string> = {
   'Handbook & FAQ': 'Handbuch & FAQ',
   'Open standalone online help': 'Eigenständige Online-Hilfe öffnen',
   'Open GitHub Wiki': 'GitHub-Wiki öffnen',
+  'Handbook on GitHub': 'Handbuch auf GitHub',
   'Source repository': 'Quellcode-Repository',
   'Author on GitHub': 'Autor auf GitHub',
   'Watch Orus video walkthroughs': 'Orus-Videoanleitungen ansehen',

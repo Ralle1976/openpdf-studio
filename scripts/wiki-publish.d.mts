@@ -34,11 +34,13 @@ export interface WikiPagesChanged {
   added: string[];
   changed: string[];
   removed: string[];
+  ledgerChanged?: boolean;
 }
 
 /** What a run of the publisher ended with. */
 export type WikiPublishResult =
   | ({ status: 'pushed' | 'current' | 'outdated' } & WikiPagesChanged)
+  | ({ status: 'auth'; message: string } & WikiAddresses)
   | { status: 'failed'; message: string; hint?: string }
   | { status: 'failed'; findings: WikiLinkFinding[] }
   | ({ status: 'bootstrap' } & WikiAddresses & { firstPage: string | null });
@@ -82,14 +84,19 @@ export interface ClipboardCommand {
 
 /**
  * Whether the wiki repository of a repository stands, as git says of it:
- * `stands`, `absent` — GitHub has not made it yet — or `failed` for a reason
- * of its own.
+ * `stands`, `absent` — GitHub has not made it yet — `auth` when the remote
+ * challenged for credentials, or `failed` for a reason of its own.
  */
-export type WikiState = { state: 'stands' } | { state: 'absent' } | { state: 'failed'; message: string };
+export type WikiState =
+  | { state: 'stands' }
+  | { state: 'absent' }
+  | { state: 'auth'; message: string }
+  | { state: 'failed'; message: string };
 
 /** What the wait for the first page ended with; `looks` counts the looks whether the page stands. */
 export type WikiWaitResult =
   | { status: 'ready' | 'timeout'; looks: number }
+  | { status: 'auth'; message: string }
   | { status: 'failed'; message: string };
 
 /** How long a run waits for the first page when the line of the command says nothing. */

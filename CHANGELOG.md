@@ -46,15 +46,45 @@ cut on a tree that holds them.
     no clipboard, whatever else stands on the line.
   - *The rule of a link* (`AT-H19`): a page of the wiki is rendered beside the
     code repository and never inside it, so a link to a relative `*.md` file or
-    to a file under `blob/<branch>/` dangles at the first rename. The publisher
-    refuses such a page before it touches the wiki, names the page and the line,
-    and the page of the tree is checked by the suite. The page of the security
-    policy in `docs/wiki/Datenschutz-und-Sicherheit.md` now leads to the
-    policy of the repository instead of to a file under `blob/main/`.
+    to a `*.md` file under `blob/<branch>/` (inline, angle-bracket, reference
+    definition, HTML `href`, or with query/fragment) dangles at the first
+    rename. The publisher strips fenced code blocks and multi-backtick code
+    spans, refuses such a page before it touches the wiki, names the page and
+    the line, and the page of the tree is checked by the suite. The page of the
+    security policy in `docs/wiki/Datenschutz-und-Sicherheit.md` now leads to
+    the policy of the repository instead of to a file under `blob/main/`.
   - *The run that only looks* (`npm run wiki:publish:check`): the wiki is read
-    and nothing is written; the run ends with the code 1 when the wiki carries
-    other pages than the tree does, and with the code 0 when it carries the
-    same ones.
+    and nothing is written; unknown options (such as `--dry-run` or typos) and
+    invalid manifest JSON fail fast with exit code 1 before git runs, a
+    ledger-only change names `.openpdf-pages.json` explicitly, and an
+    unauthenticated GitHub challenge reports `AUTH REQUIRED` with sign-in
+    instructions instead of an opaque error.
+
+### Fixed
+
+- **Wiki Publisher Safety, Online Help Anchors & On-Page Form Touch Targets**
+  (#113, #114, #115, #116, #117, #118, #119):
+  - Reject unknown CLI flags in `scripts/wiki-publish.mjs` before touching git
+    or the desktop (#113).
+  - Name `.openpdf-pages.json` on ledger-only sync differences and name
+    `docs/help-manifest.json` on invalid manifest JSON (#114).
+  - Close AT-H19 link-rule bypasses (query strings on `blob/<branch>/*.md`,
+    angle-bracket destinations, reference definitions, inline HTML `href`) and
+    ignore fenced code blocks and multi-backtick code spans (#115).
+  - Classify unauthenticated GitHub `git ls-remote` challenges as a dedicated
+    `auth` state with actionable sign-in guidance (#116).
+  - Point `README.md`, `public/hilfe.html`, and `HelpCenterModal.tsx` to live
+    200-OK handbook targets (`docs/wiki/Home.md` / `tree/main/docs/wiki`) until
+    the live GitHub Wiki receives its web-UI bootstrap page (#117).
+  - Add responsive `scroll-padding-top` to `public/hilfe.css` via
+    `scripts/sync-wiki.mjs` so `#videos`, `#handbuch`, `#shortcuts`, `#faq`,
+    and `#video-01`..`#video-06` land cleanly below the sticky top bar across
+    desktop and phone viewports (#118).
+  - Expand invisible `.sheet__field` hit targets to at least `44 × 44 CSS px`
+    with neighbor-midpoint Voronoi clipping (`src/core/formHitTarget.ts`,
+    `src/ui/PageFormLayer.tsx`, `src/styles/workbench/canvas.css`) while
+    keeping visual washes/masks locked to the exact PDF widget rectangle, plus
+    393×852 visual-proof verification (#119).
 
 - **The Page for the Crawlers and the Link to the Source** (`docs/SPEC_WALL.md`
   §13, `AT-H18`, `AT-U162`, `tests/config/searchEngineFiles.test.ts`,

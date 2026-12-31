@@ -264,4 +264,40 @@ describe('on-page interactive AcroForm layer', () => {
     fireEvent.click(locate);
     expect(onLocateField).toHaveBeenCalledWith('applicant.name', 0);
   });
+
+  it('Issue #119: expands small on-page form fields to >= 44 x 44 px hit boxes while keeping exact visual boxes', () => {
+    const widgets = pageFormWidgets(FIELDS, 0, A4, 0);
+    const { container } = render(
+      <PageFormLayer
+        pageId="page-0"
+        pageNumber={1}
+        widgets={widgets}
+        values={{}}
+        viewport={viewportAt(0.6)}
+        scale={0.6}
+        highlight
+        activeFieldName={null}
+        focusRequest={null}
+        disabled={false}
+        onChange={vi.fn()}
+        onFocusField={vi.fn()}
+      />,
+    );
+
+    const fields = [...container.querySelectorAll('.sheet__field')] as HTMLElement[];
+    expect(fields.length).toBe(6);
+    for (const el of fields) {
+      expect(Number.parseFloat(el.style.width)).toBeGreaterThanOrEqual(44);
+      expect(Number.parseFloat(el.style.height)).toBeGreaterThanOrEqual(44);
+      const visual = el.nextElementSibling as HTMLElement | null;
+      expect(visual?.classList.contains('sheet__fieldvisual')).toBe(true);
+    }
+
+    const checkbox = screen.getByLabelText('applicant.agree on page 1') as HTMLElement;
+    const checkboxVisual = checkbox.nextElementSibling as HTMLElement;
+    expect(Number.parseFloat(checkbox.style.width)).toBe(44);
+    expect(Number.parseFloat(checkbox.style.height)).toBe(44);
+    expect(Number.parseFloat(checkboxVisual.style.width)).toBeCloseTo(18 * 0.6, 1);
+    expect(Number.parseFloat(checkboxVisual.style.height)).toBeCloseTo(18 * 0.6, 1);
+  });
 });

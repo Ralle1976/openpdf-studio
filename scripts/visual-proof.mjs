@@ -46,6 +46,7 @@ import {
   checkSwitch,
   checkSwitchOff,
 } from './visual-proof/kept-work.mjs';
+import { checkFormFieldsTouch, checkHilfeAnchors } from './visual-proof/form-help-checks.mjs';
 import { checkFirstRun, checkInspector, checkLayout, checkNarrowView, PHONE } from './visual-proof/layout-checks.mjs';
 import { checkKeptSealed } from './visual-proof/kept-sealed.mjs';
 import { checkSealedReport } from './visual-proof/sealed-report.mjs';
@@ -326,6 +327,10 @@ async function main() {
     await checkSwitchOff(browser, BASE, bytes);
     // The way out of everything closes the documents and empties the browser.
     await checkClearAll(browser, BASE, bytes);
+    // On-page AcroForm touch targets at 393 x 852 (#119) and online help
+    // sticky-topbar anchor clearances at desktop and phone (#118).
+    await checkFormFieldsTouch(browser, BASE);
+    await checkHilfeAnchors(browser, BASE);
 
     console.log(`[visual-proof] written to ${OUT}`);
 

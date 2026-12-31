@@ -171,6 +171,24 @@ describe('Issue #30: Ctrl+G empty-state guard, ? / Ctrl+Y bindings, and hilfe.cs
     const linkBlock = css.match(/\.video-foot a\s*\{[^}]*\}/)?.[0] ?? '';
     expect(linkBlock).toMatch(/min-height:\s*44px/);
   });
+
+  it('Issue #118: sets responsive scroll-padding-top on hilfe.css for sticky topbar without double offset', () => {
+    const css = readFileSync(join(ROOT, 'public/hilfe.css'), 'utf8');
+    expect(css).toContain('--topbar-offset:');
+    expect(css).toMatch(/html\s*\{[^}]*scroll-padding-top:\s*var\(--topbar-offset\)/);
+    expect(css).not.toContain('scroll-margin-top');
+    expect(css).toMatch(/@media\s*\(max-width:\s*480px\)/);
+  });
+
+  it('Issue #117: links README, help manifest, hilfe.html and HelpCenterModal to a live handbook target (no dead /wiki redirect)', () => {
+    const manifest = JSON.parse(readFileSync(join(ROOT, 'docs/help-manifest.json'), 'utf8')) as { wikiUrl: string };
+    expect(manifest.wikiUrl).toBe('https://github.com/Ralle1976/openpdf-studio/tree/main/docs/wiki');
+    const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+    expect(readme).not.toContain('Wiki: <https://github.com/Ralle1976/openpdf-studio/wiki>');
+    const hilfe = readFileSync(join(ROOT, 'public/hilfe.html'), 'utf8');
+    expect(hilfe).toContain(`href="${manifest.wikiUrl}"`);
+    expect(hilfe).toContain('Handbuch auf GitHub');
+  });
 });
 
 describe('Issue #31: PageRail never calls scrollIntoView and CSS honors env(safe-area-inset-*)', () => {

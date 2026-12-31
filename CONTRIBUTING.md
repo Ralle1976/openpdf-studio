@@ -89,10 +89,14 @@ serves a preview of its own and changes nothing in the repository; the
 
 `npm run wiki:publish` is not a gate of a pull request either: it writes the
 pages of `docs/wiki/` into the wiki repository of the project on GitHub.
+Unknown flags (such as `--dry-run` or a typo of `--check`) stop the run with
+the code 1 before git is asked.
 `npm run wiki:publish:check` looks at that repository and writes nothing — it
-ends with the code 1 when the wiki carries other pages than the tree does, and
-with the code 2 when the wiki has no page yet, because GitHub makes that
-repository with the first page.
+ends with the code 1 when the wiki carries other pages than the tree does (or
+when the machine has no GitHub credential and GitHub answers an uninitialized
+wiki with an authentication challenge, reported as `AUTH REQUIRED` with a
+sign-in hint), and with the code 2 when an authenticated check sees that the
+wiki has no page yet, because GitHub makes that repository with the first page.
 
 ## The hygiene gate
 

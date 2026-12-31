@@ -265,8 +265,12 @@ function renderHilfeCss() {
   --border: #d1d5db;
   --accent: ${accent};
   --accent-ink: #ffffff;
+  --topbar-offset: 88px;
 }
 * { box-sizing: border-box; }
+html {
+  scroll-padding-top: var(--topbar-offset);
+}
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -282,11 +286,12 @@ a:hover { text-decoration: underline; }
   position: sticky;
   top: 0;
   z-index: 20;
+  padding-top: env(safe-area-inset-top);
 }
 .topbar-inner {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 0.85rem 1.25rem;
+  padding: 0.85rem max(1.25rem, env(safe-area-inset-right)) 0.85rem max(1.25rem, env(safe-area-inset-left));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -416,6 +421,18 @@ kbd {
 .video-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.82rem; }
 .video-foot a { display: inline-flex; align-items: center; min-height: 44px; }
 .is-hidden { display: none !important; }
+@media (max-width: 1080px) {
+  :root { --topbar-offset: 126px; }
+}
+@media (max-width: 760px) {
+  :root { --topbar-offset: 180px; }
+}
+@media (max-width: 480px) {
+  :root { --topbar-offset: 228px; }
+}
+@media (max-width: 380px) {
+  :root { --topbar-offset: 280px; }
+}
 `;
 }
 
@@ -565,7 +582,7 @@ function renderHilfeHtml() {
     <div class="topbar-inner">
       <div class="brand">${escHtml(manifest.appName)} <small>v${escHtml(manifest.version)} · Online-Hilfe</small></div>
       <nav class="nav-links" aria-label="Hilfe-Navigation">
-        <a class="btn" href="${escHtml(manifest.wikiUrl)}" target="_blank" rel="noopener noreferrer">GitHub Wiki</a>
+        <a class="btn" href="${escHtml(manifest.wikiUrl)}" target="_blank" rel="noopener noreferrer">${escHtml(manifest.wikiUrl.replace(/\/+$/, '') === `${manifest.repoUrl.replace(/\/+$/, '')}/wiki` ? 'GitHub Wiki' : 'Handbuch auf GitHub')}</a>
         <a class="btn" href="${escHtml(manifest.repoUrl)}" target="_blank" rel="noopener noreferrer">GitHub Quellcode</a>
         <a class="btn" href="${escHtml(manifest.authorUrl)}" target="_blank" rel="noopener noreferrer">Autor auf GitHub</a>
         <a class="btn btn-primary" href="./">Zurück zu ${escHtml(manifest.appName)}</a>

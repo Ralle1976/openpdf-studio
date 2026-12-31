@@ -29,7 +29,7 @@ import path from 'node:path';
 import { validateHttpUrl } from './wiki-publish/desktop.mjs';
 import { WAIT_SECONDS, clock, firstPageRun } from './wiki-publish/first-page.mjs';
 import { wikiLinkFindings } from './wiki-publish/links.mjs';
-import { git, gitMessage, validateRepositoryTarget, wikiState } from './wiki-publish/repository.mjs';
+import { git, gitMessage, isAuthFailure, validateRepositoryTarget, wikiState } from './wiki-publish/repository.mjs';
 
 export { browserCommand, clipboardCommands, copyToClipboard, openInBrowser } from './wiki-publish/desktop.mjs';
 export { WAIT_SECONDS, clock, waitForWiki } from './wiki-publish/first-page.mjs';
@@ -129,9 +129,9 @@ export function mirrorWikiPages(clone, pages, options = {}) {
   const ledgerChanged = !existsSync(ledgerFile) || readFileSync(ledgerFile, 'utf8') !== ledger;
 
   if (added.length + changed.length + removed.length === 0 && !ledgerChanged) {
-    return { status: 'current', added, changed, removed };
+    return { status: 'current', added, changed, removed, ledgerChanged: false };
   }
-  if (dryRun) return { status: 'outdated', added, changed, removed };
+  if (dryRun) return { status: 'outdated', added, changed, removed, ledgerChanged };
 
   for (const name of added) writeFileSync(path.join(clone, name), pages.get(name), 'utf8');
   for (const name of changed) writeFileSync(path.join(clone, name), pages.get(name), 'utf8');
@@ -140,7 +140,7 @@ export function mirrorWikiPages(clone, pages, options = {}) {
   git(clone, ['add', '--all']);
   const commit = git(clone, ['commit', '--quiet', '-m', 'docs(wiki): mirror the pages of docs/wiki']);
   if (commit.status !== 0) return { status: 'failed', message: gitMessage(commit) };
-  return { status: 'pushed', added, changed, removed };
+  return { status: 'pushed', added, changed, removed, ledgerChanged };
 }
 
 /**
@@ -150,6 +150,7 @@ export function mirrorWikiPages(clone, pages, options = {}) {
  *   current    the wiki carries every page as the tree does
  *   outdated   the wiki carries other pages; a run that only looks says so
  *   bootstrap  the wiki has no page yet, so GitHub holds no wiki repository
+ *   auth       the remote asked for credentials; without them the state is unknown
  *   failed     a page breaks the rule, or git refused
  */
 export function publishWiki({ repository, pages, dryRun = false }) {
@@ -168,6 +169,7 @@ export function publishWiki({ repository, pages, dryRun = false }) {
     const firstPage = pages.has('Home.md') ? 'Home.md' : [...pages.keys()].sort()[0] ?? null;
     return { status: 'bootstrap', ...addresses, firstPage };
   }
+  if (state.state === 'auth') return { status: 'auth', message: state.message, ...addresses };
   if (state.state === 'failed') return { status: 'failed', message: state.message };
 
   // Every run starts from the wiki as it stands, so its push is a fast-forward or nothing.
@@ -176,11 +178,15 @@ export function publishWiki({ repository, pages, dryRun = false }) {
     const safeRoom = validateRepositoryTarget(room);
     if (safeRoom === null) return { status: 'failed', message: 'invalid temporary clone directory' };
     const clone = git(ROOT, ['clone', '--quiet', '--', addresses.git, safeRoom]);
-    if (clone.status !== 0) return { status: 'failed', message: gitMessage(clone) };
+    if (clone.status !== 0) {
+      if (isAuthFailure(clone)) return { status: 'auth', message: gitMessage(clone), ...addresses };
+      return { status: 'failed', message: gitMessage(clone) };
+    }
     const mirror = mirrorWikiPages(safeRoom, pages, { dryRun });
     if (mirror.status !== 'pushed') return mirror;
     const push = git(safeRoom, ['push', '--quiet', 'origin', 'HEAD']);
     if (push.status !== 0) {
+      if (isAuthFailure(push)) return { status: 'auth', message: gitMessage(push), ...addresses };
       return {
         status: 'failed',
         message: gitMessage(push),
@@ -194,14 +200,40 @@ export function publishWiki({ repository, pages, dryRun = false }) {
 }
 
 /**
- * The seconds the line of the command names with `--wait=<seconds>`: the
- * standard when it names none, and nothing when it names no number.
+ * Parses and validates CLI flags so unknown options or typos (such as
+ * `--dry-run` or `--chek`) refuse the run before touching git or the desktop.
  */
-function waitSeconds(args) {
-  const named = args.find((arg) => arg === '--wait' || arg.startsWith('--wait='));
-  if (named === undefined) return WAIT_SECONDS;
-  const value = named.replace(/^--wait=?/, '');
-  return /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+function parseArgs(args) {
+  let check = false;
+  let open = false;
+  let seconds = WAIT_SECONDS;
+  const unknown = [];
+  for (const arg of args) {
+    if (arg === '--check') {
+      check = true;
+    } else if (arg === '--open') {
+      open = true;
+    } else if (arg === '--wait' || arg.startsWith('--wait=')) {
+      const value = arg.replace(/^--wait=?/, '');
+      if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+        return {
+          ok: false,
+          message: '--wait names a number of seconds: --wait=300, or --wait=0 for a run that does not wait.',
+        };
+      }
+      seconds = Number(value);
+    } else {
+      unknown.push(arg);
+    }
+  }
+  if (unknown.length > 0) {
+    return {
+      ok: false,
+      message: `unknown option${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')} (supported: --check, --open, --wait=<seconds>).`,
+    };
+  }
+  // A run that only looks opens no form and touches no clipboard, whatever else stands on the line.
+  return { ok: true, check, open: !check && open, seconds };
 }
 
 /** Reads the line of the command and says what became of the pages. */
@@ -215,17 +247,26 @@ async function command() {
   }
   const say = (line) => console.log(`[wiki-publish] ${line}`);
   const list = (names) => (names.length > 0 ? names.join(', ') : 'none');
-  const args = process.argv.slice(2);
-  const seconds = waitSeconds(args);
-  if (seconds === null) {
-    say('FAILED — --wait names a number of seconds: --wait=300, or --wait=0 for a run that does not wait.');
+  const parsed = parseArgs(process.argv.slice(2));
+  if (!parsed.ok) {
+    say(`FAILED — ${parsed.message}`);
     process.exitCode = 1;
     return;
   }
-  // A run that only looks opens no form and touches no clipboard, whatever else stands on the line.
-  const check = args.includes('--check');
-  const open = !check && args.includes('--open');
-  const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
+  const { check, open, seconds } = parsed;
+  let manifest;
+  try {
+    manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
+  } catch (error) {
+    say(`FAILED — docs/help-manifest.json is not valid JSON: ${error.message}`);
+    process.exitCode = 1;
+    return;
+  }
+  if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    say('FAILED — docs/help-manifest.json must be a JSON object.');
+    process.exitCode = 1;
+    return;
+  }
   // A run that opens a browser opens it at the repository the manifest names, and at nothing else.
   if (typeof manifest.repoUrl !== 'string' || manifest.repoUrl.trim() === '') {
     say('FAILED — docs/help-manifest.json names no repoUrl.');
@@ -241,19 +282,31 @@ async function command() {
   const pages = readWikiPages(WIKI_DIR);
 
   const report = (result) => {
+    const pageChanges = (result.added?.length ?? 0) + (result.changed?.length ?? 0) + (result.removed?.length ?? 0);
     if (result.status === 'failed' && result.findings) {
       say('REFUSED — a page leads back into the code repository:');
       for (const finding of result.findings) {
         say(`  docs/wiki/${finding.page}:${finding.line} — ${finding.target} is ${finding.problem}`);
       }
+    } else if (result.status === 'auth') {
+      say(`AUTH REQUIRED — ${result.message}`);
+      say('  GitHub asked for credentials; without a stored credential this run cannot tell whether the wiki has a page yet.');
+      say('  Sign in to GitHub on this machine (for example `gh auth setup-git` or a git credential helper) and run this again.');
+      say(`  If the wiki has no page yet, write the first page at: ${result.bootstrap}`);
     } else if (result.status === 'failed') {
       say(`FAILED — ${result.message}`);
       if (result.hint) say(`  (${result.hint})`);
     } else if (result.status === 'current') {
       say(`CURRENT — the wiki carries the ${pages.size} pages of docs/wiki as they stand.`);
     } else if (result.status === 'outdated') {
-      say(`OUT OF SYNC — added: ${list(result.added)}; changed: ${list(result.changed)}; removed: ${list(result.removed)}`);
+      if (pageChanges === 0 && result.ledgerChanged) {
+        say(`OUT OF SYNC — managed-pages ledger (${MANAGED_PAGES}) is missing or outdated (all pages match).`);
+      } else {
+        say(`OUT OF SYNC — added: ${list(result.added)}; changed: ${list(result.changed)}; removed: ${list(result.removed)}`);
+      }
       say('  Run `npm run wiki:publish` to write it.');
+    } else if (pageChanges === 0 && result.ledgerChanged) {
+      say(`PUSHED — updated managed-pages ledger (${MANAGED_PAGES}); pages unchanged.`);
     } else {
       say(`PUSHED — added: ${list(result.added)}; changed: ${list(result.changed)}; removed: ${list(result.removed)}`);
     }
@@ -275,7 +328,9 @@ async function command() {
         seconds,
         say,
       });
-      if (waited.status === 'failed') {
+      if (waited.status === 'auth') {
+        result = { status: 'auth', message: waited.message, git: result.git, bootstrap: result.bootstrap, home: result.home };
+      } else if (waited.status === 'failed') {
         result = { status: 'failed', message: waited.message };
       } else if (waited.status === 'timeout') {
         say(`The wiki still has no page after ${clock(seconds)}.`);
@@ -298,7 +353,7 @@ async function command() {
   }
   // A wiki that waits for its first page was spoken of above.
   if (result.status !== 'bootstrap') report(result);
-  process.exitCode = { pushed: 0, current: 0, outdated: 1, bootstrap: 2, failed: 1 }[result.status];
+  process.exitCode = { pushed: 0, current: 0, outdated: 1, bootstrap: 2, auth: 1, failed: 1 }[result.status];
 }
 
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('wiki-publish.mjs')) {

@@ -436,6 +436,7 @@
 
 .sheet__field {
   position: absolute;
+  z-index: 2;
   margin: 0;
   padding: 0 2px;
   border: 1px solid transparent;
@@ -444,21 +445,36 @@
   color: transparent;
   line-height: 1.15;
   pointer-events: auto;
+  touch-action: manipulation;
   transition:
     border-color var(--motion) ease,
     background-color var(--motion) ease;
 }
 
-.sheet__form--highlighted .sheet__field {
+.sheet__fieldvisual {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  pointer-events: none;
+  transition:
+    border-color var(--motion) ease,
+    background-color var(--motion) ease;
+}
+
+.sheet__form--highlighted .sheet__fieldvisual {
   background: var(--accent-wash);
   border-color: rgba(15, 156, 142, 0.45);
 }
 
-.sheet__field:hover {
+.sheet__field:hover + .sheet__fieldvisual {
   border-color: var(--accent);
 }
 
-.sheet__field--active {
+.sheet__fieldvisual--active,
+.sheet__field--active + .sheet__fieldvisual {
   outline: 2px solid var(--accent-bright);
   outline-offset: 1px;
 }
@@ -481,16 +497,28 @@
 .sheet__field--text:focus,
 .sheet__field--area:focus,
 .sheet__field--select:focus {
+  z-index: 4;
+  clip-path: none !important;
+  background: transparent;
+  border-color: transparent;
+  color: var(--widget-ink, #111318);
+  outline: none;
+}
+
+.sheet__field--text:focus + .sheet__fieldvisual,
+.sheet__field--area:focus + .sheet__fieldvisual,
+.sheet__field--select:focus + .sheet__fieldvisual {
+  z-index: 3;
   background: var(--widget-paper, var(--field-tint));
   border-color: var(--accent-bright);
-  color: var(--widget-ink, #111318);
   outline: 2px solid var(--accent-bright);
   outline-offset: 1px;
 }
 
 /* Native browser checkboxes and radios would draw an extra box or dot over the
  * PDF appearance; the SVG overlay draws the value while the control holds the
- * hit target and keyboard semantics. */
+ * >= 44 x 44 px hit target and keyboard semantics, and the companion visual
+ * box holds the exact PDF rectangle for highlights, cleared masks and focus. */
 .sheet__field--check,
 .sheet__field--radio {
   appearance: none;
@@ -499,16 +527,22 @@
   cursor: pointer;
 }
 
-.sheet__field--radio {
+.sheet__field--radio,
+.sheet__fieldvisual--radio {
   border-radius: 999px;
 }
 
-.sheet__field--cleared {
+.sheet__fieldvisual--cleared {
   background: var(--widget-paper, var(--field-tint));
 }
 
 .sheet__field--check:focus-visible,
 .sheet__field--radio:focus-visible {
+  outline: none;
+}
+
+.sheet__field--check:focus-visible + .sheet__fieldvisual,
+.sheet__field--radio:focus-visible + .sheet__fieldvisual {
   outline: 2px solid var(--accent-bright);
   outline-offset: 2px;
 }

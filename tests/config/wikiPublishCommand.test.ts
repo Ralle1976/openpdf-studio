@@ -10,6 +10,7 @@
  * The desktop the one run asks is a room of stubs: the tools are scripts the
  * test writes, and the machine of a test carries none of them.
  */
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -26,6 +27,7 @@ import {
   run,
   SIDEBAR,
   start,
+  storeByHand,
   stubTool,
   pathWithStubs,
   tree,
@@ -85,15 +87,47 @@ describe('the command outside the tree of the project', () => {
     expect(verdict.output).not.toContain('at Object.');
   });
 
-  it('says what is wrong with a manifest it cannot read, instead of a stack of errors', () => {
+  it('says what is wrong with a manifest it cannot read, names the file, and prints no stack', () => {
     const { url } = emptyWikiRepository();
     const base = tree(url, { 'Home.md': HOME });
     writeFileSync(join(base, 'docs', 'help-manifest.json'), '{ not json');
 
     const verdict = run(base);
     expect(verdict.status).toBe(1);
-    expect(verdict.output).toContain('FAILED —');
+    expect(verdict.output).toContain('FAILED — docs/help-manifest.json is not valid JSON:');
     expect(verdict.output).not.toContain('    at ');
+  });
+
+  it.each([
+    ['--dry-run', ['--dry-run']],
+    ['--chek typo', ['--chek']],
+    ['--force', ['--force']],
+    ['positional argument', ['Home.md']],
+  ])('Issue #113: refuses unknown option %s before touching the wiki', (_label, badArgs) => {
+    const { url, bare } = wikiRepository();
+    storeByHand(bare, 'Home.md', HOME);
+    const before = git(bare, ['rev-parse', 'HEAD']).stdout;
+
+    const verdict = run(tree(url, { 'Home.md': HOME, '_Sidebar.md': SIDEBAR }), badArgs);
+    expect(verdict.status).toBe(1);
+    expect(verdict.output).toContain('FAILED — unknown option');
+    expect(verdict.output).toContain(badArgs[0]!);
+    expect(git(bare, ['rev-parse', 'HEAD']).stdout).toBe(before);
+  });
+
+  it('Issue #114: names .openpdf-pages.json explicitly when only the managed-pages ledger differs', () => {
+    const { url, bare } = wikiRepository();
+    storeByHand(bare, 'Home.md', HOME);
+
+    const checkVerdict = run(tree(url, { 'Home.md': HOME }), ['--check']);
+    expect(checkVerdict.status).toBe(1);
+    expect(checkVerdict.output).toContain('OUT OF SYNC — managed-pages ledger (.openpdf-pages.json)');
+    expect(checkVerdict.output).not.toContain('added: none; changed: none; removed: none');
+
+    const pushVerdict = run(tree(url, { 'Home.md': HOME }));
+    expect(pushVerdict.status).toBe(0);
+    expect(pushVerdict.output).toContain('PUSHED — updated managed-pages ledger (.openpdf-pages.json)');
+    expect(pushVerdict.output).not.toContain('added: none; changed: none; removed: none');
   });
 
   it('refuses a manifest that names no repository, before it opens a browser anywhere', () => {
@@ -233,5 +267,43 @@ describe.skipIf(process.platform !== 'linux')('AT-H20 the first page in one run'
     expect(verdict.output).toContain('docs/wiki carries no page: `npm run wiki:sync` writes them.');
     expect(verdict.output).not.toContain('This run waits');
     expect(readdirSync(dir).sort()).toEqual(['wl-copy', 'xclip', 'xdg-open']);
+  });
+
+  it('Issue #116: reports AUTH REQUIRED with sign-in guidance when git receives a credential prompt failure', () => {
+    const dir = desktopRoom();
+    stubTool(dir, 'git', [
+      "printf \"fatal: could not read Username for 'https://github.com': terminal prompts disabled\\n\" >&2",
+      'exit 128',
+    ]);
+    const base = tree('https://github.com/o/r', { 'Home.md': HOME });
+
+    const verdict = run(base, ['--check'], { PATH: pathWithStubs(dir) });
+
+    expect(verdict.status).toBe(1);
+    expect(verdict.output).toContain('AUTH REQUIRED —');
+    expect(verdict.output).toContain('Sign in to GitHub on this machine');
+    expect(verdict.output).toContain('https://github.com/o/r/wiki/_new');
+  });
+
+  it('Issue #116: classifies a git push credential prompt failure as AUTH REQUIRED instead of a race hint', () => {
+    const { url } = wikiRepository();
+    const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+    const dir = desktopRoom();
+    stubTool(dir, 'git', [
+      'for arg in "$@"; do',
+      '  if [ "$arg" = "push" ]; then',
+      "    printf \"fatal: could not read Username for 'https://github.com': terminal prompts disabled\\n\" >&2",
+      '    exit 128',
+      '  fi',
+      'done',
+      `exec "${realGit}" "$@"`,
+    ]);
+    const base = tree(url, { 'Home.md': HOME });
+
+    const verdict = run(base, [], { PATH: pathWithStubs(dir) });
+
+    expect(verdict.status).toBe(1);
+    expect(verdict.output).toContain('AUTH REQUIRED —');
+    expect(verdict.output).not.toContain('the wiki moved since it was cloned');
   });
 });

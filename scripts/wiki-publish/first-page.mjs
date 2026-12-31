@@ -43,6 +43,7 @@ export async function waitForWiki(gitRepository, options = {}) {
   for (let looks = 1; ; looks++) {
     const state = await probe(gitRepository);
     if (state.state === 'stands') return { status: 'ready', looks };
+    if (state.state === 'auth') return { status: 'auth', message: state.message };
     if (state.state === 'failed') return { status: 'failed', message: state.message };
     const rest = end - performance.now();
     if (rest <= 0) return { status: 'timeout', looks };

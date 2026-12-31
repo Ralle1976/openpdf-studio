@@ -103,9 +103,49 @@ describe('AT-H20 the wait for the first page', () => {
     expect(looks).toBe(1);
   });
 
+  it('Issue #116: stops at once when a look receives an authentication challenge', async () => {
+    let looks = 0;
+
+    const result = await waitForWiki('x', {
+      seconds: 5,
+      interval: 0.01,
+      probe: () => {
+        looks++;
+        return {
+          state: 'auth',
+          message: "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
+        };
+      },
+    });
+
+    expect(result).toEqual({
+      status: 'auth',
+      message: "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
+    });
+    expect(looks).toBe(1);
+  });
+
   it('reads a repository that is not there as absent, as git says of it', () => {
     const { repository } = emptyWikiRepository();
     expect(wikiState(`${repository}.wiki.git`)).toEqual({ state: 'absent' });
+  });
+
+  it.skipIf(!linux)('Issue #116: reads a git credential prompt failure as auth state', () => {
+    const dir = desktopRoom();
+    stubTool(dir, 'git', [
+      "printf \"fatal: could not read Username for 'https://github.com': terminal prompts disabled\\n\" >&2",
+      'exit 128',
+    ]);
+    const beforePath = process.env.PATH;
+    process.env.PATH = pathWithStubs(dir);
+    try {
+      expect(wikiState('https://github.com/o/r.wiki.git')).toEqual({
+        state: 'auth',
+        message: "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
+      });
+    } finally {
+      process.env.PATH = beforePath;
+    }
   });
 
   it('reads a repository that stands as standing, with a page and without one', () => {

@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import type { PageViewport } from 'pdfjs-dist';
 
 import { checkboxValue, fieldValue, isChecked } from '../core/acroform';
 import type { FormField, FormValues } from '../core/acroform';
 import { inkCss } from '../core/fieldInk';
+import { computeFieldHitBoxes } from '../core/formHitTarget';
 import {
   radioInputGroupName,
   widgetCleared,
@@ -57,10 +58,10 @@ function blurOnEscape(event: KeyboardEvent<HTMLElement>): void {
  * Interactive AcroForm controls layered directly over a rendered PDF sheet.
  *
  * Widgets appear in visual reading order so `Tab` and `Shift+Tab` traverse
- * the page naturally. Text and choice fields stay visually transparent when
- * blurred so either the source PDF appearance or `TypedFieldShape` shines
- * through without double text, and switch to an opaque tinted paper wash
- * while focused for crisp editing.
+ * the page naturally. Each control expands its invisible hit area to at least
+ * 44 × 44 CSS px (clipped at neighbor midpoints so adjacent fields never steal
+ * a tap) while a companion visual box stays locked to the exact PDF widget
+ * rectangle for highlight washes, cleared-checkbox masks, and focus rings.
  */
 export function PageFormLayer({
   pageId,
@@ -91,6 +92,13 @@ export function PageFormLayer({
 
   if (!viewport || widgets.length === 0) return null;
 
+  const visibleWidgets = widgets
+    .map((entry) => ({ ...entry, box: viewportBox(viewport, entry.widget.rect) }))
+    .filter(({ box }) => box.width >= 2 && box.height >= 2);
+  if (visibleWidgets.length === 0) return null;
+
+  const hitBoxes = computeFieldHitBoxes(visibleWidgets.map(({ box }) => box));
+
   const firstRefByField = new Set<string>();
   const rankMap = new Map<string, number>();
   tabOrder?.forEach((name, idx) => {
@@ -104,9 +112,7 @@ export function PageFormLayer({
       aria-label={t('Interactive form fields')}
     >
       {showTabOrder &&
-        widgets.map(({ field, widget, widgetIndex }) => {
-          const box = viewportBox(viewport, widget.rect);
-          if (box.width < 2 || box.height < 2) return null;
+        visibleWidgets.map(({ field, widgetIndex, box }) => {
           const rank = rankMap.get(field.name);
           if (!rank) return null;
           return (
@@ -120,10 +126,8 @@ export function PageFormLayer({
             </span>
           );
         })}
-      {widgets.map(({ field, widget, widgetIndex }) => {
-        const box = viewportBox(viewport, widget.rect);
-        if (box.width < 2 || box.height < 2) return null;
-
+      {visibleWidgets.map(({ field, widget, widgetIndex, box }, index) => {
+        const hitGeometry = hitBoxes[index]!;
         const isFirstForField = !firstRefByField.has(field.name);
         if (isFirstForField) firstRefByField.add(field.name);
         const setFirstRef = isFirstForField
@@ -138,16 +142,36 @@ export function PageFormLayer({
         const tabIndex = disabled ? -1 : 0;
         const fontPx = Math.max(8, defaultFontPoints(field, widget.rect.height) * scale);
 
-        const style: WidgetStyle = {
+        const isChoiceOrText = field.kind !== 'checkbox' && field.kind !== 'radio';
+        const hitStyle: WidgetStyle = {
+          left: `${hitGeometry.hit.left}px`,
+          top: `${hitGeometry.hit.top}px`,
+          width: `${hitGeometry.hit.width}px`,
+          height: `${hitGeometry.hit.height}px`,
+          fontFamily: familyStack(fieldFamily(field.font)),
+          fontSize: `${fontPx}px`,
+        };
+        if (isChoiceOrText && (hitGeometry.padX > 0 || hitGeometry.padY > 0)) {
+          const padTop = hitGeometry.padY + (field.multiline ? 2 : 0);
+          const padRight = hitGeometry.padX + 2;
+          const padBottom = hitGeometry.padY;
+          const padLeft = hitGeometry.padX + 2;
+          hitStyle.padding = `${padTop}px ${padRight}px ${padBottom}px ${padLeft}px`;
+        }
+        if (hitGeometry.clip) {
+          const { top, right, bottom, left } = hitGeometry.clip;
+          hitStyle.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+        }
+        if (widget.tint) hitStyle['--widget-paper'] = inkCss(widget.tint);
+        if (field.textColor) hitStyle['--widget-ink'] = inkCss(field.textColor);
+
+        const visualStyle: WidgetStyle = {
           left: `${box.left}px`,
           top: `${box.top}px`,
           width: `${box.width}px`,
           height: `${box.height}px`,
-          fontFamily: familyStack(fieldFamily(field.font)),
-          fontSize: `${fontPx}px`,
         };
-        if (widget.tint) style['--widget-paper'] = inkCss(widget.tint);
-        if (field.textColor) style['--widget-ink'] = inkCss(field.textColor);
+        if (widget.tint) visualStyle['--widget-paper'] = inkCss(widget.tint);
 
         const commonProps = {
           'data-field-name': field.name,
@@ -158,87 +182,141 @@ export function PageFormLayer({
           onKeyDown: blurOnEscape,
         };
 
+        const key = `${field.name}-${widgetIndex}`;
+
         if (field.kind === 'checkbox') {
           const cleared = widgetCleared(field, values);
           return (
-            <input
-              key={`${field.name}-${widgetIndex}`}
-              ref={setFirstRef}
-              type="checkbox"
-              className={[
-                'sheet__field',
-                'sheet__field--check',
-                active ? 'sheet__field--active' : '',
-                cleared ? 'sheet__field--cleared' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              style={style}
-              aria-label={fillWords(t, '{name} on page {n}', { name: field.name, n: pageNumber })}
-              aria-required={field.required || undefined}
-              checked={isChecked(value)}
-              onChange={(event) => onChange(field.name, checkboxValue(event.target.checked))}
-              {...commonProps}
-            />
+            <Fragment key={key}>
+              <input
+                ref={setFirstRef}
+                type="checkbox"
+                className={[
+                  'sheet__field',
+                  'sheet__field--check',
+                  active ? 'sheet__field--active' : '',
+                  cleared ? 'sheet__field--cleared' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                style={hitStyle}
+                aria-label={fillWords(t, '{name} on page {n}', { name: field.name, n: pageNumber })}
+                aria-required={field.required || undefined}
+                checked={isChecked(value)}
+                onChange={(event) => onChange(field.name, checkboxValue(event.target.checked))}
+                {...commonProps}
+              />
+              <span
+                aria-hidden="true"
+                data-field-visual={field.name}
+                className={[
+                  'sheet__fieldvisual',
+                  'sheet__fieldvisual--check',
+                  active ? 'sheet__fieldvisual--active' : '',
+                  cleared ? 'sheet__fieldvisual--cleared' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                style={visualStyle}
+              />
+            </Fragment>
           );
         }
 
         if (field.kind === 'radio') {
           const option = widget.onValue!;
           return (
-            <input
-              key={`${field.name}-${widgetIndex}`}
-              ref={setFirstRef}
-              type="radio"
-              name={radioInputGroupName(pageId, field.name)}
-              value={option}
-              className={`sheet__field sheet__field--radio${active ? ' sheet__field--active' : ''}`}
-              style={style}
-              aria-label={fillWords(t, '{name}: {option} on page {n}', {
-                name: field.name,
-                option,
-                n: pageNumber,
-              })}
-              aria-required={field.required || undefined}
-              checked={value === option}
-              onChange={() => onChange(field.name, option)}
-              {...commonProps}
-            />
+            <Fragment key={key}>
+              <input
+                ref={setFirstRef}
+                type="radio"
+                name={radioInputGroupName(pageId, field.name)}
+                value={option}
+                className={`sheet__field sheet__field--radio${active ? ' sheet__field--active' : ''}`}
+                style={hitStyle}
+                aria-label={fillWords(t, '{name}: {option} on page {n}', {
+                  name: field.name,
+                  option,
+                  n: pageNumber,
+                })}
+                aria-required={field.required || undefined}
+                checked={value === option}
+                onChange={() => onChange(field.name, option)}
+                {...commonProps}
+              />
+              <span
+                aria-hidden="true"
+                data-field-visual={field.name}
+                className={`sheet__fieldvisual sheet__fieldvisual--radio${active ? ' sheet__fieldvisual--active' : ''}`}
+                style={visualStyle}
+              />
+            </Fragment>
           );
         }
 
         if (field.kind === 'dropdown' || field.kind === 'optionlist') {
           const known = field.options.includes(value);
           return (
-            <select
-              key={`${field.name}-${widgetIndex}`}
-              ref={setFirstRef}
-              className={`sheet__field sheet__field--select${active ? ' sheet__field--active' : ''}`}
-              style={style}
-              aria-label={fillWords(t, '{name} on page {n}', { name: field.name, n: pageNumber })}
-              aria-required={field.required || undefined}
-              value={value}
-              onChange={(event) => onChange(field.name, event.target.value)}
-              {...commonProps}
-            >
-              <option value="">—</option>
-              {field.options.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-              {!known && value !== '' && <option value={value}>{value}</option>}
-            </select>
+            <Fragment key={key}>
+              <select
+                ref={setFirstRef}
+                className={`sheet__field sheet__field--select${active ? ' sheet__field--active' : ''}`}
+                style={hitStyle}
+                aria-label={fillWords(t, '{name} on page {n}', { name: field.name, n: pageNumber })}
+                aria-required={field.required || undefined}
+                value={value}
+                onChange={(event) => onChange(field.name, event.target.value)}
+                {...commonProps}
+              >
+                <option value="">—</option>
+                {field.options.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+                {!known && value !== '' && <option value={value}>{value}</option>}
+              </select>
+              <span
+                aria-hidden="true"
+                data-field-visual={field.name}
+                className={`sheet__fieldvisual${active ? ' sheet__fieldvisual--active' : ''}`}
+                style={visualStyle}
+              />
+            </Fragment>
           );
         }
 
         if (field.multiline) {
           return (
-            <textarea
-              key={`${field.name}-${widgetIndex}`}
+            <Fragment key={key}>
+              <textarea
+                ref={setFirstRef}
+                className={`sheet__field sheet__field--area${active ? ' sheet__field--active' : ''}`}
+                style={hitStyle}
+                aria-label={fillWords(t, '{name} on page {n}', { name: field.name, n: pageNumber })}
+                aria-required={field.required || undefined}
+                maxLength={field.maxLength ?? undefined}
+                value={value}
+                onChange={(event) => onChange(field.name, event.target.value)}
+                {...commonProps}
+              />
+              <span
+                aria-hidden="true"
+                data-field-visual={field.name}
+                className={`sheet__fieldvisual${active ? ' sheet__fieldvisual--active' : ''}`}
+                style={visualStyle}
+              />
+            </Fragment>
+          );
+        }
+
+        return (
+          <Fragment key={key}>
+            <input
               ref={setFirstRef}
-              className={`sheet__field sheet__field--area${active ? ' sheet__field--active' : ''}`}
-              style={style}
+              type="text"
+              className={`sheet__field sheet__field--text${active ? ' sheet__field--active' : ''}`}
+              style={hitStyle}
               aria-label={fillWords(t, '{name} on page {n}', { name: field.name, n: pageNumber })}
               aria-required={field.required || undefined}
               maxLength={field.maxLength ?? undefined}
@@ -246,23 +324,13 @@ export function PageFormLayer({
               onChange={(event) => onChange(field.name, event.target.value)}
               {...commonProps}
             />
-          );
-        }
-
-        return (
-          <input
-            key={`${field.name}-${widgetIndex}`}
-            ref={setFirstRef}
-            type="text"
-            className={`sheet__field sheet__field--text${active ? ' sheet__field--active' : ''}`}
-            style={style}
-            aria-label={fillWords(t, '{name} on page {n}', { name: field.name, n: pageNumber })}
-            aria-required={field.required || undefined}
-            maxLength={field.maxLength ?? undefined}
-            value={value}
-            onChange={(event) => onChange(field.name, event.target.value)}
-            {...commonProps}
-          />
+            <span
+              aria-hidden="true"
+              data-field-visual={field.name}
+              className={`sheet__fieldvisual${active ? ' sheet__fieldvisual--active' : ''}`}
+              style={visualStyle}
+            />
+          </Fragment>
         );
       })}
     </div>

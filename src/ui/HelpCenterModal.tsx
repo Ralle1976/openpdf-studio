@@ -101,7 +101,11 @@ export function HelpCenterModal({
               target="_blank"
               rel="noopener noreferrer"
             >
-              {t('Open GitHub Wiki')}
+              {t(
+                manifest.wikiUrl.replace(/\/+$/, '') === `${manifest.repoUrl.replace(/\/+$/, '')}/wiki`
+                  ? 'Open GitHub Wiki'
+                  : 'Handbook on GitHub',
+              )}
             </a>
             <a
               className="helpcenter__linkbtn"

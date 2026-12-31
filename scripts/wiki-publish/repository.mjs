@@ -12,6 +12,14 @@ import { spawnSync } from 'node:child_process';
 /** What git says of a repository that does not exist — on GitHub and on a disk. */
 const NOT_FOUND = /repository not found|not appear to be a git repository|does not exist/i;
 
+/**
+ * What git says when the remote answers with an authentication challenge and
+ * interactive prompts are disabled. On GitHub, an unauthenticated request to a
+ * public repository whose wiki has no page yet receives an auth challenge
+ * instead of "Repository not found".
+ */
+const AUTH_REQUIRED = /could not read (?:username|password)|terminal prompts disabled|authentication failed/i;
+
 /** Control characters (ASCII C0, DEL, C1) never belong in a repository target or URL. */
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/;
 
@@ -68,10 +76,16 @@ export function gitMessage(run) {
   return spoken || run.error?.message || 'git refused without a word';
 }
 
+/** Returns true when a failed git command was rejected by an authentication prompt. */
+export function isAuthFailure(run) {
+  return AUTH_REQUIRED.test(run.stderr);
+}
+
 /**
  * Whether the wiki repository of a repository stands, as git says of it:
- * `stands`, `absent` — GitHub has not made it yet — or `failed` for a reason
- * of its own, a host that cannot be reached for instance.
+ * `stands`, `absent` — GitHub has not made it yet — `auth` when the remote
+ * challenged for credentials, or `failed` for a reason of its own, a host that
+ * cannot be reached for instance.
  */
 export function wikiState(gitRepository) {
   const target = validateRepositoryTarget(gitRepository);
@@ -80,5 +94,7 @@ export function wikiState(gitRepository) {
   }
   const run = git(process.cwd(), ['ls-remote', '--', target, 'HEAD']);
   if (run.status === 0) return { state: 'stands' };
-  return NOT_FOUND.test(run.stderr) ? { state: 'absent' } : { state: 'failed', message: gitMessage(run) };
+  if (NOT_FOUND.test(run.stderr)) return { state: 'absent' };
+  if (isAuthFailure(run)) return { state: 'auth', message: gitMessage(run) };
+  return { state: 'failed', message: gitMessage(run) };
 }

@@ -220,4 +220,18 @@ describe('the visual proof', () => {
     const driver = readFileSync(PROOF, 'utf8');
     expect(driver).toContain('...DETERMINISTIC');
   });
+
+  it('Issues #118 and #119: measures form field touch targets at 393x852 and hilfe.html sticky-topbar anchors', () => {
+    const driver = readFileSync(PROOF, 'utf8');
+    expect(driver).toContain('await checkFormFieldsTouch(browser, BASE);');
+    expect(driver).toContain('await checkHilfeAnchors(browser, BASE);');
+    const checks = readFileSync(
+      join(ROOT, 'scripts', 'visual-proof', 'form-help-checks.mjs'),
+      'utf8',
+    );
+    expect(checks).toContain('open-form-demo');
+    expect(checks).toContain('width: 393, height: 852');
+    expect(checks).toContain('elementFromPoint');
+    expect(checks).toContain('hilfe.html');
+  });
 });
