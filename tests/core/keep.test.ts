@@ -559,7 +559,7 @@ describe('angles, magnitudes and signature images at the boundary (Issues #88, #
     }
   });
 
-  it('Issue #89: refuses a signature imageDataUrl that is not a valid PNG or JPEG', () => {
+  it('Issue #89, #127: a signature imageDataUrl that is not a valid PNG or JPEG costs the image and keeps the record', () => {
     const refused: [string, string][] = [
       ['truncated PNG signature only', 'data:image/png;base64,iVBORw0KGgo='],
       ['garbage JPEG bytes', 'data:image/jpeg;base64,AAAA'],
@@ -570,10 +570,10 @@ describe('angles, magnitudes and signature images at the boundary (Issues #88, #
     ];
 
     for (const [what, badUrl] of refused) {
-      expect(
-        parseKeptSession(changed([...burnPath, 'imageDataUrl'], to(badUrl))),
-        what,
-      ).toBeNull();
+      const burn = parseKeptSession(changed([...burnPath, 'imageDataUrl'], to(badUrl)))?.documents[0]?.order[0]
+        ?.burns[0];
+      expect(burn, what).toBeDefined();
+      expect(burn?.imageDataUrl, what).toBeUndefined();
     }
 
     expect(

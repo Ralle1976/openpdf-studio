@@ -41,7 +41,12 @@ export const MAX_STROKE_WIDTH = 1_000;
 export const MAX_ANGLE_DEGREES = 360;
 
 export const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
-export const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** The raster types a signature of the vault and of a kept layer may carry. */
+export const RASTER_IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);/i;
+
+/** Of those, the types the export can embed. */
+export const EMBEDDABLE_IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g);/i;
 
 export const shape = (value: unknown): value is Shape =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

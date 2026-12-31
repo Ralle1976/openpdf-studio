@@ -5,6 +5,11 @@
  * shape or value the studio does not know, is refused whole: it is left as it
  * is and nothing is written over it. Unknown properties are dropped at the
  * boundary instead of carried into the session.
+ *
+ * What the studio itself wrote but cannot keep inside its bounds — a value or
+ * image past its cap, a PNG or JPEG that does not decode, a field named with a
+ * control character — costs that value or image and never the record: the work
+ * of every other field, layer and document is brought back.
  */
 import { BATES_POSITIONS, BATES_SCOPES, normalizeBates } from './bates';
 import type { BatesConfig } from './bates';
@@ -30,7 +35,7 @@ import type { WatermarkConfig } from './watermark';
 import { isValidRasterImageDataUrl } from './imageDataUrl';
 import {
   CONTROL_CHARS,
-  DANGEROUS_KEYS,
+  EMBEDDABLE_IMAGE_DATA_URL,
   FAIL,
   MAX_COORDINATE,
   MAX_DOCUMENT_NAME_LENGTH,
@@ -41,6 +46,7 @@ import {
   MAX_STROKE_WIDTH,
   MAX_SVG_PATH_LENGTH,
   MAX_TEXT_LENGTH,
+  RASTER_IMAGE_DATA_URL,
   angleDegrees,
   boundedListOf,
   boundedString,
@@ -80,8 +86,6 @@ export {
   MAX_SVG_PATH_LENGTH,
   MAX_TEXT_LENGTH,
 } from './keptParse';
-
-const IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);/i;
 
 /**
  * Normalizes a local OS filename at the ingestion/write boundary so characters
@@ -123,12 +127,14 @@ const documentName: Parser<string> = (value) => {
 };
 
 const imageDataUrl: Parser<string | undefined> = (value) => {
-  if (typeof value !== 'string' || !IMAGE_DATA_URL.test(value) || CONTROL_CHARS.test(value)) {
+  if (typeof value !== 'string' || !RASTER_IMAGE_DATA_URL.test(value) || CONTROL_CHARS.test(value)) {
     return FAIL;
   }
-  // Drop only an oversized valid raster data URL rather than rejecting the whole record.
+  // An image the studio cannot keep whole costs the image and never the record.
   if (value.length > MAX_IMAGE_DATA_URL_LENGTH) return ok(undefined);
-  if (!isValidRasterImageDataUrl(value)) return FAIL;
+  // The vault takes a signature by its type alone, so a PNG or JPEG it holds may
+  // not decode: that is no image the layer could show or the export embed.
+  if (EMBEDDABLE_IMAGE_DATA_URL.test(value) && !isValidRasterImageDataUrl(value)) return ok(undefined);
   return ok(value);
 };
 
@@ -141,9 +147,12 @@ const parseFormValues: Parser<FormValues> = (value) => {
   if (!shape(value)) return FAIL;
   const out: FormValues = emptyFormValues();
   for (const [k, v] of Object.entries(value)) {
-    if (DANGEROUS_KEYS.has(k) || CONTROL_CHARS.test(k)) return FAIL;
-    if (typeof v !== 'string' || v.length > MAX_TEXT_LENGTH) return FAIL;
-    if (k.length > MAX_FIELD_NAME_LENGTH) continue;
+    // The studio writes text only: anything else is not a record it wrote.
+    if (typeof v !== 'string') return FAIL;
+    // A value it wrote outside its bounds costs the value and never the record. The
+    // values are their own object without a prototype, so a name like `__proto__`
+    // or `constructor` is a field name like any other.
+    if (CONTROL_CHARS.test(k) || v.length > MAX_TEXT_LENGTH || k.length > MAX_FIELD_NAME_LENGTH) continue;
     out[k] = v;
   }
   return ok(out);
@@ -153,8 +162,8 @@ const parseFormTabOrder: Parser<string[]> = (value) => {
   if (!Array.isArray(value)) return FAIL;
   const out: string[] = [];
   for (const entry of value) {
-    if (typeof entry !== 'string' || CONTROL_CHARS.test(entry)) return FAIL;
-    if (entry.length > MAX_FIELD_NAME_LENGTH) continue;
+    if (typeof entry !== 'string') return FAIL;
+    if (CONTROL_CHARS.test(entry) || entry.length > MAX_FIELD_NAME_LENGTH) continue;
     out.push(entry);
   }
   return ok(out);

@@ -6,10 +6,13 @@
  * and vault migration rule can be unit-tested without a DOM or canvas.
  */
 import { uid } from './ids';
-import { CONTROL_CHARS, MAX_IMAGE_DATA_URL_LENGTH, MAX_SVG_PATH_LENGTH } from './keptParse';
+import {
+  CONTROL_CHARS,
+  MAX_IMAGE_DATA_URL_LENGTH,
+  MAX_SVG_PATH_LENGTH,
+  RASTER_IMAGE_DATA_URL,
+} from './keptParse';
 import type { Point, Rect } from './types';
-
-const RASTER_IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);/i;
 
 function sanitizeImageDataUrl(value: unknown): string | undefined {
   if (
