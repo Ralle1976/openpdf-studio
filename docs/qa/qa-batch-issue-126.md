@@ -27,7 +27,7 @@ Base of the audit: `f4efc68` (the merge of PR #120).
 
 ## Evidence
 
-All runs on Linux, Node 22, Python 3.12, Chromium of Playwright 1.66, against the bundle of this tree (`npm run build`), the browser started with `--mute-audio`.
+All runs on Linux, Node 22, Python 3.12, Chromium of Playwright 1.66, against the bundle of this tree (`npm run build`), the browser started with `--mute-audio`. The production of video 04 and the second round of gates ran in the follow-up on the desk of the owner (Windows, Node 24, Python 3.12, Chromium of Playwright), the browser started with `--mute-audio` there as well.
 
 ### The rehearsal (`AT-H23`)
 
@@ -64,18 +64,22 @@ No process of the preview was left after either run.
 | 01 | `v0.21.0` | 41.39 s | 36.96 s | 2032.7 kB | 1872.2 kB | none | yes |
 | 02 | `v0.21.0` | 45.76 s | 50.52 s | 2229.9 kB | 2036.5 kB | none | yes |
 | 03 | `v0.21.0` | 38.36 s | 45.48 s | 2047.5 kB | 1784.5 kB | none | yes |
-| 04 | — | — | — | — | — | — | no |
+| 04 | studio voice (Orus) | 50.24 s | 59.36 s | 2912.0 kB | 2541.7 kB | none | yes |
 | 05 | `v0.21.0` | 38.74 s | 32.68 s | 1931.0 kB | 1736.2 kB | none | yes |
 | 06 | `v0.21.0` | 36.35 s | 33.84 s | 1866.4 kB | 1629.1 kB | none | yes |
 
 Video 04 is the one video whose narration changed since `v0.21.0`: no release
-speaks it, and the node that produced has no key for the TTS API. The run said
-so and went on:
+speaks it. It was produced afterwards, in the follow-up of this batch, on the
+desk of the owner — the one desk that holds the key of the TTS API, loaded
+there by the loader of the desk alone, never printed, logged or written. The
+run took the studio voice (Orus, German, 48 kHz, loudnorm −16 LUFS, libopus
+192 kbps in the WebM) and stamped the video:
 
 ```text
+[docs-video-drift] Stamped video 04 (de0872cb7226)
 [produce-videos] 04: v0.21.0 spoke another narration, or none; the studio voice speaks this one
-[produce-videos] 04-zeichnen-messen-und-vergleich: not written — RuntimeError: Missing GEMINI_API_KEY env var and ~/.fleet/load_gemini_key.py
-[produce-videos] 2 of 3 video(s) written and stamped; still open: 04.        exit 1
+{"id": "04", "stem": "04-zeichnen-messen-und-vergleich", "audio_sec": 50.24, "vid_sec": 59.36, "webm_kb": 2912.0, "mp4_kb": 2541.7, "steps_skipped": []}
+[produce-videos] Completed 1 video(s).
 ```
 
 The guard after the production:
@@ -84,13 +88,13 @@ The guard after the production:
   - Video 01 (einstieg-seiten-organisieren): OK
   - Video 02 (text-editieren-und-stempel): OK
   - Video 03 (acroform-und-lesezeichen): OK
-  - Video 04 (zeichnen-messen-und-vergleich): STALE [watched_source_changed]
+  - Video 04 (zeichnen-messen-und-vergleich): OK
   - Video 05 (ocr-und-echte-schwaerzung): OK
-  - Video 06 (export-pdfa-und-datenschutz): OK                                             exit 1
+  - Video 06 (export-pdfa-und-datenschutz): OK
 ```
 
-Five of six videos are green. Video 04 stays red on purpose: a stamp without
-a walkthrough is what this batch takes away.
+All six videos are green: the stamp of 04 names the digest of the narration
+of today and the tree that produced it.
 
 ### The videos, read
 
@@ -100,6 +104,7 @@ Frames were taken from the finished MP4 files and read:
 - 01 at 18 s: the tab *Organisieren*, page 2 of 4, the blank page in the rail and *Reihenfolge umkehren* in the ribbon.
 - 02 at 21 s: the cell *Target Handover* reads `2027-05-15 (Binding Milestone M5)`, in bold, with the mark *geändert*; at 33 s the dialog *Kopf- und Fußzeile* with `<<Page>>`, `<<Total>>`, `<<Date>>` and *Unten rechts* filled.
 - 03 at 19 s: the tab *Ausfüllen & Signieren*, field 4 reads `Dr. Hannah Richter`, the inspector on *Formulare*.
+- 04 at 29 s: the contract sheet with an arrow drawn across the table of the parties, *121%* in the zoom box, the rail and the ribbon unbroken; at 50 s the dialog *Text vergleichen* with the two revisions side by side and *Wort für Wort* chosen. The dialog *Hilfe & Video-Akademie* names the studio voice on its tab and lists the video under *4. Zeichnen & Vergleich* — a picture of that dialog was read beside the frames of the take.
 - 05, one frame every two seconds: the OCR dialog from 5 s, the recognized text from 10 s to 15 s, the dialog closed at 16 s, the blackening on the invoice from 24 s, the tab *Schützen & Exportieren* from 28 s.
 - 06 at 18 s: *Archivmodus (PDF/A)* on `PDF/A-2b` with the preflight below; at 31 s the dialog *Hilfe & Video-Akademie* on the tab *Video-Akademie*.
 
@@ -126,23 +131,19 @@ smoke is the check after it.
 - `npm run build` (`tsc --noEmit && vite build`): pass.
 - `npm test` (`vitest run`): 249 files, 1918 tests, pass — among them `AT-H21` (`tests/config/docsDrift.test.ts`) and `AT-H22` (`tests/config/liveVideos.test.ts`).
 - `npm run hygiene` (`node scripts/zero-leak-guard.mjs --worktree --history`): `[ZERO-LEAK-GUARD] PASS (--worktree, --history)`.
+- Second round, on the desk of the owner, after the production of 04: `npm test` (249 files, pass), `npm run docs:check-drift` (six of six `OK`), `npm run videos:rehearse` (six of six scenarios ready for a recording, every step happened: 41.6 s / 53.7 s / 47.5 s / 55.6 s / 36.1 s / 35.6 s), `npm run hygiene` (`PASS`).
 
 ## What is open
 
-The batch ends with five of six videos. Three things stay open, and none of
-them happens from the branch of this batch — they are the follow-up of the
-owner:
+The batch closes with all six videos produced and stamped. Two things were
+left to the follow-up on the desk of the owner, and both happen there:
 
-- Video 04 (`zeichnen-messen-und-vergleich`) needs the Orus studio voice: its
-  narration of today is spoken by no release, so `--voice-from` has nothing to
-  hand it, and only a desk with the key of the TTS API can produce it
-  (`npm run videos:refresh-stale` there). `npm run docs:check-drift` is green
-  for all six only after it.
-- The videos on the target: the ten produced files of 01, 02, 03, 05 and 06 —
-  `.webm` and `.mp4` — go under `/videos/` beside the bundle, as
-  `docs/RELEASE_CHECKLIST.md` names it. They are not in the tree and no
-  workflow ships them, so they are put there by hand, and `npm run live:smoke`
-  is green only after the twelve files stand there.
+- The videos on the target: the twelve files under `public/videos/` — every
+  video of the manifest as `.webm` and as `.mp4` — go beside the bundle of the
+  merged tree, as `docs/RELEASE_CHECKLIST.md` names it. They are not in the
+  tree and no workflow ships them, so they are put there by hand, and
+  `npm run live:smoke -- <address> --expect-this-build` is green only after
+  the twelve files stand there.
 - The wiki of the project on GitHub has no page yet: GitHub holds no wiki
   repository for it (`Repository not found`), and the pages of `docs/wiki/`
   are not on GitHub. The first page is written once by hand, at
@@ -153,6 +154,6 @@ owner:
 
 The produced files are artefacts and not in the tree: they are kept under
 `<artifacts>/openpdf-studio/videos-2026-12-31/` of the producing node — the
-videos beside `public/videos/` of `<worktree>`, and the five mid frames that
+videos beside `public/videos/` of `<worktree>`, and the mid frames that
 were read under `frames/` — until they are put on the target and on the
 release by hand.
