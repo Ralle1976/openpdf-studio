@@ -6,7 +6,34 @@
  * and vault migration rule can be unit-tested without a DOM or canvas.
  */
 import { uid } from './ids';
+import { CONTROL_CHARS, MAX_IMAGE_DATA_URL_LENGTH, MAX_SVG_PATH_LENGTH } from './keptParse';
 import type { Point, Rect } from './types';
+
+const RASTER_IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);/i;
+
+function sanitizeImageDataUrl(value: unknown): string | undefined {
+  if (
+    typeof value !== 'string' ||
+    value.length > MAX_IMAGE_DATA_URL_LENGTH ||
+    CONTROL_CHARS.test(value) ||
+    !RASTER_IMAGE_DATA_URL.test(value)
+  ) {
+    return undefined;
+  }
+  return value;
+}
+
+function sanitizeSvgPath(value: unknown): string | undefined {
+  if (
+    typeof value !== 'string' ||
+    value.length === 0 ||
+    value.length > MAX_SVG_PATH_LENGTH ||
+    CONTROL_CHARS.test(value)
+  ) {
+    return undefined;
+  }
+  return value;
+}
 
 export type SignatureKind = 'signature' | 'initials';
 export type SignatureCreateMode = 'draw' | 'type' | 'image';
@@ -576,10 +603,8 @@ function normalizeSavedSignature(raw: unknown): SavedSignature | null {
 
   const strokes = normalizeStrokes(obj.strokes);
   const text = typeof obj.text === 'string' ? obj.text : '';
-  const imageDataUrl =
-    typeof obj.imageDataUrl === 'string' && obj.imageDataUrl.startsWith('data:image/')
-      ? obj.imageDataUrl
-      : undefined;
+  const imageDataUrl = sanitizeImageDataUrl(obj.imageDataUrl);
+  const safeSvgPath = sanitizeSvgPath(obj.svgPath);
 
   if (strokes.length === 0 && text.trim().length === 0 && !imageDataUrl) return null;
 
@@ -627,8 +652,8 @@ function normalizeSavedSignature(raw: unknown): SavedSignature | null {
     inkColor,
     ...(strokeWidth !== undefined ? { strokeWidth } : {}),
     strokes,
-    ...(typeof obj.svgPath === 'string' && obj.svgPath.length > 0
-      ? { svgPath: obj.svgPath }
+    ...(safeSvgPath
+      ? { svgPath: safeSvgPath }
       : strokes.length > 0
         ? { svgPath: strokesToSvgPath(strokes) }
         : {}),
@@ -728,7 +753,8 @@ export function upsertSignature(
 
   const strokes = normalizeStrokes(input.strokes ?? existing?.strokes ?? []);
   const text = (input.text ?? existing?.text ?? '').trim();
-  const imageDataUrl = input.imageDataUrl ?? existing?.imageDataUrl;
+  const imageDataUrl = sanitizeImageDataUrl(input.imageDataUrl ?? existing?.imageDataUrl);
+  const safeSvgPath = sanitizeSvgPath(input.svgPath ?? existing?.svgPath);
   const hasSameKindDefault = vault.items.some(
     (item) => item.kind === input.kind && item.isDefault && item.id !== existing?.id,
   );
@@ -744,8 +770,8 @@ export function upsertSignature(
       ? { strokeWidth: input.strokeWidth ?? existing?.strokeWidth }
       : {}),
     strokes,
-    ...(input.svgPath ?? existing?.svgPath
-      ? { svgPath: input.svgPath ?? existing?.svgPath }
+    ...(safeSvgPath
+      ? { svgPath: safeSvgPath }
       : strokes.length > 0
         ? { svgPath: strokesToSvgPath(strokes) }
         : {}),
