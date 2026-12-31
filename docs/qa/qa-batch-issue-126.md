@@ -129,6 +129,30 @@ smoke is the check after it.
 
 ## What is open
 
-- Video 04 needs a track of the studio voice for its narration of today, then `npm run videos:refresh-stale -- --voice-from <tag>` produces and stamps it.
-- The produced files are artefacts and not in the tree: they are kept under `<artifacts>/openpdf-studio/videos-2026-12-31/` of the producing node, beside `public/videos/` of `<worktree>`, until they are put on the target and on the release by hand.
-- `npm run live:smoke` is green only after the twelve files stand on the target.
+The batch ends with five of six videos. Three things stay open, and none of
+them happens from the branch of this batch — they are the follow-up of the
+owner:
+
+- Video 04 (`zeichnen-messen-und-vergleich`) needs the Orus studio voice: its
+  narration of today is spoken by no release, so `--voice-from` has nothing to
+  hand it, and only a desk with the key of the TTS API can produce it
+  (`npm run videos:refresh-stale` there). `npm run docs:check-drift` is green
+  for all six only after it.
+- The videos on the target: the ten produced files of 01, 02, 03, 05 and 06 —
+  `.webm` and `.mp4` — go under `/videos/` beside the bundle, as
+  `docs/RELEASE_CHECKLIST.md` names it. They are not in the tree and no
+  workflow ships them, so they are put there by hand, and `npm run live:smoke`
+  is green only after the twelve files stand there.
+- The wiki of the project on GitHub has no page yet: GitHub holds no wiki
+  repository for it (`Repository not found`), and the pages of `docs/wiki/`
+  are not on GitHub. The first page is written once by hand, at
+  `https://github.com/Ralle1976/openpdf-studio/wiki/_new`, in the web interface
+  by a person who is signed in — `npm run wiki:publish -- --open` puts the page
+  on the clipboard and opens the form — and `npm run wiki:publish:check` ends
+  with the code 2 until then.
+
+The produced files are artefacts and not in the tree: they are kept under
+`<artifacts>/openpdf-studio/videos-2026-12-31/` of the producing node — the
+videos beside `public/videos/` of `<worktree>`, and the five mid frames that
+were read under `frames/` — until they are put on the target and on the
+release by hand.
