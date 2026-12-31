@@ -20,6 +20,18 @@ cut on a tree that holds them.
 
 ### Added
 
+- **The Live Smoke Is Held to the Chunk Graph of a Real Build (#76)**
+  (`scripts/live-smoke.mjs`, `scripts/live-smoke.d.mts`,
+  `tests/config/liveSmoke.test.ts`): since the merge of PR #120 the smoke finds
+  the path of the reader worker in every bundle the page names, because pdf.js
+  writes it into a chunk of its own and not into the entry. The discovery
+  stands in a function of its own now, `readerWorkerPathOf`, and four tests
+  hold it: a page whose entry names no worker is read up to the chunk that
+  does, a page where no bundle names a worker fails by name, a bundle without
+  long-lived caching or without an answer fails, and the chunk graph of a real
+  build gives the path of a file the build made. The test the issue asked for
+  at its closing was not added then; this is it.
+
 - **The Handbook Reaches the Wiki of the Project** (`AT-H19`, `AT-H20`,
   `scripts/wiki-publish.mjs`, `scripts/wiki-publish.d.mts`,
   `scripts/wiki-publish/`, `tests/config/wikiPages.test.ts`,

@@ -1,6 +1,15 @@
 export declare function bundlesOf(html: string): string[];
 export declare function entryOf(bundles: readonly string[]): string;
 export declare function extractReaderWorkerPath(bundleJs: string): string | null;
+export declare function readerWorkerPathOf(
+  bundles: readonly string[],
+  open: (name: string) => Promise<{
+    ok: boolean;
+    status: number;
+    headers: Headers | Record<string, string>;
+    text: () => Promise<string>;
+  }>,
+): Promise<string>;
 export declare function assertPageSecurityHeaders(
   headers: Headers | Record<string, string>,
   isHttps: boolean,
