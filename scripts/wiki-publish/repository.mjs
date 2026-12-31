@@ -32,13 +32,15 @@ export function validateRepositoryTarget(target) {
     if (/^[a-z0-9+.-]+::/i.test(trimmed)) return null;
     try {
       const parsed = new URL(trimmed);
+      // Git prints the address of a repository it cannot reach, and a password in it with it.
+      if (parsed.username !== '' || parsed.password !== '') return null;
       if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
         return /^https?:\/\/[^/?#]/i.test(trimmed) && parsed.hostname !== '' ? trimmed : null;
       }
+      // Git reads `file://localhost/x` as a network path and not as this machine, and a URL parser takes `localhost`
+      // for no host at all: only three slashes in a row name this machine.
       if (parsed.protocol === 'file:') {
-        return /^file:\/\//i.test(trimmed) && (parsed.hostname === '' || parsed.hostname === 'localhost')
-          ? trimmed
-          : null;
+        return /^file:\/\/(?:\/|$)/i.test(trimmed) && parsed.hostname === '' ? trimmed : null;
       }
       return null;
     } catch {
@@ -49,16 +51,36 @@ export function validateRepositoryTarget(target) {
   return trimmed;
 }
 
+/**
+ * The variables of the environment that name a repository. A run that starts
+ * inside a hook of another repository inherits them, and git would then stage
+ * the clone into that other repository instead of the clone into itself.
+ */
+const NAMED_REPOSITORY = ['GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY'];
+
+/** The environment git is asked in: the one of the run, without a repository named in it. */
+function environment() {
+  const env = { ...process.env };
+  for (const name of NAMED_REPOSITORY) delete env[name];
+  // A host that asks for a password must not hang the run: it fails instead.
+  env.GIT_TERMINAL_PROMPT = '0';
+  return env;
+}
+
 export function git(cwd, args) {
   // The clone reads and writes its lines as they are, whatever the machine thinks of them.
-  const run = spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'protocol.ext.allow=never', ...args], {
-    cwd,
-    encoding: 'utf8',
-    maxBuffer: 16 * 1024 * 1024,
-    timeout: 120_000,
-    // A host that asks for a password must not hang the run: it fails instead.
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-  });
+  // A link of the wiki is written as the file it names: the clone carries no link a page could be written through.
+  const run = spawnSync(
+    'git',
+    ['-c', 'core.autocrlf=false', '-c', 'core.symlinks=false', '-c', 'protocol.ext.allow=never', ...args],
+    {
+      cwd,
+      encoding: 'utf8',
+      maxBuffer: 16 * 1024 * 1024,
+      timeout: 120_000,
+      env: environment(),
+    },
+  );
   return { status: run.status, stdout: run.stdout ?? '', stderr: run.stderr ?? '', error: run.error };
 }
 

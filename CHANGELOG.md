@@ -118,6 +118,106 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **The Publisher of the Wiki Against What a Repository, an Environment or a
+  Line of the Command Can Bring** (`scripts/wiki-publish.mjs`,
+  `scripts/wiki-publish/repository.mjs`, `scripts/wiki-publish/desktop.mjs`,
+  `scripts/wiki-publish/first-page.mjs`, `scripts/wiki-publish.d.mts`,
+  `tests/config/wikiHardening.test.ts`, `tests/config/wikiPublishLine.test.ts`,
+  `tests/config/wikiPublish.test.ts`, `tests/config/wikiPublishCommand.test.ts`):
+  - *The index of the clone*: a page that changes its case alone (`faq.md` →
+    `FAQ.md`) is committed under its new name on every disk. Before, a disk that
+    tells names apart by nothing kept the old name in the index of the clone and
+    the run added the page anew at every run; the index is now told what went
+    and what came before `git add` reads.
+  - *A link is not a page*: a link in the wiki repository where a page goes is
+    written over as a file of its own — the clone is read without links, a page
+    and the ledger are taken away before they are written, and the kind of the
+    entry is rebuilt — so nothing is written through it. A link under
+    `docs/wiki/` is not read as a page.
+  - *The environment of a hook*: the run asks git without `GIT_DIR`,
+    `GIT_WORK_TREE` and the other variables that name a repository, so a run
+    that starts inside a hook of another repository stages nothing into it.
+  - *The address of the repository*: a password in the address and plain
+    `http` are refused before git or a browser is asked, and the form of the
+    first page is named from the root of the address — without a query or a
+    fragment, which would else stand in its middle;
+    `file://localhost/…` is read as a network path and refused.
+  - *The line of the command*: a flag the run does not know ends the run with
+    the code 1 instead of a run that looks or waits past it, and `--wait` takes
+    up to an hour and no more.
+
+- **Angles, Magnitudes and Signature Images Cannot Stop an Export (#88, #89, #90) and Linux Visual-Proof Baselines Renewed (#91)**
+  (`src/core/frame.ts`, `src/core/imageDataUrl.ts`, `src/core/keptParse.ts`,
+  `src/core/keptRecord.ts`, `src/core/bates.ts`, `src/pdf/burn.ts`,
+  `src/pdf/burnShapes.ts`, `src/pdf/burnImage.ts`, `src/pdf/textEdits.ts`,
+  `src/pdf/shapedInk.ts`, `src/pdf/drawMarkups.ts`, `src/pdf/redactBoxes.ts`,
+  `src/pdf/formCreate.ts`, `src/pdf/annotation.ts`, `src/ui/BurnList.tsx`,
+  `src/ui/BurnTools.tsx`, `docs/visual-proof/linux/`,
+  `tests/core/keep.test.ts`, `tests/pdf/burn.test.ts`,
+  `tests/pdf/burnImage.test.ts`, `tests/pdf/waveP4Pdf.test.ts`,
+  `tests/ui/wave2Ui.test.tsx`):
+  - *Angles near `Number.MAX_VALUE` (#88)*: `parseBurn` and `parseTextEdit`
+    now bound `angle` to `-360 … 360`; `foldAngle` in `core/frame.ts` folds
+    degrees into `(-360, 360)` before multiplying by `Math.PI` in
+    `rotateVector`, `drawBurns`, `drawTextEdits`, and `drawShaped`; and
+    `BurnList` / `BurnTools` now use `NumberField` so typing `1e308` into the
+    angle or size field clamps cleanly into bounds instead of poisoning the
+    session.
+  - *Invalid signature `imageDataUrl` payloads (#89)*: `core/imageDataUrl.ts`
+    validates base64 PNG and JPEG container structure (`IHDR`, zlib-framed
+    `IDAT`, `IEND` for PNG; `SOI`, `SOF`, `SOS` for JPEG) at the kept-record
+    boundary so truncated or non-image data URLs are refused consistently, and
+    `embedBurnImages` guards `embedPng` / `embedJpg` against corrupt bytes so
+    one unreadable signature never stops the export of the document.
+  - *Extreme rectangles, strokes and font sizes (#90)*: `keptParse` bounds
+    coordinates/dimensions (`±1_000_000`), font sizes (`<= 1_000`), and stroke
+    widths (`<= 1_000`), `normalizeBates` caps Bates font sizes (`4 … 200`),
+    and the PDF drawing layers verify corner sums and mapped points stay
+    finite so `Infinity` / `NaN` can never reach SVG path parsing or `pdf-lib`
+    assertions.
+  - *Linux visual-proof baselines (#91)*: inspected and renewed the three
+    Linux screenshots (`first-run.png`, `kept-sealed-notice.png`,
+    `kept-sealed-question.png`) whose `KeepSwitch` copy changed in `062cb9d`;
+    `npm run proof` passes on Linux with zero pixel differences across all 23
+    pictures.
+- **A Field Named `__proto__` Keeps Its Own Value (#101)**
+  (`src/core/formValues.ts`, `src/core/acroform.ts`, `src/core/typedValue.ts`,
+  `src/core/formLayout.ts`, `src/core/formCalc.ts`, `src/core/keptRecord.ts`,
+  `src/pdf/export.ts`, `src/pdf/formWrite.ts`, `src/pdf/formCreate.ts`,
+  `src/ui/FormPanel.tsx`, `src/state/reducer.ts`, `src/state/selectors.ts`,
+  `src/state/document.ts`, `src/state/keepRecord.ts`, `src/state/opening.ts`,
+  `tests/core/formPrototypeNames.test.ts`,
+  `tests/pdf/formPrototypeNames.test.ts`): the values of a form live on
+  objects that inherit nothing from `Object.prototype`, and every read of the
+  value of a field asks for its own entry. A field may be named `__proto__`,
+  `constructor` or `toString`: before, such a name handed out a member of the
+  prototype instead of the value of the field — a placed field threw on the
+  way out, an unedited field was dropped from the export, and the panel
+  compared two members of the prototype when it undid a change. The redaction
+  blanking of the export writes into the copy that inherits nothing, so a
+  redacted field named `__proto__` exports blank instead of asking the reader
+  to draw it.
+- **Clear All Does Not Wait Forever for a Blocked Delete (#102)**
+  (`src/state/signatureVaultStore.ts`, `src/state/keeper.ts`,
+  `src/state/actions.ts`, `tests/state/signatureVaultHarness.ts`,
+  `tests/state/vaultClearRetry.test.ts`): a delete request that is still alive
+  is never followed by a second one. The browser queues the second request
+  behind the first and never tells it that it is blocked, so the wait for it
+  never ended: *Close everything and clear this browser* stood still until the
+  other tab let go of the database. The clearing of the browser is asked of
+  the keeper alone, and the wait of a request the browser says nothing about
+  is bounded.
+- **A Clearing That Failed Is Tried Again (#103)**
+  (`src/state/keeper.ts`, `src/state/actions.ts`, `src/ui/Workbench.tsx`,
+  `src/ui/locale.tsx`, `tests/state/vaultClearRetry.test.ts`,
+  `tests/ui/clearAllVault.test.tsx`): the copy of the slot and the copy of the
+  vault are kept apart, and a copy in the vault that could not be discarded is
+  tried again when the tab comes back into view, as the word on the first
+  screen promises. Before, the first *focus* set the state to "cleared" and
+  every later focus returned early, so the copy stayed in the browser for
+  good. The button *Clear all* stays where the user can reach it while the
+  browser holds a copy that could not be discarded, so a manual try is
+  possible.
 - **A Record Cannot Stop an Export With an Opacity Outside 0 … 1 (#86)**
   (`src/core/keptParse.ts`, `src/core/keptRecord.ts`, `src/core/color.ts`,
   `src/pdf/drawMarkups.ts`, `src/pdf/burn.ts`, `src/pdf/annotation.ts`,

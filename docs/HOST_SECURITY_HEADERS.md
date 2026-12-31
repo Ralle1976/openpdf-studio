@@ -82,9 +82,15 @@ server {
     }
 
     # Content-hashed static assets are immutable.
+    #
+    # NOTE: `location ^~ /assets/` wins over the regex worker location above,
+    # so the pdf.js worker's CSP must live here too, otherwise
+    # `/assets/pdf.worker*.mjs` is served without its worker CSP (#79).
     location ^~ /assets/ {
         include /etc/nginx/snippets/openpdf-security-headers.conf;
         add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'" always;
+        add_header X-Content-Type-Options "nosniff" always;
     }
 
     # Crawler files are served directly, never via SPA fallback.

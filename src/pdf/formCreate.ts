@@ -17,6 +17,7 @@ import type { PDFContext, PDFDocument, PDFPage } from '@cantoo/pdf-lib';
 
 import { radioBoxes, RADIO_DEFAULT_OPTIONS } from '../core/acroform';
 import type { FormValues } from '../core/acroform';
+import { ownFormValue } from '../core/formValues';
 import { displayedRect } from '../core/frame';
 import type { PageBox } from '../core/frame';
 import type { PlacedField, Rect } from '../core/types';
@@ -44,9 +45,10 @@ export function writePlacedFields(
   const form = output.getForm();
   for (const field of fields) {
     if (!isFiniteRect(field.rect)) continue;
-    const name = uniqueName(usedNames, field.name);
     const place = space === 'displayed' ? displayedRect(box, rotation, field.rect) : field.rect;
-    const initial = values[field.name] ?? field.defaultValue ?? '';
+    if (!isFiniteRect(place)) continue;
+    const name = uniqueName(usedNames, field.name);
+    const initial = ownFormValue(values, field.name) ?? field.defaultValue ?? '';
     switch (field.kind) {
       case 'text':
         writeTextField(form, field, name, place, page, initial);
@@ -220,9 +222,13 @@ function fieldsOf(output: PDFDocument): PDFArray {
   return fresh;
 }
 
-/** A rectangle whose every number is one a reader can be given. */
+/** A rectangle whose every number and corner sum is one a reader can be given. */
 function isFiniteRect(rect: Rect): boolean {
-  return [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite);
+  return (
+    [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) &&
+    Number.isFinite(rect.x + rect.width) &&
+    Number.isFinite(rect.y + rect.height)
+  );
 }
 
 function rectArray(context: PDFContext, values: readonly number[]): PDFArray {

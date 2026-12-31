@@ -16,8 +16,9 @@ import type { PDFFont, PDFImage, PDFPage } from '@cantoo/pdf-lib';
 import { burnLines, centredBaseline, lineHeight, textAnchor, textUp } from '../core/burn';
 import { clampOpacity, parseHexColor } from '../core/color';
 import type { FaceWeight } from '../core/faces';
-import { displayedRect, displayedToUser, userToDisplayed } from '../core/frame';
+import { displayedRect, displayedToUser, foldAngle, userToDisplayed } from '../core/frame';
 import type { PageBox } from '../core/frame';
+import { MAX_FONT_SIZE } from '../core/keptParse';
 import type { BurnLayer, Point, Rect } from '../core/types';
 import { corners, drawPolygon, drawStrokes } from './burnShapes';
 import { carriedFor, widthOfText } from './faces';
@@ -53,12 +54,19 @@ export function drawBurns(
 
   for (const layer of burns) {
     if (!isFiniteBurn(layer)) continue;
-    // The engine stops at an opacity outside 0 … 1: a layer is drawn with the nearest one.
+    // The engine stops at an opacity outside 0 … 1 or an angle whose conversion
+    // overflows into NaN: fold the angle and clamp the opacity before drawing.
     const opacity = clampOpacity(layer.opacity);
-    const burn = opacity === layer.opacity ? layer : { ...layer, opacity };
+    const safeAngle = foldAngle(layer.angle);
+    if (!Number.isFinite(safeAngle)) continue;
+    const burn =
+      opacity === layer.opacity && safeAngle === layer.angle
+        ? layer
+        : { ...layer, opacity, angle: safeAngle };
 
     const canonical = displayedRect(box, rotation, burn.rect);
-    const canonicalAngle = burn.angle - rotation;
+    if (!isFiniteRect(canonical)) continue;
+    const canonicalAngle = foldAngle(burn.angle - rotation);
     const angle = space === 'displayed' ? canonicalAngle : burn.angle;
 
     switch (burn.kind) {
@@ -104,6 +112,7 @@ export function drawBurns(
         const embeddedImage = burn.imageDataUrl ? images?.get(burn.imageDataUrl) : undefined;
         if (embeddedImage) {
           const origin = fromCanonical({ x: canonical.x, y: canonical.y });
+          if (!isFinitePoint(origin)) break;
           page.drawImage(embeddedImage, {
             x: origin.x,
             y: origin.y,
@@ -117,10 +126,12 @@ export function drawBurns(
             x: canonical.x + canonical.width / 2,
             y: canonical.y + canonical.height / 2,
           });
+          const size = Math.max(2, Math.min(canonical.width, canonical.height) * 0.35);
+          if (!isFinitePoint(center) || !Number.isFinite(size)) break;
           page.drawCircle({
             x: center.x,
             y: center.y,
-            size: Math.max(2, Math.min(canonical.width, canonical.height) * 0.35),
+            size,
             color: rgb(...parseHexColor(burn.color)),
             opacity: burn.opacity,
           });
@@ -130,13 +141,16 @@ export function drawBurns(
             y: canonical.y + canonical.height / 2,
           });
           const swapped = space === 'user' && (rotation === 90 || rotation === 270);
+          const xScale = Math.max(2, (swapped ? canonical.height : canonical.width) / 2 - 1);
+          const yScale = Math.max(2, (swapped ? canonical.width : canonical.height) / 2 - 1);
+          if (!isFinitePoint(center) || !Number.isFinite(xScale) || !Number.isFinite(yScale)) break;
           page.drawEllipse({
             x: center.x,
             y: center.y,
-            xScale: Math.max(2, (swapped ? canonical.height : canonical.width) / 2 - 1),
-            yScale: Math.max(2, (swapped ? canonical.width : canonical.height) / 2 - 1),
+            xScale,
+            yScale,
             borderColor: rgb(...parseHexColor(burn.color)),
-            borderWidth: Math.max(0.8, burn.strokeWidth ?? 2),
+            borderWidth: Math.max(0.8, Math.min(8, burn.strokeWidth ?? 2)),
             borderOpacity: burn.opacity,
           });
         } else if (burn.strokes.length > 0) {
@@ -175,15 +189,34 @@ export function drawBurns(
   }
 }
 
+function isFinitePoint(point: Point): boolean {
+  return Number.isFinite(point.x) && Number.isFinite(point.y);
+}
+
+function isFiniteRect(rect: Rect): boolean {
+  return (
+    Number.isFinite(rect.x) &&
+    Number.isFinite(rect.y) &&
+    Number.isFinite(rect.width) &&
+    Number.isFinite(rect.height) &&
+    Number.isFinite(rect.x + rect.width) &&
+    Number.isFinite(rect.y + rect.height)
+  );
+}
+
 /**
- * Whether every number a layer is placed by is one: its rectangle, its
- * angle, its font size, its opacity, the points of its strokes.
+ * Whether every number a layer is placed by is finite and its derived geometry
+ * stays within IEEE-754 bounds: its rectangle corners, its angle, its font
+ * size, its opacity, and the points of its strokes.
  *
  * Exported so that the export can report a layer it had to leave out.
  */
 export function isFiniteBurn(burn: BurnLayer): boolean {
-  const { x, y, width, height } = burn.rect;
-  const numbers = [x, y, width, height, burn.angle, burn.fontSize, burn.opacity];
+  if (!isFiniteRect(burn.rect)) return false;
+  if (!Number.isFinite(burn.fontSize) || burn.fontSize <= 0 || burn.fontSize > MAX_FONT_SIZE) {
+    return false;
+  }
+  const numbers = [burn.angle, burn.opacity, lineHeight(burn.fontSize)];
   if (burn.strokeWidth !== undefined) numbers.push(burn.strokeWidth);
   if (burn.aspectRatio !== undefined) numbers.push(burn.aspectRatio);
   for (const stroke of burn.strokes) {
@@ -201,14 +234,13 @@ function drawStyledStrokes(
   opacity: number,
 ): void {
   const path = strokes
-    .map((stroke) =>
-      stroke
-        .map((point, index) => {
-          const drawn = fromUser(point);
-          return `${index === 0 ? 'M' : 'L'} ${drawn.x.toFixed(3)} ${(-drawn.y).toFixed(3)}`;
-        })
-        .join(' '),
-    )
+    .map((stroke) => {
+      const mapped = stroke.map(fromUser);
+      if (!mapped.every(isFinitePoint)) return '';
+      return mapped
+        .map((drawn, index) => `${index === 0 ? 'M' : 'L'} ${drawn.x.toFixed(3)} ${(-drawn.y).toFixed(3)}`)
+        .join(' ');
+    })
     .filter((segment) => segment.length > 0)
     .join(' ');
 
@@ -254,23 +286,26 @@ function drawText(
   fallbackFont?: PDFFont,
 ): void {
   const lines = burnLines(burn.text);
-  if (lines.length === 0) return;
+  if (lines.length === 0 || !isFinitePoint(anchor)) return;
 
-  const up = textUp(angle);
+  const safeAngle = foldAngle(angle);
+  const up = textUp(safeAngle);
   const step = lineHeight(burn.fontSize);
+  if (!Number.isFinite(safeAngle) || !isFinitePoint(up) || !Number.isFinite(step)) return;
   const color = parseHexColor(burn.color);
 
   lines.forEach((line, index) => {
     if (line.length === 0) return;
     const x = anchor.x - index * step * up.x;
     const y = anchor.y - index * step * up.y;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const carried = carriedFor(line, fonts, weight);
     if (carried?.shaper) {
       drawShaped(page, carried.shaper, line, {
         x,
         y,
         size: burn.fontSize,
-        angle,
+        angle: safeAngle,
         color,
         opacity: burn.opacity,
       });
@@ -282,7 +317,7 @@ function drawText(
       size: burn.fontSize,
       font: carried?.font ?? fallbackFont ?? fonts[weight],
       color: rgb(...color),
-      rotate: degrees(angle),
+      rotate: degrees(safeAngle),
       opacity: burn.opacity,
     });
   });
@@ -307,12 +342,14 @@ function drawCentred(
   weight: FaceWeight,
 ): void {
   const lines = burnLines(burn.text);
-  if (lines.length === 0) return;
+  if (lines.length === 0 || !isFiniteRect(area)) return;
 
   const width = widthOfText(lines[0] ?? '', fonts, weight, burn.fontSize);
+  if (!Number.isFinite(width)) return;
   const anchor = fromCanonical(
     centredBaseline(area, canonicalAngle, width, burn.fontSize, lines.length),
   );
+  if (!isFinitePoint(anchor)) return;
 
   drawText(page, { ...burn, text: lines.join('\n') }, anchor, angle, fonts, weight);
 }

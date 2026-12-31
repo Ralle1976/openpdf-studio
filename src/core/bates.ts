@@ -156,6 +156,10 @@ export function batesPlacement(
   };
 }
 
+/** The smallest and the largest text size for Bates stamps, in points. */
+export const BATES_MIN_SIZE = 4;
+export const BATES_MAX_SIZE = 200;
+
 /**
  * A configuration with the digits and the sizes inside their bounds.
  */
@@ -163,10 +167,15 @@ export function normalizeBates(config: BatesConfig): BatesConfig {
   return {
     ...config,
     digits: clampDigits(config.digits),
-    start: Math.max(0, Math.trunc(config.start)),
-    fontSize: Math.max(4, config.fontSize),
-    footerSize: Math.max(4, config.footerSize),
+    start: Number.isFinite(config.start) ? Math.max(0, Math.trunc(config.start)) : DEFAULT_BATES.start,
+    fontSize: clampSize(config.fontSize, DEFAULT_BATES.fontSize),
+    footerSize: clampSize(config.footerSize, DEFAULT_BATES.footerSize),
   };
+}
+
+function clampSize(size: number, fallback: number): number {
+  if (!Number.isFinite(size)) return fallback;
+  return Math.min(BATES_MAX_SIZE, Math.max(BATES_MIN_SIZE, size));
 }
 
 function clampDigits(digits: number): number {

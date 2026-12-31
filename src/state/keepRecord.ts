@@ -10,6 +10,7 @@ import type { OutlineEntry } from '../core/outline';
 import { ENGLISH_KEEP_WORDS, KEPT_VERSION, keepReason } from '../core/keep';
 import type { KeptDocument, KeptNotice, KeptSession, KeepWords } from '../core/keep';
 import { sanitizeDocumentName } from '../core/keptRecord';
+import { cloneFormValues } from '../core/formValues';
 import { copyEntry, snapshot } from './document';
 import type { OpenedDocument } from './opening';
 import { activeDocument, isDirty } from './selectors';
@@ -149,7 +150,7 @@ export function applyKeptWork(doc: DocumentState, kept: KeptDocument): DocumentS
     selection: [],
     anchor: null,
     active: Math.min(Math.max(kept.active, 0), kept.order.length - 1),
-    formValues: { ...kept.formValues },
+    formValues: cloneFormValues(kept.formValues),
     ...(kept.formTabOrder ? { formTabOrder: [...kept.formTabOrder] } : {}),
     metadata: { ...kept.metadata },
     stripMetadata: kept.stripMetadata,

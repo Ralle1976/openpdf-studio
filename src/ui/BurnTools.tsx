@@ -10,6 +10,7 @@ import {
   TextTypeIcon,
 } from './icons';
 import { useLocale, useWords } from './locale';
+import { NumberField } from './NumberField';
 import { fillWords } from './words';
 import type { BurnKind, Tool } from '../core/types';
 
@@ -113,18 +114,15 @@ export function BurnTools({
           />
         </label>
 
-        <label className="inspector__field">
-          <span className="label">{t('Size (pt)')}</span>
-          <input
-            type="number"
-            className="input"
-            aria-label={t('Font size in points')}
-            min={6}
-            max={144}
-            value={fontSize}
-            onChange={(event) => onFontSize(Number(event.target.value) || 12)}
-          />
-        </label>
+        <NumberField
+          className="inspector__field"
+          label={t('Size (pt)')}
+          ariaLabel={t('Font size in points')}
+          min={6}
+          max={144}
+          value={fontSize}
+          onChange={onFontSize}
+        />
       </div>
 
       <div className="swatches" role="group" aria-label={t('Ink colour')}>

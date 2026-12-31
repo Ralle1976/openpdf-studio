@@ -28,6 +28,7 @@ import { pageCopier } from './copyPage';
 import type { BurnFonts } from './faces';
 import { PdfError } from './document';
 import { orderLosses } from '../core/exportLoss';
+import { cloneFormValues } from '../core/formValues';
 import { exportLosses } from './exportLoss';
 import { unicodeGate } from './unicodeGate';
 import { writeCrop } from './pageCrop';
@@ -509,12 +510,22 @@ export async function exportPdf(
   const hiddenFields = hiddenFieldNames(forms, pages);
 
   for (const [docId, form] of forms) {
-    const values = { ...(options.formValues?.[docId] ?? {}) };
+    // The values are copied onto an object that inherits nothing: a field
+    // named `__proto__` would set the prototype of a plain object instead of
+    // its own value, and the redacted value would reach the file.
+    const values = cloneFormValues(options.formValues?.[docId]);
     // The value of a field whose widget lies under a box is not written: what
     // the box hides cannot be read from the file, and the value of a field is
     // written into it twice - in the form and in the look of the widget.
     const hidden = hiddenFields.get(docId);
-    for (const name of hidden ?? []) values[name] = '';
+    for (const name of hidden ?? []) {
+      Object.defineProperty(values, name, {
+        value: '',
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
     // A field the workbench cannot render is marked for the reader; the export
     // itself is not held up by it.
     const omitOptions = hidden ? new Set(hidden) : undefined;

@@ -8,6 +8,7 @@ import type { PDFDocument, PDFImage, PDFPage } from '@cantoo/pdf-lib';
 
 import { displayedToUser } from '../core/frame';
 import type { PageBox } from '../core/frame';
+import { decodeBase64ImageDataUrl } from '../core/imageDataUrl';
 import type { BurnLayer } from '../core/types';
 import type { BurnSpace } from './burn';
 import type { BurnFonts } from './faces';
@@ -17,52 +18,12 @@ export interface ParsedImageDataUrl {
   bytes: Uint8Array;
 }
 
-const DATA_URL_RE = /^data:image\/(png|jpe?g);base64,([A-Za-z0-9+/=]+)$/i;
-
 /**
  * Decodes a base64 PNG or JPEG data URL into raw image bytes without network
  * or `fetch` calls so export stays strictly offline and synchronous-safe.
  */
 export function parseImageDataUrl(dataUrl: string): ParsedImageDataUrl | null {
-  const match = DATA_URL_RE.exec(dataUrl.trim());
-  if (!match) return null;
-
-  const rawFormat = match[1]!.toLowerCase();
-  const format: 'png' | 'jpeg' = rawFormat === 'png' ? 'png' : 'jpeg';
-  const base64 = match[2]!;
-
-  try {
-    if (typeof atob === 'function') {
-      const binary = atob(base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i += 1) {
-        bytes[i] = binary.charCodeAt(i);
-      }
-      return { format, bytes };
-    }
-    return { format, bytes: decodeBase64(base64) };
-  } catch {
-    return null;
-  }
-}
-
-const B64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-
-function decodeBase64(input: string): Uint8Array {
-  const clean = input.replace(/=+$/, '');
-  const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
-  let ptr = 0;
-  for (let i = 0; i < clean.length; i += 4) {
-    const a = B64_ALPHABET.indexOf(clean[i] ?? '');
-    const b = B64_ALPHABET.indexOf(clean[i + 1] ?? '');
-    const c = B64_ALPHABET.indexOf(clean[i + 2] ?? '');
-    const d = B64_ALPHABET.indexOf(clean[i + 3] ?? '');
-    if (a < 0 || b < 0) throw new Error('Invalid base64');
-    out[ptr++] = (a << 2) | (b >> 4);
-    if (c >= 0) out[ptr++] = ((b & 15) << 4) | (c >> 2);
-    if (d >= 0) out[ptr++] = ((c & 3) << 6) | d;
-  }
-  return out.subarray(0, ptr);
+  return decodeBase64ImageDataUrl(dataUrl);
 }
 
 /**
@@ -145,11 +106,17 @@ export async function embedBurnImages(
     const parsed = parseImageDataUrl(sourceUrl);
     if (!parsed) continue;
 
-    const embedded =
-      parsed.format === 'png'
-        ? await output.embedPng(parsed.bytes)
-        : await output.embedJpg(parsed.bytes);
-    map.set(burn.imageDataUrl, embedded);
+    // A corrupt or truncated raster payload must never abort the export of the
+    // whole document: skip the broken image and let the layer degrade cleanly.
+    try {
+      const embedded =
+        parsed.format === 'png'
+          ? await output.embedPng(parsed.bytes)
+          : await output.embedJpg(parsed.bytes);
+      map.set(burn.imageDataUrl, embedded);
+    } catch {
+      continue;
+    }
   }
 
   return map;

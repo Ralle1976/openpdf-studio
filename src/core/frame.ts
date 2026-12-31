@@ -24,10 +24,21 @@ export interface PageBox {
 }
 
 /**
+ * Folds any finite degree angle into the open interval `(-360, 360)` so
+ * multiplying by `Math.PI` can never overflow to `Infinity` and turn
+ * `Math.cos` / `Math.sin` into `NaN`.
+ */
+export function foldAngle(degrees: number): number {
+  if (!Number.isFinite(degrees)) return Number.NaN;
+  const wrapped = degrees % 360;
+  return wrapped === 0 ? 0 : wrapped;
+}
+
+/**
  * Rotates a vector counter-clockwise around the origin.
  */
 export function rotateVector(point: Point, degrees: number): Point {
-  const radians = (degrees * Math.PI) / 180;
+  const radians = (foldAngle(degrees) * Math.PI) / 180;
   const cos = Math.cos(radians);
   const sin = Math.sin(radians);
   return {

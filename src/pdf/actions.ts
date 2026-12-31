@@ -94,21 +94,27 @@ function isUnsafe(context: PDFContext, action: PDFDict): boolean {
 }
 
 /**
- * Whether a dictionary runs a script or starts a program itself.
+ * Whether an action starts a program or runs a script.
+ *
+ * Only a jump within the document (`/GoTo`) and a link to an allowlisted
+ * address (`/URI`) survive the export. Every other subtype — `/Launch`,
+ * `/JavaScript`, `/SubmitForm`, `/ImportData`, `/ResetForm`, `/Sound`,
+ * `/Movie`, `/Rendition`, `/Named` and anything without a recognised type —
+ * is unsafe and is stripped.
  */
 function isScriptAction(context: PDFContext, action: PDFDict): boolean {
   if (action.has(SCRIPT)) return true;
 
   const subtype = resolve(context, action.get(SUBTYPE));
-  if (!(subtype instanceof PDFName)) return false;
+  if (!(subtype instanceof PDFName)) return true;
   const name = subtype.asString();
-  if (name === '/Launch' || name === '/JavaScript') return true;
-  if (name !== '/URI') return false;
+  if (name === '/GoTo') return false;
+  if (name !== '/URI') return true;
 
   const address = resolve(context, action.get(URI));
   return address instanceof PDFString || address instanceof PDFHexString
     ? isScriptAddress(address.decodeText())
-    : false;
+    : true;
 }
 
 /**

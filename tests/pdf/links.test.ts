@@ -51,7 +51,7 @@ describe('pageLinks scheme allowlist', () => {
 
   it('sanitizeLinkUrl rejects control chars, relative paths, and non-allowlisted schemes', () => {
     expect(sanitizeLinkUrl('https://example.org')).toBe('https://example.org');
-    expect(sanitizeLinkUrl('  mailto:a@b.de  ')).toBe('mailto:a@b.de');
+    expect(sanitizeLinkUrl('  mailto:a@example.org  ')).toBe('mailto:a@example.org');
     expect(sanitizeLinkUrl('javascript:void(0)')).toBeNull();
     expect(sanitizeLinkUrl('data:image/svg+xml,<svg/>')).toBeNull();
     expect(sanitizeLinkUrl('vbscript:1')).toBeNull();
