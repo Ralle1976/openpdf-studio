@@ -112,19 +112,31 @@ No layout of the ribbon, the sheet or the inspector broke in a frame.
 
 ### The live target
 
-`npm run live:smoke -- https://openpdf.ralle1976.cloud/`:
+The batch found the target without the videos: the smoke named every file
+with a `404` and ended `12 of 13 checks are green` — the twelve other checks
+green, the academy the one that failed.
+
+The follow-up put them there. The twelve files stand in a folder of their own
+beside the releases of the preview, the `location /videos/` of the host
+serves that folder with an `alias` — the way `docs/RELEASE_CHECKLIST.md`
+names now —, the bundle of the merged tree went into a release of its own
+(`build-meta.json` reads `sha 4cd7210`) and `current` points at it. Every
+head request answers `200` with `video/webm` or `video/mp4` and the length of
+the file. The smoke after the deploy, with `--expect-this-build`:
 
 ```text
-  FAILED  every video of the academy is served as a video, in both of its containers
-          videos/01-einstieg-seiten-organisieren.webm answered 404. videos/01-einstieg-seiten-organisieren.mp4 answered 404. …
-          … videos/06-export-pdfa-und-datenschutz.webm answered 404. videos/06-export-pdfa-und-datenschutz.mp4 answered 404.
-12 of 13 checks are green.                                                          exit 1
+  ok      every video of the academy is served as a video, in both of its containers
+  …
+the target carries assets/index-CNcQ7WPR.js; this tree builds assets/index-CNcQ7WPR.js.
+the target carries the build of this tree.
+
+13 of 13 checks are green.
 ```
 
-All twelve files are named. The other twelve checks are green, and the target
-is stale against this tree. The videos are not on the target: putting them
-there is the act of the owner named in `docs/RELEASE_CHECKLIST.md`, and the
-smoke is the check after it.
+One note on the way: the first bundle this desk made carried the build
+number of its environment instead of the commit, so the artefact that went
+to the target was built from the commit itself, and the smoke compares the
+build of this tree against the one the target carries.
 
 ### The gates
 
@@ -135,15 +147,10 @@ smoke is the check after it.
 
 ## What is open
 
-The batch closes with all six videos produced and stamped. Two things were
-left to the follow-up on the desk of the owner, and both happen there:
+The batch closes with all six videos produced, stamped and on the target, and
+the target carries the build of the merged tree. One thing stays open, and it
+is not a matter of this tree:
 
-- The videos on the target: the twelve files under `public/videos/` — every
-  video of the manifest as `.webm` and as `.mp4` — go beside the bundle of the
-  merged tree, as `docs/RELEASE_CHECKLIST.md` names it. They are not in the
-  tree and no workflow ships them, so they are put there by hand, and
-  `npm run live:smoke -- <address> --expect-this-build` is green only after
-  the twelve files stand there.
 - The wiki of the project on GitHub has no page yet: GitHub holds no wiki
   repository for it (`Repository not found`), and the pages of `docs/wiki/`
   are not on GitHub. The first page is written once by hand, at
