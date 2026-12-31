@@ -112,6 +112,43 @@ clone:
 git config core.hooksPath .githooks
 ```
 
+## The videos of the academy
+
+The six walkthroughs of the help centre are made from
+`docs/help-manifest.json`: the narration of a video, the sources it watches
+and the scenario `scripts/video-scenarios.py` walks in a browser. The videos
+are not in the tree — they are put on the live target and on the release by
+hand — and `docs/help-sync-state.json` keeps the digest of the sources and of
+the narration each one was made from. `npm run docs:check-drift` says which
+videos are stale against the tree.
+
+A production needs Python 3 with `av`, `imageio-ffmpeg`, `google-genai` and
+`playwright`, ffmpeg on the path, and a built bundle:
+
+```bash
+pip install av imageio-ffmpeg google-genai playwright && playwright install chromium
+npm run build
+npm run videos:rehearse                              # every scenario, without a take
+npm run videos:refresh-stale -- --voice-from <tag>   # the stale videos
+npm run live:smoke -- <address>                      # after the videos were put on the target
+```
+
+`npm run videos:rehearse` is the gate before a recording: it walks every
+scenario against the built bundle and ends with the code 1 on a step the
+narration speaks about that did not happen, naming the step. A scenario does
+not leave a step out in silence — `step()` writes the step down — and the
+producer stamps a video only when its scenario took every step: a video with
+a step that did not happen is written, named and not stamped, so the guard
+stays red for it.
+
+The voice of a video is a request to the TTS API, and a video that is made
+again for a changed source keeps its track when the narration is the same.
+`--voice-from <tag>` takes the track from the assets of the release `<tag>`
+for every video whose stamp in that release names the digest of the narration
+of today, and the studio voice speaks the others; `GEMINI_API_KEY` is needed
+for those alone. A video without a track does not keep the others from
+theirs: the run names it, goes on and ends with the code 1.
+
 ## House rules of the code
 
 - The core layer knows neither a canvas nor a PDF file, so it stays unit-testable without a DOM.

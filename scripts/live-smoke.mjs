@@ -7,16 +7,17 @@
  * target the way a buyer does, checks its live HTTP security headers (HSTS,
  * nosniff, referrer policy, clickjacking CSP, worker CSP on both workers,
  * caching and HTTP->HTTPS redirect), opens a generated document in it, writes
- * the document back out and reads it, and asks what the page asked of the
- * network. Last it names the build the target carries beside the build this
- * tree makes: a target on an older tree is said to be stale, and not live.
+ * the document back out and reads it, asks what the page asked of the
+ * network, and asks for every video of the academy as a player would. Last it
+ * names the build the target carries beside the build this tree makes: a
+ * target on an older tree is said to be stale, and not live.
  *
  * The script changes nothing on the target (GET and HEAD only). It takes the
  * address of the target as its argument; `--expect-this-build` makes a target
  * that carries another build fail the run — the check for after a bundle was
  * put there.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -41,6 +42,30 @@ export function entryOf(bundles) {
 export function extractReaderWorkerPath(bundleJs) {
   const match = bundleJs.match(/assets\/pdf\.worker[^"'\s`)]+\.m?js/);
   return match ? match[0] : null;
+}
+
+/** The files of the videos the manifest names, each in both of its containers. */
+export function videosOf(manifest) {
+  const plain = /^[A-Za-z0-9_-]+$/;
+  return (manifest.videos ?? []).flatMap((video) => {
+    if (!plain.test(video?.id ?? '') || !plain.test(video?.slug ?? '')) return [];
+    return ['webm', 'mp4'].map((type) => `videos/${video.id}-${video.slug}.${type}`);
+  });
+}
+
+/**
+ * Asserts that a video of the academy is served as a video with a body of its own.
+ */
+export function assertVideoServed(name, status, contentType, contentLength) {
+  if (status !== 200) throw new Error(`${name} answered ${status}.`);
+  const type = (contentType ?? '').split(';')[0].trim().toLowerCase();
+  if (!type.startsWith('video/')) {
+    throw new Error(`${name} is served as ${contentType ?? 'no content type'}, not as a video.`);
+  }
+  const length = Number(contentLength);
+  if (contentLength === null || !Number.isFinite(length) || length <= 0) {
+    throw new Error(`${name} is answered with Content-Length ${contentLength ?? 'none'}.`);
+  }
 }
 
 function getHeader(headers, name) {
@@ -259,6 +284,25 @@ async function main() {
     if (origin !== canonicalOrigin()) {
       throw new Error(`the file names pages on ${origin}, the page stands on ${canonicalOrigin()}.`);
     }
+  });
+
+  // The videos are put on the target by hand, apart from the bundle. A server
+  // that falls back to the page answers the page for a missing one, and the
+  // academy then shows the workbench where a walkthrough should be.
+  await report.check('every video of the academy is served as a video, in both of its containers', async () => {
+    const manifest = JSON.parse(readFileSync(new URL('../docs/help-manifest.json', import.meta.url), 'utf8'));
+    const names = videosOf(manifest);
+    if (names.length === 0) throw new Error('the manifest names no video.');
+    const failed = [];
+    for (const name of names) {
+      const response = await fetch(new URL(name, address), { method: 'HEAD' });
+      try {
+        assertVideoServed(name, response.status, response.headers.get('content-type'), response.headers.get('content-length'));
+      } catch (error) {
+        failed.push(error.message);
+      }
+    }
+    if (failed.length > 0) throw new Error(failed.join(' '));
   });
 
   const browser = await chromium.launch({ headless: true, args: [...SILENT] });

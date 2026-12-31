@@ -5,21 +5,21 @@
   "videos": {
     "01": {
       "slug": "einstieg-seiten-organisieren",
-      "sourceHash": "81d37bb2d648fa827f6b0b17d624375f4c05a00f638628cdc267b1292c708c95",
+      "sourceHash": "b9b2dd344c28313c89a963f5adb9c1543d8fc26cf7714fef2a40abcc33234e1d",
       "narrationHash": "633f18cc1e278cb593ded2c4414da0055732ebec5653ee7f559c69dcdff5c867",
-      "producedAt": "2026-12-14T21:48:11.063Z"
+      "producedAt": "2026-12-31T18:31:42.449Z"
     },
     "02": {
       "slug": "text-editieren-und-stempel",
-      "sourceHash": "d30cbe26329104fea283c7747bd9b1dc0ef51f13cca831d018860bdeafee55fa",
+      "sourceHash": "ac1acb13f717f5348bfc3a2a235ac599f3d4df72d57b9bfdb21f64d31bb2caba",
       "narrationHash": "ee438c120f5cc40dc170a2bdbafe6b6a6e2461750bee809ccb68388a037fa041",
-      "producedAt": "2026-12-14T21:52:20.046Z"
+      "producedAt": "2026-12-31T18:32:52.750Z"
     },
     "03": {
       "slug": "acroform-und-lesezeichen",
-      "sourceHash": "1fb4db6b95a434c0251e16d59020c2b1fb073983c6e29d75f0b2dddd46ebfc87",
+      "sourceHash": "8f3aae0d9143012d1fecc306985e9773cfddd5d2e4a1e073dc351cafce4c32e0",
       "narrationHash": "088e2286b4ac52f31ca332595df6ddd70a17bde0387b67d660048be5ded4c66b",
-      "producedAt": "2026-12-14T22:06:39.384Z"
+      "producedAt": "2026-12-31T18:33:55.265Z"
     },
     "04": {
       "slug": "zeichnen-messen-und-vergleich",
@@ -29,16 +29,16 @@
     },
     "05": {
       "slug": "ocr-und-echte-schwaerzung",
-      "sourceHash": "623ad32bef469647fafd9329bd22bb600f1eb200da70334affbde7694b9b1a98",
+      "sourceHash": "d99c9a4184277984a09928000b082ecf7b71e9a8c36aeecd5d1422734d6df414",
       "narrationHash": "c08f0eede4460ea39209bbca73b4f21c344ccc29c228496fec2dd88ac6172a33",
-      "producedAt": "2026-12-14T22:01:06.657Z"
+      "producedAt": "2026-12-31T18:34:57.058Z"
     },
     "06": {
       "slug": "export-pdfa-und-datenschutz",
-      "sourceHash": "8a26a7d0c28de78a1ef23ad139df5a578d971ebce1760ce88b4185d47133204b",
+      "sourceHash": "b4d9a2d49bca362b8b7e8f7eeec134766789f4cff17d758f40e0c430e0bf89a2",
       "narrationHash": "b392bff9c5a3908e832f53dd5e05c7ccff0babf2b0e67eda338cee518a4c004c",
-      "producedAt": "2026-12-14T22:03:26.818Z"
+      "producedAt": "2026-12-31T18:35:45.960Z"
     }
   },
-  "docsUpdatedAt": "2026-12-30T16:25:43.485Z"
+  "docsUpdatedAt": "2026-12-31T18:39:22.901Z"
 }

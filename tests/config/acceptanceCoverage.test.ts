@@ -24,7 +24,9 @@ const TESTS = join(ROOT, 'tests');
  *
  * AT-H08 belongs to that tier as well: it is proven by running the visual
  * proof twice and finding the tree unchanged. So is AT-V05: the privacy
- * probe proves that a proof run sends every request to the origin.
+ * probe proves that a proof run sends every request to the origin. So is
+ * AT-H23: the rehearsal and a production of the videos are runs of the
+ * scenarios in a browser, against a built bundle.
  */
 const PROVEN_BY_GATE = [
   'AT-H01',
@@ -35,6 +37,7 @@ const PROVEN_BY_GATE = [
   'AT-H06',
   'AT-H07',
   'AT-H08',
+  'AT-H23',
   'AT-V05',
 ];
 
