@@ -1,4 +1,15 @@
 import { PDFDocument, PDFObjectCopier, PDFPage } from '@cantoo/pdf-lib';
+import type { PDFObject } from '@cantoo/pdf-lib';
+
+export interface PageCopier {
+  (from: PDFDocument, at: number): Promise<PDFPage>;
+  /**
+   * Maps a source object from `from` to its copied counterpart in `output`.
+   * Returns `null` when `from` was copied directly but `obj` was not referenced,
+   * or `undefined` when `from` was not copied directly (e.g. cut via scratch doc).
+   */
+  mappedObject(from: PDFDocument, obj: PDFObject): PDFObject | null | undefined;
+}
 
 /**
  * One copier per source document, used for every slot of the rail — the
@@ -9,9 +20,9 @@ import { PDFDocument, PDFObjectCopier, PDFPage } from '@cantoo/pdf-lib';
  * two independent sheets: the ink of one stands on its own, and no burn of
  * the first reaches the twin.
  */
-export function pageCopier(output: PDFDocument) {
+export function pageCopier(output: PDFDocument): PageCopier {
   const copiers = new Map<PDFDocument, PDFObjectCopier>();
-  return async (from: PDFDocument, at: number): Promise<PDFPage> => {
+  const copy = (async (from: PDFDocument, at: number): Promise<PDFPage> => {
     let copier = copiers.get(from);
     if (!copier) {
       copier = PDFObjectCopier.for(from.context, output.context);
@@ -19,5 +30,14 @@ export function pageCopier(output: PDFDocument) {
     }
     const node = copier.copy(from.getPages()[at]!.node);
     return PDFPage.of(node, output.context.register(node), output);
+  }) as PageCopier;
+
+  copy.mappedObject = (from: PDFDocument, obj: PDFObject): PDFObject | null | undefined => {
+    const copier = copiers.get(from);
+    if (!copier) return undefined;
+    const map = (copier as unknown as { traversedObjects?: Map<PDFObject, PDFObject> }).traversedObjects;
+    return map?.get(obj) ?? null;
   };
+
+  return copy;
 }

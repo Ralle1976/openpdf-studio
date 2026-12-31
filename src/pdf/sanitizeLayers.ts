@@ -1,18 +1,19 @@
 /**
  * Optional-content (layer) sanitization for exported PDFs.
  *
- * Evaluates OCGs and OCMDs (including `/P` visibility policies and `/VE`
- * expressions, failing closed on malformed entries), strips hidden marked-
- * content blocks and hidden Image XObject draws from page and Form XObject
- * streams in linear O((V+E)*(K+1)) time across shared Form DAGs, and removes
- * hidden `/OC` annotations along with dependent popups and form widgets.
+ * Evaluates OCGs and OCMDs (including `/Usage` states, `/P` policies, `/VE`
+ * expressions, and ref-based OCG identity), strips hidden marked-content blocks
+ * and hidden Image XObject draws from page, Form XObject, annotation `/AP`,
+ * Tiling Pattern (`/PatternType 1`), and `/ExtGState /SMask /G` streams in
+ * linear O((V+E)*(K+1)) time, and removes hidden `/OC` annotations.
  */
-import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef, PDFStream } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream } from '@cantoo/pdf-lib';
 import type { PDFContext, PDFDocument, PDFObject } from '@cantoo/pdf-lib';
 
 import { readOperators } from './contentStream';
 import { PdfError } from './document';
-import { hiddenNamesOf, isHiddenOcObject } from './optionalContent';
+import { collectHiddenOcgs, isHiddenOcObject } from './optionalContent';
+import type { HiddenOcgs, OcObjectMapper } from './optionalContent';
 import { installStream, rebuilt, rebuiltDict, streamBytes } from './redactPatch';
 import type { BlankSpan } from './redactPatch';
 import type { PdfSource } from './exportTypes';
@@ -30,17 +31,42 @@ function subtypeNameOf(context: PDFContext, dict: PDFDict): string | null {
   return resolved instanceof PDFName ? resolved.decodeText() : null;
 }
 
+function isTilingPattern(context: PDFContext, dict: PDFDict): boolean {
+  const raw = dict.get(PDFName.of('PatternType'));
+  const resolved = raw instanceof PDFRef ? context.lookup(raw) : raw;
+  return resolved instanceof PDFNumber && resolved.asNumber() === 1;
+}
+
+function keyNamesOf(dict: PDFDict): Set<string> {
+  const keys = new Set<string>();
+  for (const [key] of dict.entries()) keys.add(key.decodeText());
+  return keys;
+}
+
+function lookupStream(context: PDFContext, raw: PDFObject | undefined): PDFStream | undefined {
+  const obj = raw && raw instanceof PDFRef ? context.lookup(raw) : raw;
+  return obj instanceof PDFStream ? obj : undefined;
+}
+
+function lookupDict(context: PDFContext, raw: PDFObject | undefined): PDFDict | undefined {
+  const obj = raw && raw instanceof PDFRef ? context.lookup(raw) : raw;
+  return obj instanceof PDFDict ? obj : undefined;
+}
+
+function lookupArray(context: PDFContext, raw: PDFObject | undefined): PDFArray | undefined {
+  const obj = raw && raw instanceof PDFRef ? context.lookup(raw) : raw;
+  return obj instanceof PDFArray ? obj : undefined;
+}
+
 function hiddenPropertyNames(
   context: PDFContext,
   dict: PDFDict | undefined,
-  hiddenNames: ReadonlySet<string>,
+  hidden: HiddenOcgs,
 ): Set<string> {
   const propKeys = new Set<string>();
   if (!dict) return propKeys;
   for (const [key, val] of dict.entries()) {
-    if (isHiddenOcObject(context, val, hiddenNames)) {
-      propKeys.add(key.decodeText());
-    }
+    if (isHiddenOcObject(context, val, hidden)) propKeys.add(key.decodeText());
   }
   return propKeys;
 }
@@ -127,18 +153,18 @@ function stripHiddenLayerSpans(
 function collectHiddenImages(
   context: PDFContext,
   xobjects: PDFDict | undefined,
-  hiddenNames: ReadonlySet<string>,
+  hidden: HiddenOcgs,
   hiddenImageStreams: Set<PDFStream>,
   pendingDeletes: Array<[PDFDict, PDFName]>,
 ): Set<string> {
   const hiddenKeys = new Set<string>();
   if (!xobjects) return hiddenKeys;
   for (const [xobjKey, raw] of xobjects.entries()) {
-    const xobj = raw instanceof PDFStream ? raw : context.lookupMaybe(raw, PDFStream);
+    const xobj = lookupStream(context, raw);
     if (!xobj || subtypeNameOf(context, xobj.dict) !== 'Image') continue;
     if (
       hiddenImageStreams.has(xobj) ||
-      isHiddenOcObject(context, xobj.dict.get(PDFName.of('OC')), hiddenNames)
+      isHiddenOcObject(context, xobj.dict.get(PDFName.of('OC')), hidden)
     ) {
       hiddenImageStreams.add(xobj);
       hiddenKeys.add(xobjKey.decodeText());
@@ -162,10 +188,10 @@ function pruneRefsFromFields(
       removedAny = true;
       continue;
     }
-    const field = context.lookupMaybe(raw, PDFDict);
+    const field = lookupDict(context, raw);
     if (!field || seen.has(field)) continue;
     seen.add(field);
-    const kids = field.lookupMaybe(PDFName.of('Kids'), PDFArray);
+    const kids = lookupArray(context, field.get(PDFName.of('Kids')));
     if (!kids) continue;
     const childRemoved = pruneRefsFromFields(context, kids, taken, seen);
     if (childRemoved && kids.size() === 0) {
@@ -177,18 +203,18 @@ function pruneRefsFromFields(
   return removedAny;
 }
 
-function stripOcAnnotations(output: PDFDocument, hiddenNames: ReadonlySet<string>): number {
+function stripOcAnnotations(output: PDFDocument, hidden: HiddenOcgs): number {
   const context = output.context;
   const takenRefs = new Set<PDFRef>();
   const hiddenDirect = new Set<PDFDict>();
 
   for (const page of output.getPages()) {
-    const annots = page.node.lookupMaybe(PDFName.of('Annots'), PDFArray);
+    const annots = lookupArray(context, page.node.get(PDFName.of('Annots')));
     if (!annots) continue;
     for (let i = 0; i < annots.size(); i += 1) {
       const raw = annots.get(i);
-      const dict = raw instanceof PDFDict ? raw : context.lookupMaybe(raw, PDFDict);
-      if (!dict || !isHiddenOcObject(context, dict.get(PDFName.of('OC')), hiddenNames)) continue;
+      const dict = lookupDict(context, raw);
+      if (!dict || !isHiddenOcObject(context, dict.get(PDFName.of('OC')), hidden)) continue;
       if (raw instanceof PDFRef) takenRefs.add(raw);
       else hiddenDirect.add(dict);
     }
@@ -196,14 +222,13 @@ function stripOcAnnotations(output: PDFDocument, hiddenNames: ReadonlySet<string
 
   if (takenRefs.size === 0 && hiddenDirect.size === 0) return 0;
 
-  // Popups whose parent annotation was stripped carry nothing on their own.
   if (takenRefs.size > 0) {
     for (const page of output.getPages()) {
-      const annots = page.node.lookupMaybe(PDFName.of('Annots'), PDFArray);
+      const annots = lookupArray(context, page.node.get(PDFName.of('Annots')));
       if (!annots) continue;
       for (let i = 0; i < annots.size(); i += 1) {
         const raw = annots.get(i);
-        const dict = raw instanceof PDFDict ? raw : context.lookupMaybe(raw, PDFDict);
+        const dict = lookupDict(context, raw);
         if (!dict || subtypeNameOf(context, dict) !== 'Popup') continue;
         const parent = dict.get(PDFName.of('Parent'));
         if (parent instanceof PDFRef && takenRefs.has(parent)) {
@@ -216,13 +241,13 @@ function stripOcAnnotations(output: PDFDocument, hiddenNames: ReadonlySet<string
 
   let removed = 0;
   for (const page of output.getPages()) {
-    const annots = page.node.lookupMaybe(PDFName.of('Annots'), PDFArray);
+    const annots = lookupArray(context, page.node.get(PDFName.of('Annots')));
     if (!annots) continue;
     const kept: PDFObject[] = [];
     let changed = false;
     for (let i = 0; i < annots.size(); i += 1) {
       const raw = annots.get(i);
-      const dict = raw instanceof PDFDict ? raw : context.lookupMaybe(raw, PDFDict);
+      const dict = lookupDict(context, raw);
       const drop =
         (raw instanceof PDFRef && takenRefs.has(raw)) || (dict !== undefined && hiddenDirect.has(dict));
       if (drop) {
@@ -245,8 +270,8 @@ function stripOcAnnotations(output: PDFDocument, hiddenNames: ReadonlySet<string
   }
 
   if (takenRefs.size > 0) {
-    const acro = output.catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict);
-    const fields = acro?.lookupMaybe(PDFName.of('Fields'), PDFArray);
+    const acro = lookupDict(context, output.catalog.get(PDFName.of('AcroForm')));
+    const fields = lookupArray(context, acro?.get(PDFName.of('Fields')));
     if (fields) pruneRefsFromFields(context, fields, takenRefs, new Set());
     for (const ref of takenRefs) context.delete(ref);
   }
@@ -257,46 +282,80 @@ function stripOcAnnotations(output: PDFDocument, hiddenNames: ReadonlySet<string
 export function stripHiddenLayersFromDoc(
   output: PDFDocument,
   sources: readonly PdfSource[],
+  mapObject?: OcObjectMapper,
 ): HiddenLayerStripResult {
-  const hiddenNames = hiddenNamesOf(sources);
-  for (const name of hiddenNamesOf([{ docId: 'output', document: output }])) {
-    hiddenNames.add(name);
-  }
+  const hidden = collectHiddenOcgs(output, sources, mapObject);
+  const hiddenCount = Math.max(hidden.dicts.size, hidden.refs.size, hidden.names.size);
   const hasOcProperties =
     output.catalog.has(PDFName.of('OCProperties')) ||
     sources.some((source) => source.document.catalog.has(PDFName.of('OCProperties')));
-  if (hiddenNames.size === 0 && !hasOcProperties) {
+  if (hiddenCount === 0 && !hasOcProperties) {
     return { layersRemoved: 0, hiddenAnnotationsRemoved: 0 };
   }
 
   const context = output.context;
-  // Per-stream memoization keeps shared Form XObject DAG traversal O((V+E)*(K+1))
-  // instead of exponential 2^depth while still propagating every distinct key.
+  // Per-stream memoization keeps shared Form/Pattern/SMask/AP DAG traversal O((V+E)*(K+1)).
   const baseWalkedStreams = new Set<PDFStream>();
-  const hiddenFormStreams = new Set<PDFStream>();
+  const hiddenSubStreams = new Set<PDFStream>();
   const walkedKeysByStream = new Map<PDFStream, Set<string>>();
   const walkedImageKeysByStream = new Map<PDFStream, Set<string>>();
   const hiddenImageStreams = new Set<PDFStream>();
-  // Defer /Properties & /XObject deletions until all pages/forms finish so
+  // Defer /Properties & /XObject deletions until all pages/streams finish so
   // shared resource dictionaries still strip hidden keys on every consumer.
   const pendingDeletes: Array<[PDFDict, PDFName]> = [];
-  let strippedAnyOc = false;
+  const hiddenAnnotationsRemoved = stripOcAnnotations(output, hidden);
+  let strippedAnyOc = hiddenAnnotationsRemoved > 0;
 
-  const scrubForm = (
+  const scrubNestedResources = (
+    res: PDFDict | undefined,
+    inheritedProps: ReadonlySet<string>,
+    inheritedImageKeys: ReadonlySet<string>,
+  ): void => {
+    if (!res) return;
+    const xobjects = lookupDict(context, res.get(PDFName.of('XObject')));
+    if (xobjects) {
+      for (const [key, raw] of xobjects.entries()) {
+        const xobj = lookupStream(context, raw);
+        if (xobj && subtypeNameOf(context, xobj.dict) === 'Form') {
+          scrubSubStream(xobjects, key, xobj, inheritedProps, inheritedImageKeys);
+        }
+      }
+    }
+    const patterns = lookupDict(context, res.get(PDFName.of('Pattern')));
+    if (patterns) {
+      for (const [key, raw] of patterns.entries()) {
+        const pat = lookupStream(context, raw);
+        if (pat && isTilingPattern(context, pat.dict)) {
+          scrubSubStream(patterns, key, pat, inheritedProps, inheritedImageKeys);
+        }
+      }
+    }
+    const extGs = lookupDict(context, res.get(PDFName.of('ExtGState')));
+    if (extGs) {
+      for (const [, rawGs] of extGs.entries()) {
+        const gs = lookupDict(context, rawGs);
+        const smask = lookupDict(context, gs?.get(PDFName.of('SMask')));
+        const group = smask ? lookupStream(context, smask.get(PDFName.of('G'))) : undefined;
+        if (smask && group) scrubSubStream(smask, PDFName.of('G'), group, inheritedProps, inheritedImageKeys);
+      }
+    }
+  };
+
+  const scrubSubStream = (
     holder: PDFDict,
     entryKey: PDFName,
     stream: PDFStream,
     inheritedProps: ReadonlySet<string>,
     inheritedImageKeys: ReadonlySet<string>,
   ): void => {
-    if (hiddenFormStreams.has(stream)) return;
+    if (hiddenSubStreams.has(stream)) return;
 
     const needsBaseWalk = !baseWalkedStreams.has(stream);
-    const res = stream.dict.lookupMaybe(PDFName.of('Resources'), PDFDict);
-    const propDict = res?.lookupMaybe(PDFName.of('Properties'), PDFDict);
-    const nestedXObjects = res?.lookupMaybe(PDFName.of('XObject'), PDFDict);
+    const res = lookupDict(context, stream.dict.get(PDFName.of('Resources')));
+    const propDict = lookupDict(context, res?.get(PDFName.of('Properties')));
+    const nestedXObjects = lookupDict(context, res?.get(PDFName.of('XObject')));
 
-    if (needsBaseWalk && isHiddenOcObject(context, stream.dict.get(PDFName.of('OC')), hiddenNames)) {
+    if (needsBaseWalk && isHiddenOcObject(context, stream.dict.get(PDFName.of('OC')), hidden)) {
       const freshDict = rebuiltDict(stream, context, 0);
       freshDict.delete(PDFName.of('OC'));
       freshDict.delete(PDFName.of('Resources'));
@@ -304,27 +363,29 @@ export function stripHiddenLayersFromDoc(
       installStream(context, holder, entryKey, stream, fresh);
       baseWalkedStreams.add(stream);
       baseWalkedStreams.add(fresh);
-      hiddenFormStreams.add(stream);
-      hiddenFormStreams.add(fresh);
+      hiddenSubStreams.add(stream);
+      hiddenSubStreams.add(fresh);
       strippedAnyOc = true;
       return;
     }
 
-    const ownProps = needsBaseWalk ? hiddenPropertyNames(context, propDict, hiddenNames) : EMPTY_KEYS;
+    const ownProps = needsBaseWalk ? hiddenPropertyNames(context, propDict, hidden) : EMPTY_KEYS;
     const ownHiddenImages = needsBaseWalk
-      ? collectHiddenImages(context, nestedXObjects, hiddenNames, hiddenImageStreams, pendingDeletes)
+      ? collectHiddenImages(context, nestedXObjects, hidden, hiddenImageStreams, pendingDeletes)
       : EMPTY_KEYS;
     if (ownProps.size > 0 || ownHiddenImages.size > 0) strippedAnyOc = true;
 
+    const ownPropNames = propDict && inheritedProps.size > 0 ? keyNamesOf(propDict) : EMPTY_KEYS;
     const walkedKeys = walkedKeysByStream.get(stream) ?? new Set<string>();
     const newKeys = new Set<string>();
-    for (const k of inheritedProps) if (!walkedKeys.has(k)) newKeys.add(k);
+    for (const k of inheritedProps) if (!walkedKeys.has(k) && !ownPropNames.has(k)) newKeys.add(k);
     for (const k of ownProps) if (!walkedKeys.has(k)) newKeys.add(k);
 
+    // Inherit parent hidden image keys whenever the stream has no /XObject dict or does not shadow them.
+    const ownXObjNames = nestedXObjects && inheritedImageKeys.size > 0 ? keyNamesOf(nestedXObjects) : EMPTY_KEYS;
     const walkedImages = walkedImageKeysByStream.get(stream) ?? new Set<string>();
     const newImageKeys = new Set<string>();
-    const parentImages = res ? EMPTY_KEYS : inheritedImageKeys;
-    for (const k of parentImages) if (!walkedImages.has(k)) newImageKeys.add(k);
+    for (const k of inheritedImageKeys) if (!walkedImages.has(k) && !ownXObjNames.has(k)) newImageKeys.add(k);
     for (const k of ownHiddenImages) if (!walkedImages.has(k)) newImageKeys.add(k);
 
     if (!needsBaseWalk && newKeys.size === 0 && newImageKeys.size === 0) return;
@@ -355,31 +416,19 @@ export function stripHiddenLayersFromDoc(
     walkedImageKeysByStream.set(stream, walkedImages);
     walkedImageKeysByStream.set(targetStream, walkedImages);
 
-    if (nestedXObjects) {
-      for (const [nestedKey, raw] of nestedXObjects.entries()) {
-        const xobj = raw instanceof PDFStream ? raw : context.lookupMaybe(raw, PDFStream);
-        if (!xobj || subtypeNameOf(context, xobj.dict) !== 'Form') continue;
-        scrubForm(nestedXObjects, nestedKey, xobj, newKeys, newImageKeys);
-      }
-    }
+    scrubNestedResources(res, newKeys, newImageKeys);
   };
 
   for (const page of output.getPages()) {
-    const pageProps = page.node.lookupMaybe(PDFName.of('Properties'), PDFDict);
-    const res = page.node.Resources();
-    const resProps = res?.lookupMaybe(PDFName.of('Properties'), PDFDict);
+    const pageProps = lookupDict(context, page.node.get(PDFName.of('Properties')));
+    const res = lookupDict(context, page.node.getInheritableAttribute(PDFName.of('Resources')));
+    const resProps = lookupDict(context, res?.get(PDFName.of('Properties')));
     const hiddenKeys = new Set([
-      ...hiddenPropertyNames(context, pageProps, hiddenNames),
-      ...hiddenPropertyNames(context, resProps, hiddenNames),
+      ...hiddenPropertyNames(context, pageProps, hidden),
+      ...hiddenPropertyNames(context, resProps, hidden),
     ]);
-    const xobjects = res?.lookupMaybe(PDFName.of('XObject'), PDFDict);
-    const hiddenImageKeys = collectHiddenImages(
-      context,
-      xobjects,
-      hiddenNames,
-      hiddenImageStreams,
-      pendingDeletes,
-    );
+    const xobjects = lookupDict(context, res?.get(PDFName.of('XObject')));
+    const hiddenImageKeys = collectHiddenImages(context, xobjects, hidden, hiddenImageStreams, pendingDeletes);
 
     if (hiddenKeys.size > 0 || hiddenImageKeys.size > 0) {
       strippedAnyOc = true;
@@ -387,7 +436,7 @@ export function stripHiddenLayersFromDoc(
       const entries = contents instanceof PDFArray ? contents.asArray() : contents ? [contents] : [];
       const inArray = contents instanceof PDFArray;
       for (const [index, entry] of entries.entries()) {
-        const stream = entry instanceof PDFStream ? entry : context.lookupMaybe(entry, PDFStream);
+        const stream = lookupStream(context, entry);
         if (!stream) continue;
         const bytes = streamBytes(stream);
         const spans = stripHiddenLayerSpans(bytes, hiddenKeys, hiddenImageKeys);
@@ -397,7 +446,6 @@ export function stripHiddenLayersFromDoc(
           installStream(context, page.node, PDFName.of('Contents'), stream, fresh, inArray ? index : -1);
         }
       }
-
       for (const k of hiddenKeys) {
         const keyName = PDFName.of(k);
         if (pageProps) pendingDeletes.push([pageProps, keyName]);
@@ -405,34 +453,45 @@ export function stripHiddenLayersFromDoc(
       }
     }
 
-    if (xobjects) {
-      for (const [xobjKey, raw] of xobjects.entries()) {
-        const xobj = raw instanceof PDFStream ? raw : context.lookupMaybe(raw, PDFStream);
-        if (!xobj || subtypeNameOf(context, xobj.dict) !== 'Form') continue;
-        scrubForm(xobjects, xobjKey, xobj, hiddenKeys, hiddenImageKeys);
+    scrubNestedResources(res, hiddenKeys, hiddenImageKeys);
+
+    const annots = lookupArray(context, page.node.get(PDFName.of('Annots')));
+    if (annots) {
+      for (let i = 0; i < annots.size(); i += 1) {
+        const ap = lookupDict(context, lookupDict(context, annots.get(i))?.get(PDFName.of('AP')));
+        if (!ap) continue;
+        for (const apKey of ['N', 'R', 'D'] as const) {
+          const keyName = PDFName.of(apKey);
+          const target = ap.get(keyName);
+          const apStream = lookupStream(context, target);
+          if (apStream) {
+            scrubSubStream(ap, keyName, apStream, hiddenKeys, hiddenImageKeys);
+            continue;
+          }
+          const stateDict = lookupDict(context, target);
+          if (!stateDict) continue;
+          for (const [stateKey, stateVal] of stateDict.entries()) {
+            const stateStream = lookupStream(context, stateVal);
+            if (stateStream) scrubSubStream(stateDict, stateKey, stateStream, hiddenKeys, hiddenImageKeys);
+          }
+        }
       }
     }
   }
 
-  for (const [dict, key] of pendingDeletes) {
-    dict.delete(key);
-  }
-
+  for (const [dict, key] of pendingDeletes) dict.delete(key);
   for (const imgStream of hiddenImageStreams) {
     const ref = context.getObjectRef(imgStream);
     if (ref) context.delete(ref);
   }
 
-  const hiddenAnnotationsRemoved = stripOcAnnotations(output, hiddenNames);
-  if (hiddenAnnotationsRemoved > 0) strippedAnyOc = true;
-
-  if (hiddenNames.size === 0 && !strippedAnyOc) {
+  if (hiddenCount === 0 && !strippedAnyOc) {
     return { layersRemoved: 0, hiddenAnnotationsRemoved: 0 };
   }
 
   output.catalog.delete(PDFName.of('OCProperties'));
   return {
-    layersRemoved: Math.max(hiddenNames.size, strippedAnyOc ? 1 : 0),
+    layersRemoved: Math.max(hiddenCount, strippedAnyOc ? 1 : 0),
     hiddenAnnotationsRemoved,
   };
 }

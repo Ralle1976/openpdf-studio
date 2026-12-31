@@ -12,6 +12,7 @@ import type { PDFDocument } from '@cantoo/pdf-lib';
 
 import { stripHiddenAnnotations } from './hiddenFlags';
 import { clearMetadata } from './metadata';
+import type { OcObjectMapper } from './optionalContent';
 import { stripAttachmentsAndScripts } from './sanitizeActions';
 import { stripHiddenLayersFromDoc } from './sanitizeLayers';
 import type { PdfSource } from './exportTypes';
@@ -65,6 +66,7 @@ export function sanitizeDocument(
   output: PDFDocument,
   sources: readonly PdfSource[],
   options: SanitizeOptions,
+  mapObject?: OcObjectMapper,
 ): SanitizeReport {
   const doMeta = options.metadata ?? true;
   const doHiddenAnnots = options.hiddenAnnotations ?? true;
@@ -92,7 +94,7 @@ export function sanitizeDocument(
   }
 
   if (doHiddenLayers) {
-    const layers = stripHiddenLayersFromDoc(output, sources);
+    const layers = stripHiddenLayersFromDoc(output, sources, mapObject);
     report.hiddenLayersRemoved = layers.layersRemoved;
     report.hiddenAnnotationsRemoved += layers.hiddenAnnotationsRemoved;
   }

@@ -559,9 +559,9 @@ export async function exportPdf(
         writeMetadata(output, options.metadata);
       }
     }
-    sanitizeReport = sanitizeDocument(output, sources, sanitizeOpts);
+    sanitizeReport = sanitizeDocument(output, sources, sanitizeOpts, copyOf.mappedObject);
     if (sanitizeOpts.hiddenLayers === false) {
-      const optionalContent = carryOptionalContent(output, sources);
+      const optionalContent = carryOptionalContent(output, sources, copyOf.mappedObject);
       if (optionalContent) {
         hygiene.contentGroups = optionalContent.groups;
         hygiene.hiddenGroups = optionalContent.hidden;
@@ -579,7 +579,7 @@ export async function exportPdf(
     // A hidden layer stays hidden: the layer configuration of the source
     // travels into the fresh catalog, and the report counts what the file
     // carries of it (C6, AT-P2-B06, B13).
-    const optionalContent = carryOptionalContent(output, sources);
+    const optionalContent = carryOptionalContent(output, sources, copyOf.mappedObject);
     if (optionalContent) {
       hygiene.contentGroups = optionalContent.groups;
       hygiene.hiddenGroups = optionalContent.hidden;

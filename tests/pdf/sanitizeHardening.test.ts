@@ -3,7 +3,9 @@ import {
   PDFDict,
   PDFDocument,
   PDFName,
+  PDFNull,
   PDFRawStream,
+  PDFRef,
   PDFString,
   StandardFonts,
 } from '@cantoo/pdf-lib';
@@ -631,5 +633,373 @@ describe('sanitize hardening (R2: OCMD, Image/Annot /OC, linear DAG, nested /Nex
     expect(saved).not.toContain('SHARED_IMG_SECRET');
     expect(saved).not.toContain('/ImShared Do');
     expect(saved).not.toContain('app.alert');
+  });
+
+  it('R2-N1: strips OCGs hidden via /Usage /View /ViewState /OFF or /Export /ExportState /OFF while keeping /ViewState /ON', async () => {
+    const doc = await PDFDocument.create();
+    const { context } = doc;
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([595, 842]);
+
+    const viewOffOcg = context.register(
+      context.obj({
+        Type: 'OCG',
+        Name: PDFString.of('UsageViewOff'),
+        Usage: { View: { ViewState: 'OFF' } },
+      }),
+    );
+    const exportOffOcg = context.register(
+      context.obj({
+        Type: 'OCG',
+        Name: PDFString.of('UsageExportOff'),
+        Usage: { Export: { ExportState: 'OFF' } },
+      }),
+    );
+    const viewOnPrintOffOcg = context.register(
+      context.obj({
+        Type: 'OCG',
+        Name: PDFString.of('UsageViewOnPrintOff'),
+        Usage: { View: { ViewState: 'ON' }, Print: { PrintState: 'OFF' } },
+      }),
+    );
+
+    // Explicitly listed in /D /ON so only /Usage hides viewOffOcg and exportOffOcg.
+    doc.catalog.set(
+      PDFName.of('OCProperties'),
+      context.obj({
+        OCGs: [viewOffOcg, exportOffOcg, viewOnPrintOffOcg],
+        D: { ON: [viewOffOcg, exportOffOcg, viewOnPrintOffOcg] },
+      }),
+    );
+
+    page.node.Resources()!.set(PDFName.of('Font'), context.obj({ F1: font.ref }));
+    page.node.Resources()!.set(
+      PDFName.of('Properties'),
+      context.obj({ LViewOff: viewOffOcg, LExpOff: exportOffOcg, LViewOn: viewOnPrintOffOcg }),
+    );
+    page.node.set(
+      PDFName.of('Contents'),
+      context.stream(
+        [
+          'BT /F1 12 Tf 72 760 Td (USAGE_PUBLIC_KEEP) Tj ET',
+          '/OC /LViewOff BDC BT /F1 12 Tf 72 740 Td (USAGE_HIDDEN_SECRET) Tj ET EMC',
+          '/OC /LExpOff BDC BT /F1 12 Tf 72 720 Td (USAGE_EXPORT_SECRET) Tj ET EMC',
+          '/OC /LViewOn BDC BT /F1 12 Tf 72 700 Td (USAGE_VIEW_ON_KEEP) Tj ET EMC',
+        ].join('\n'),
+      ),
+    );
+
+    const loaded = await loadPdf(await doc.save());
+    const exported = await exportPdf([{ docId: 'usage', document: loaded }], [exportPage('usage', 0)], {
+      sanitize: {
+        hiddenLayers: true,
+        metadata: false,
+        hiddenAnnotations: false,
+        attachmentsAndScripts: false,
+        privateData: false,
+      },
+    });
+
+    const decoded = decodedFile(exported.bytes);
+    expect(exported.sanitizeReport?.hiddenLayersRemoved).toBeGreaterThanOrEqual(2);
+    expect(decoded).toContain('USAGE_PUBLIC_KEEP');
+    expect(decoded).toContain('USAGE_VIEW_ON_KEEP');
+    expect(decoded).not.toContain('USAGE_HIDDEN_SECRET');
+    expect(decoded).not.toContain('USAGE_EXPORT_SECRET');
+  });
+
+  it('R2-N2: fails closed (hidden) on empty OCMD /OCGs [] and /OCGs [null]', async () => {
+    const doc = await PDFDocument.create();
+    const { context } = doc;
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([595, 842]);
+
+    const visibleOcg = context.register(context.obj({ Type: 'OCG', Name: PDFString.of('OnlyVisible') }));
+    doc.catalog.set(
+      PDFName.of('OCProperties'),
+      context.obj({ OCGs: [visibleOcg], D: { ON: [visibleOcg] } }),
+    );
+
+    const emptyOcmd = context.register(context.obj({ Type: 'OCMD', OCGs: [] }));
+    const nullOnlyOcmd = context.register(context.obj({ Type: 'OCMD', OCGs: [PDFNull] }));
+    const danglingAnyOffOcmd = context.register(
+      context.obj({ Type: 'OCMD', P: 'AnyOff', OCGs: [PDFRef.of(99999, 0), visibleOcg] }),
+    );
+    const malformedAllOffOcmd = context.register(
+      context.obj({ Type: 'OCMD', P: 'AllOff', OCGs: [123] }),
+    );
+
+    page.node.Resources()!.set(PDFName.of('Font'), context.obj({ F1: font.ref }));
+    page.node.Resources()!.set(
+      PDFName.of('Properties'),
+      context.obj({
+        LVis: visibleOcg,
+        LEmpty: emptyOcmd,
+        LNull: nullOnlyOcmd,
+        LDang: danglingAnyOffOcmd,
+        LMal: malformedAllOffOcmd,
+      }),
+    );
+    page.node.set(
+      PDFName.of('Contents'),
+      context.stream(
+        [
+          '/OC /LVis BDC BT /F1 12 Tf 72 760 Td (EMPTY_OCMD_PUBLIC_KEEP) Tj ET EMC',
+          '/OC /LEmpty BDC BT /F1 12 Tf 72 740 Td (EMPTY_OCMD_SECRET) Tj ET EMC',
+          '/OC /LNull BDC BT /F1 12 Tf 72 720 Td (NULL_OCMD_SECRET) Tj ET EMC',
+          '/OC /LDang BDC BT /F1 12 Tf 72 700 Td (DANGLING_ANYOFF_SECRET) Tj ET EMC',
+          '/OC /LMal BDC BT /F1 12 Tf 72 680 Td (MALFORMED_ALLOFF_SECRET) Tj ET EMC',
+        ].join('\n'),
+      ),
+    );
+
+    const loaded = await loadPdf(await doc.save());
+    const exported = await exportPdf([{ docId: 'empty', document: loaded }], [exportPage('empty', 0)], {
+      sanitize: {
+        hiddenLayers: true,
+        metadata: false,
+        hiddenAnnotations: false,
+        attachmentsAndScripts: false,
+        privateData: false,
+      },
+    });
+
+    const decoded = decodedFile(exported.bytes);
+    expect(exported.sanitizeReport?.hiddenLayersRemoved).toBe(1);
+    expect(decoded).toContain('EMPTY_OCMD_PUBLIC_KEEP');
+    expect(decoded).not.toContain('EMPTY_OCMD_SECRET');
+    expect(decoded).not.toContain('NULL_OCMD_SECRET');
+    expect(decoded).not.toContain('DANGLING_ANYOFF_SECRET');
+    expect(decoded).not.toContain('MALFORMED_ALLOFF_SECRET');
+  });
+
+  it('R2-N3: tracks hidden OCGs by object ref for nameless OCGs and duplicate-name OCGs', async () => {
+    const doc = await PDFDocument.create();
+    const { context } = doc;
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([595, 842]);
+
+    const namelessHidden = context.register(context.obj({ Type: 'OCG' }));
+    const namelessVisible = context.register(context.obj({ Type: 'OCG' }));
+    const dupVisible = context.register(context.obj({ Type: 'OCG', Name: PDFString.of('DuplicateLayer') }));
+    const dupHidden = context.register(context.obj({ Type: 'OCG', Name: PDFString.of('DuplicateLayer') }));
+
+    doc.catalog.set(
+      PDFName.of('OCProperties'),
+      context.obj({
+        OCGs: [namelessHidden, namelessVisible, dupVisible, dupHidden],
+        D: { ON: [namelessVisible, dupVisible], OFF: [namelessHidden, dupHidden] },
+      }),
+    );
+
+    page.node.Resources()!.set(PDFName.of('Font'), context.obj({ F1: font.ref }));
+    page.node.Resources()!.set(
+      PDFName.of('Properties'),
+      context.obj({
+        LNamelessOff: namelessHidden,
+        LNamelessOn: namelessVisible,
+        LDupOn: dupVisible,
+        LDupOff: dupHidden,
+      }),
+    );
+    page.node.set(
+      PDFName.of('Contents'),
+      context.stream(
+        [
+          '/OC /LNamelessOff BDC BT /F1 12 Tf 72 760 Td (NAMELESS_OCG_SECRET) Tj ET EMC',
+          '/OC /LNamelessOn BDC BT /F1 12 Tf 72 740 Td (NAMELESS_OCG_KEEP) Tj ET EMC',
+          '/OC /LDupOn BDC BT /F1 12 Tf 72 720 Td (DUP_NAME_VISIBLE_KEEP) Tj ET EMC',
+          '/OC /LDupOff BDC BT /F1 12 Tf 72 700 Td (DUP_NAME_HIDDEN_SECRET) Tj ET EMC',
+        ].join('\n'),
+      ),
+    );
+
+    const savedBytes = await doc.save();
+
+    // 1. Export pipeline (cross-context PDFObjectCopier mapping)
+    const loaded = await loadPdf(savedBytes);
+    const exported = await exportPdf([{ docId: 'ref', document: loaded }], [exportPage('ref', 0)], {
+      sanitize: {
+        hiddenLayers: true,
+        metadata: false,
+        hiddenAnnotations: false,
+        attachmentsAndScripts: false,
+        privateData: false,
+      },
+    });
+    const decoded = decodedFile(exported.bytes);
+    expect(exported.sanitizeReport?.hiddenLayersRemoved).toBe(2);
+    expect(decoded).toContain('NAMELESS_OCG_KEEP');
+    expect(decoded).toContain('DUP_NAME_VISIBLE_KEEP');
+    expect(decoded).not.toContain('NAMELESS_OCG_SECRET');
+    expect(decoded).not.toContain('DUP_NAME_HIDDEN_SECRET');
+
+    // 2. Direct sanitizeDocument (same-context ref identity)
+    const directDoc = await loadPdf(savedBytes);
+    const directReport = sanitizeDocument(directDoc, [], {
+      hiddenLayers: true,
+      metadata: false,
+      hiddenAnnotations: false,
+      attachmentsAndScripts: false,
+      privateData: false,
+    });
+    const directDecoded = decodedFile(await directDoc.save());
+    expect(directReport.hiddenLayersRemoved).toBe(2);
+    expect(directDecoded).toContain('NAMELESS_OCG_KEEP');
+    expect(directDecoded).toContain('DUP_NAME_VISIBLE_KEEP');
+    expect(directDecoded).not.toContain('NAMELESS_OCG_SECRET');
+    expect(directDecoded).not.toContain('DUP_NAME_HIDDEN_SECRET');
+  });
+
+  it('R2-N4: strips hidden layers in /AP, Tiling /PatternType 1, /ExtGState /SMask /G, and Form /ImX Do without own /XObject', async () => {
+    const doc = await PDFDocument.create();
+    const { context } = doc;
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([595, 842]);
+
+    const hiddenOcg = context.register(context.obj({ Type: 'OCG', Name: PDFString.of('DeepHidden') }));
+    doc.catalog.set(
+      PDFName.of('OCProperties'),
+      context.obj({ OCGs: [hiddenOcg], D: { OFF: [hiddenOcg] } }),
+    );
+
+    // 1. Annotation /AP /N (direct stream) and /AP /D (state sub-dict stream)
+    const apNormal = context.register(
+      context.flateStream(
+        'BT /F1 10 Tf 0 0 Td (AP_VISIBLE_KEEP) Tj ET /OC /LAP BDC BT /F1 10 Tf 0 12 Td (AP_PATTERN_SMASK_SECRET) Tj ET EMC',
+        {
+          Type: 'XObject',
+          Subtype: 'Form',
+          BBox: [0, 0, 100, 30],
+          Resources: { Font: { F1: font.ref }, Properties: { LAP: hiddenOcg } },
+        },
+      ),
+    );
+    const apDownOn = context.register(
+      context.flateStream(
+        'BT /F1 10 Tf 0 0 Td (AP_STATE_KEEP) Tj ET /OC /LState BDC BT /F1 10 Tf 0 12 Td (AP_STATE_SECRET) Tj ET EMC',
+        {
+          Type: 'XObject',
+          Subtype: 'Form',
+          BBox: [0, 0, 100, 30],
+          Resources: { Font: { F1: font.ref }, Properties: { LState: hiddenOcg } },
+        },
+      ),
+    );
+    const annotWithAp = context.register(
+      context.obj({
+        Type: 'Annot',
+        Subtype: 'Stamp',
+        Rect: [20, 20, 120, 50],
+        AP: { N: apNormal, D: { On: apDownOn } },
+      }),
+    );
+    page.node.set(PDFName.of('Annots'), context.obj([annotWithAp]));
+
+    // 2. Tiling Pattern (/PatternType 1)
+    const tilingPattern = context.register(
+      context.flateStream(
+        'BT /F1 10 Tf 0 0 Td (PATTERN_KEEP) Tj ET /OC /LPat BDC BT /F1 10 Tf 0 12 Td (PATTERN_HIDDEN_SECRET) Tj ET EMC',
+        {
+          Type: 'Pattern',
+          PatternType: 1,
+          PaintType: 1,
+          TilingType: 1,
+          BBox: [0, 0, 40, 40],
+          XStep: 40,
+          YStep: 40,
+          Resources: { Font: { F1: font.ref }, Properties: { LPat: hiddenOcg } },
+        },
+      ),
+    );
+
+    // 3. Soft-Mask Transparency Group (/ExtGState -> /SMask -> /G)
+    const smaskGroup = context.register(
+      context.flateStream(
+        'BT /F1 10 Tf 0 0 Td (SMASK_KEEP) Tj ET /OC /LSM BDC BT /F1 10 Tf 0 12 Td (SMASK_HIDDEN_SECRET) Tj ET EMC',
+        {
+          Type: 'XObject',
+          Subtype: 'Form',
+          BBox: [0, 0, 100, 100],
+          Group: { S: 'Transparency' },
+          Resources: { Font: { F1: font.ref }, Properties: { LSM: hiddenOcg } },
+        },
+      ),
+    );
+    const extGs = context.register(
+      context.obj({
+        Type: 'ExtGState',
+        SMask: { Type: 'Mask', S: 'Luminosity', G: smaskGroup },
+      }),
+    );
+    const extGsNone = context.register(context.obj({ Type: 'ExtGState', SMask: 'None' }));
+    const shadingPattern = context.register(context.obj({ Type: 'Pattern', PatternType: 2 }));
+
+    // 4. Form with its OWN /Resources (Font only, NO /XObject) invoking page-level hidden Image /ImPageSec Do
+    const enc = new TextEncoder();
+    const imgBytes = enc.encode('FORM_OWN_RES_IMG_SECRET');
+    const hiddenPageImg = context.register(
+      PDFRawStream.of(
+        context.obj({
+          Type: 'XObject',
+          Subtype: 'Image',
+          Width: 8,
+          Height: 1,
+          ColorSpace: 'DeviceRGB',
+          BitsPerComponent: 8,
+          Length: imgBytes.length,
+          OC: hiddenOcg,
+        }),
+        imgBytes,
+      ),
+    );
+    const formNoXObjRes = context.register(
+      context.flateStream(
+        'BT /F1 12 Tf 10 10 Td (FORM_OWN_RES_KEEP) Tj ET q 40 0 0 40 0 0 cm /ImPageSec Do Q',
+        {
+          Type: 'XObject',
+          Subtype: 'Form',
+          BBox: [0, 0, 200, 100],
+          Resources: { Font: { F1: font.ref } },
+        },
+      ),
+    );
+
+    page.node.Resources()!.set(PDFName.of('Font'), context.obj({ F1: font.ref }));
+    page.node.Resources()!.set(PDFName.of('Pattern'), context.obj({ Pat1: tilingPattern, PatShade: shadingPattern }));
+    page.node.Resources()!.set(PDFName.of('ExtGState'), context.obj({ GS1: extGs, GSNone: extGsNone }));
+    page.node.Resources()!.set(
+      PDFName.of('XObject'),
+      context.obj({ ImPageSec: hiddenPageImg, FmNoXObj: formNoXObjRes }),
+    );
+    page.node.set(
+      PDFName.of('Contents'),
+      context.stream('q /GS1 gs /Pattern cs /Pat1 scn 0 0 40 40 re f Q /FmNoXObj Do'),
+    );
+
+    const loaded = await loadPdf(await doc.save());
+    const exported = await exportPdf([{ docId: 'deep', document: loaded }], [exportPage('deep', 0)], {
+      sanitize: {
+        hiddenLayers: true,
+        metadata: false,
+        hiddenAnnotations: false,
+        attachmentsAndScripts: false,
+        privateData: false,
+      },
+    });
+
+    const decoded = decodedFile(exported.bytes);
+    expect(decoded).toContain('AP_VISIBLE_KEEP');
+    expect(decoded).toContain('AP_STATE_KEEP');
+    expect(decoded).toContain('PATTERN_KEEP');
+    expect(decoded).toContain('SMASK_KEEP');
+    expect(decoded).toContain('FORM_OWN_RES_KEEP');
+
+    expect(decoded).not.toContain('AP_PATTERN_SMASK_SECRET');
+    expect(decoded).not.toContain('AP_STATE_SECRET');
+    expect(decoded).not.toContain('PATTERN_HIDDEN_SECRET');
+    expect(decoded).not.toContain('SMASK_HIDDEN_SECRET');
+    expect(decoded).not.toContain('FORM_OWN_RES_IMG_SECRET');
+    expect(decoded).not.toContain('/ImPageSec Do');
   });
 });
