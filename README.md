@@ -233,6 +233,7 @@ npm run hygiene    # the zero-leak gate over worktree and history
 npm run proof      # the visual proof: the pictures of the tree are the ones of the run
 npm run veto       # the walk of the buyer veto against the built bundle
 npm run live:smoke -- <address>   # a live target, asked whether it works
+npm run wiki:publish   # the pages of docs/wiki into the wiki repository of GitHub
 ```
 
 `npm run proof` needs a browser of Playwright (`npx playwright install chromium`)
@@ -253,6 +254,19 @@ The faces of the export travel gzipped inside the bundle, so the workbench takes
 browser that can unpack a gzip stream in the page: Chrome 80, Firefox 113, Safari
 16.4 or newer. An older browser refuses the export with a word about it.
 
+`npm run wiki:publish` writes the pages of `docs/wiki/` into the wiki repository
+of the project on GitHub — `<repository>.wiki.git` — so the handbook stands beside
+the code, where a reader finds it. GitHub makes that repository with the first
+page, and the first page is written in the web interface: a wiki that has none
+yet answers a push with "Repository not found", and the run answers that with
+the one address that opens the form of the first page. `npm run wiki:publish --
+--open` does the rest in one run: the page stands on the clipboard, the form
+opens in the browser of the machine, and the run waits until the page is saved
+— up to ten minutes, or as long as `--wait=<seconds>` says — and mirrors every
+page of the tree by itself from there on. `npm run wiki:publish:check` looks at
+the wiki and writes nothing: it ends with the code 1 when the wiki carries
+other pages than the tree, and with the code 0 when it carries the same ones.
+
 ## Layout
 
 ```
@@ -263,8 +277,8 @@ src/pdf      the engines: loading and error mapping, export, rendering, form rea
 src/state    the session: reducer, commands, selectors, delivery
 src/ui       the workbench: toolbar, rail, canvas, overlay, inspector, panels, dialogs
 tests        the acceptance suite, one file per area
-scripts      the zero-leak gate, the visual proof, the walk of the buyer veto and
-             the smoke of a live target
+scripts      the zero-leak gate, the visual proof, the walk of the buyer veto, the
+             smoke of a live target and the publisher of the wiki
 ```
 
 The core layer knows neither a canvas nor a PDF file, so it is unit-testable without a
@@ -282,6 +296,7 @@ DOM.
 | Buyer veto | `npm run veto` |
 | Privacy | `npm run privacy` |
 | Live smoke | `npm run live:smoke -- <address>` |
+| Wiki sync | `npm run wiki:publish:check` |
 
 The visual proof builds the bundle, serves it with `vite preview`, measures the first
 screen at the desk and on a phone, opens a generated document in the workbench, places a
