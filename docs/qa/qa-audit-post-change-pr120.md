@@ -48,7 +48,7 @@ through in a browser, and the findings were measured before they were written do
 | The proof of the tree | `npm run proof` | PASS — 23 of 23 pictures equal the tree, 0 visible pixels of difference |
 | The privacy of the browser | `npm run privacy` | PASS — 14 of 14 checks green |
 | Zero-leak | `npm run hygiene` | PASS (`--worktree --history`) |
-| Docs and video drift | `npm run docs:check-drift` | `Docs=OK`; videos 01-06 stale (pre-existing, #47 covers video 05) |
+| Docs and video drift | `npm run docs:check-drift` | `Docs=OK`; videos 01-06 stale (pre-existing; #47 covers video 05, #126 covers all six) |
 | The wiki publisher | `node scripts/wiki-publish.mjs --check` | exit 2 — the wiki has no page yet (#117) |
 | The wiki publisher | `node scripts/wiki-publish.mjs --dry-run` | exit 1 — the flag is named (#113) |
 | The wiki publisher | `node scripts/wiki-publish.mjs --wait=99999` | exit 1 — the wait is bound to an hour |
