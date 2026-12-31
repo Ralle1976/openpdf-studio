@@ -149,6 +149,14 @@ is meant to stand there.
       and as `.mp4` — under `/videos/` beside the bundle. They are no part of
       the bundle; a target without them shows the workbench where the help
       centre plays a walkthrough
+- [ ] The videos stand on the target once, not in every release: they live in
+      a folder of their own beside the releases of the preview (a sibling of
+      `current`), and the `location /videos/` of the host serves that folder
+      with an `alias`. The copy of a release to the target excludes
+      `videos/`, and a release that is put there never carries the twelve
+      files itself. A host whose `location /videos/` resolves against the
+      root of the server answers a release that does not carry them with
+      `404` — the academy breaks with the next release.
 - [ ] `npm run live:smoke -- <address> --expect-this-build` is green: the
       target answers, carries the required host security headers on `/` and
       both worker scripts, redirects HTTP to HTTPS, hands out `robots.txt` and
