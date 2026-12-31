@@ -118,6 +118,46 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **The Videos of the Academy Take Every Step, Keep the Take of a Release, and
+  the Target Is Asked for Them (#126, #47)** (`scripts/produce-videos.py`,
+  `scripts/video-tape.py`, `scripts/video-voice.py`,
+  `scripts/video-scenarios.py`, `scripts/docs-video-drift.mjs`,
+  `scripts/live-smoke.mjs`, `tests/config/docsDrift.test.ts`,
+  `tests/config/liveVideos.test.ts`, `docs/help-sync-state.json`):
+  - *A step is not left out in silence*: the scenarios take their steps through
+    `step()`, which writes down a step the narration speaks about when the
+    control is not there. `npm run videos:rehearse` walks every scenario
+    against the built bundle, without a track and without a tape, names every
+    step that did not happen and every scenario that raised, and ends with the
+    code 1 (`AT-H23`). The producer stamps a video only when its scenario took
+    every step: a video with a step that did not happen is written, named and
+    not stamped, and the guard stays red for it.
+  - *Three walkthroughs showed less than they said*: video 02 never edited a
+    line, because its selectors named classes the sheet does not have — a text
+    block carries its text as its name and not as text; the walkthrough now
+    corrects the cell of the handover date on the sheet, sets it in bold,
+    makes it larger and applies the edit. Video 06 opened no help since the
+    button was named `Hilfe` and not `Tastenkürzel`. Video 05 waited a fixed
+    time for the OCR; it now waits for the recognized text, on a slow desk as
+    on a fast one.
+  - *The take of a release*: `--voice-from <tag>` takes the track of a video
+    from the assets of the release `<tag>` for every video whose stamp in that
+    release names the digest of the narration of today, and the studio voice
+    speaks the others; the client of the TTS API is loaded only when it is to
+    speak (`AT-H21`: the JSON report of the guard names both digests). A video
+    without a track does not keep the other videos from theirs.
+  - *The target is asked for the videos*: `npm run live:smoke` asks with `HEAD`
+    for every video of the manifest in both of its containers and fails on one
+    that is not answered as a video with a body (`AT-H22`). The live target
+    answered `404` for all twelve files, and every run before was green.
+  - *The producer in three parts*: `video-tape.py` starts the preview of the
+    build, walks a scenario and keeps the tape; `video-voice.py` speaks or
+    takes the track; `produce-videos.py` puts the two together and stamps.
+  - *Videos 01, 02, 03, 05 and 06* were produced against this tree with the
+    tracks of `v0.21.0` and stamped. The narration of video 04 changed since
+    that release, and no release speaks it: the video is produced when the
+    studio voice can.
+
 - **The Publisher of the Wiki Against What a Repository, an Environment or a
   Line of the Command Can Bring** (`scripts/wiki-publish.mjs`,
   `scripts/wiki-publish/repository.mjs`, `scripts/wiki-publish/desktop.mjs`,

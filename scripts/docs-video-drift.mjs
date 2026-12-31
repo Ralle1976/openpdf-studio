@@ -156,6 +156,10 @@ for (const video of manifest.videos || []) {
     slug: video.slug,
     status: reasons.length === 0 ? 'OK' : 'STALE',
     reasons,
+    // The digests the guard took; the producer reads them to tell a release
+    // take that spoke this narration from one that spoke another.
+    sourceHash: fp.sourceHash,
+    narrationHash: fp.narrationHash,
   });
 }
 

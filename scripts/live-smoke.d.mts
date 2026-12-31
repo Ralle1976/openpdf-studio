@@ -1,6 +1,15 @@
 export declare function bundlesOf(html: string): string[];
 export declare function entryOf(bundles: readonly string[]): string;
 export declare function extractReaderWorkerPath(bundleJs: string): string | null;
+export declare function videosOf(manifest: {
+  videos?: ReadonlyArray<{ id?: string; slug?: string } | null | undefined>;
+}): string[];
+export declare function assertVideoServed(
+  name: string,
+  status: number,
+  contentType: string | null,
+  contentLength: string | null,
+): void;
 export declare function assertPageSecurityHeaders(
   headers: Headers | Record<string, string>,
   isHttps: boolean,

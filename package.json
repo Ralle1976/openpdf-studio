@@ -28,6 +28,7 @@
     "wiki:sync": "node scripts/sync-wiki.mjs",
     "wiki:publish": "node scripts/wiki-publish.mjs",
     "wiki:publish:check": "node scripts/wiki-publish.mjs --check",
+    "videos:rehearse": "python scripts/produce-videos.py --rehearse",
     "videos:produce": "python scripts/produce-videos.py --all",
     "videos:refresh-stale": "python scripts/produce-videos.py --stale-only"
   },

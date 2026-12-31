@@ -144,10 +144,16 @@ is meant to stand there.
       `Referrer-Policy`, page `Content-Security-Policy` with
       `frame-ancestors 'none'`, worker CSP on both worker scripts, HTML vs
       `/assets/` `Cache-Control`, and HTTP-to-HTTPS redirect)
+- [ ] The videos of the academy were put there as well: the twelve files of
+      `public/videos/` — every video of `docs/help-manifest.json` as `.webm`
+      and as `.mp4` — under `/videos/` beside the bundle. They are no part of
+      the bundle; a target without them shows the workbench where the help
+      centre plays a walkthrough
 - [ ] `npm run live:smoke -- <address> --expect-this-build` is green: the
       target answers, carries the required host security headers on `/` and
       both worker scripts, redirects HTTP to HTTPS, hands out `robots.txt` and
-      `sitemap.xml` as files of their own, opens a document, writes it out with
+      `sitemap.xml` as files of their own, answers every video of the academy
+      as a video with a body, opens a document, writes it out with
       every page, asks the network for nothing outside its own origin, and
       carries the build of that tree
 - [ ] The target was opened in a browser and a document was opened in it by

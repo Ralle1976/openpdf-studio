@@ -1,5 +1,6 @@
 /**
  * `AT-H17`: the drift guard digests a watched file over its text.
+ * `AT-H21`: its JSON report names the digests it took.
  *
  * The videos of the academy were stamped on a desk that ends the lines of a
  * text file with a carriage return, and the same tree reads as six stale
@@ -7,9 +8,15 @@
  * nothing, so a digest that followed the checkout and not the content stood
  * green where it was made. Every test here makes a small tree, stamps it, and
  * reads what the guard says after the endings changed and after a word did.
+ *
+ * A video that is to be made again for a changed source keeps its spoken track
+ * when the narration is the same. The producer tells the two apart by the
+ * digest of the narration, and it takes that digest from the report of the
+ * guard and not from a reckoning of its own — so the report has to name it.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +37,8 @@ interface Verdict {
 interface Tree {
   /** Writes a file into the tree, with the folders it needs, exactly as given. */
   write(path: string, text: string): void;
+  /** Reads a file of the tree as the guard left it. */
+  read(path: string): string;
   /** Runs the guard over this tree, with the flags named. */
   drift(...flags: string[]): Verdict;
 }
@@ -44,6 +53,7 @@ function tree(): Tree {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, text);
     },
+    read: (path) => readFileSync(join(room, path), 'utf8'),
     drift: (...flags) => {
       const run = spawnSync(process.execPath, [GUARD, ...flags], {
         cwd: room,
@@ -105,5 +115,42 @@ describe('the drift guard of the help', () => {
     const changed = suite.drift();
     expect(changed.status).toBe(1);
     expect(changed.output).toContain('Video 01 (one-step): STALE [watched_source_changed]');
+  });
+
+  it('AT-H21 names the digests it took in its JSON report, and stamps the same ones', () => {
+    const suite = tree();
+    suite.write('docs/help-manifest.json', MANIFEST);
+    suite.write('src/step.ts', STEP('\n'));
+    const said = (output: string) => JSON.parse(output).videos[0];
+
+    const row = said(suite.drift('--json', '--warn-only').output);
+    expect(row).toMatchObject({ id: '01', slug: 'one-step', status: 'STALE', reasons: ['not_recorded'] });
+
+    // The digest of a narration is taken over what the voice says and what names the video.
+    const video = JSON.parse(MANIFEST).videos[0];
+    const spoken = JSON.stringify({
+      id: video.id,
+      slug: video.slug,
+      titleDe: video.titleDe,
+      summaryDe: video.summaryDe,
+      narrationDe: video.narrationDe,
+      targetAction: '',
+    });
+    expect(row.narrationHash).toBe(createHash('sha256').update(spoken, 'utf8').digest('hex'));
+    expect(row.sourceHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(row.sourceHash).not.toBe(row.narrationHash);
+
+    // The stamp keeps both, so the report of a tree can be read against the stamp of a release.
+    expect(suite.drift('--stamp-video', '01').status).toBe(0);
+    const stamped = JSON.parse(suite.read('docs/help-sync-state.json')).videos['01'];
+    expect(stamped.narrationHash).toBe(row.narrationHash);
+    expect(stamped.sourceHash).toBe(row.sourceHash);
+
+    // Another word in the narration moves its digest and leaves the digest of the source.
+    suite.write('docs/help-manifest.json', MANIFEST.replace('"Ein Schritt."', '"Noch ein Schritt."'));
+    const retold = said(suite.drift('--json', '--warn-only').output);
+    expect(retold.narrationHash).not.toBe(row.narrationHash);
+    expect(retold.sourceHash).toBe(row.sourceHash);
+    expect(retold.reasons).toEqual(['narration_or_title_changed']);
   });
 });
