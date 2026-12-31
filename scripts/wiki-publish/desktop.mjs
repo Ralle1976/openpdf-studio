@@ -17,18 +17,33 @@ import { join } from 'node:path';
 /** Control characters (ASCII C0, DEL, C1) are stripped by WHATWG URL parsing unless rejected first. */
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/;
 
-/** Validates an http(s) URL strictly without control characters or leading `-`. */
+/**
+ * Validates an https address strictly: no control characters, no leading `-`
+ * and no password in it. The address is given back as the URL parser reads it,
+ * a query and a fragment included: the browser is handed what was validated.
+ */
 export function validateHttpUrl(raw) {
   if (typeof raw !== 'string' || CONTROL_CHARS.test(raw)) return null;
   const trimmed = raw.trim();
   if (trimmed === '' || raw.startsWith('-') || trimmed.startsWith('-')) return null;
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.username !== '' || parsed.password !== '') return null;
     return parsed.href;
   } catch {
     return null;
   }
+}
+
+/**
+ * The root of an address of a repository: the address without its query and
+ * its fragment. The wiki is reached from the root, and a query or a fragment
+ * would else stand in the middle of the address of the form of the first page.
+ */
+export function repositoryRoot(address) {
+  const parsed = new URL(address);
+  return `${parsed.origin}${parsed.pathname}`;
 }
 
 /**

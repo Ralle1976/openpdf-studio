@@ -262,8 +262,9 @@ yet answers a push with "Repository not found", and the run answers that with
 the one address that opens the form of the first page. `npm run wiki:publish --
 --open` does the rest in one run: the page stands on the clipboard, the form
 opens in the browser of the machine, and the run waits until the page is saved
-— up to ten minutes, or as long as `--wait=<seconds>` says — and mirrors every
-page of the tree by itself from there on. `npm run wiki:publish:check` looks at
+— up to ten minutes, or as long as `--wait=<seconds>` says, up to an hour — and
+mirrors every page of the tree by itself from there on. A flag the run does not
+know ends it with the code 1. `npm run wiki:publish:check` looks at
 the wiki and writes nothing: it ends with the code 1 when the wiki carries
 other pages than the tree, and with the code 0 when it carries the same ones.
 
