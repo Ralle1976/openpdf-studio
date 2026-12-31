@@ -149,7 +149,7 @@ cut on a tree that holds them.
     20 000 points, with more than 1 000 strokes or with a path past 500 000
     characters keeps its place and costs the strokes or the path.
   - *A field past its cap costs the field*: a placed field whose name is
-    longer than 256 characters is dropped, and the fields beside it stay. The
+    longer than 4 096 characters is dropped, and the fields beside it stay. The
     inspector cuts a name to 256 characters before it is written, so this
     stands for a record written another way.
   - *What the studio never writes is refused as before*: a text that is a

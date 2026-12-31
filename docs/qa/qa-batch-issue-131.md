@@ -29,7 +29,7 @@ through a JSON round trip and read by `parseKeptSession`.
 | One stroke of a layer | one point past 20 000 | record refused whole |
 | The strokes of a layer | one stroke past 1 000 | record refused whole |
 | The path of a layer | one character past 500 000 | record refused whole |
-| The name of a placed field, through a direct `doc/field/add` | one character past 256 | record refused whole |
+| The name of a placed field, through a direct `doc/field/add` | one character past 4 096 | record refused whole |
 | The name of a placed field, through the inspector | 5 000 wanted | read back with 256 characters |
 | A form value | one character past 65 536 | record refused whole |
 

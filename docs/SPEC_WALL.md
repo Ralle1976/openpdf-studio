@@ -507,7 +507,7 @@ does not cost the work. It is a record of version 1:
   read as `Untitled`, since a bookmark never stands without one. A layer or a
   drawing with more than 1 000 strokes or with a stroke of more than 20 000
   points keeps its place without its strokes, and a path past 500 000 characters
-  is read as none. A placed field whose name is past 256 characters is dropped,
+  is read as none. A placed field whose name is past 4 096 characters is dropped,
   and the fields beside it stay. A record of a shape or value the studio does not
   write is refused whole as before.
 
