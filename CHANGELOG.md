@@ -130,6 +130,35 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **A Text, a Stroke or a Placed Field Past Its Cap No Longer Costs the Whole
+  Kept Session (#131)** (`src/core/keptParse.ts`, `src/core/keptRecord.ts`,
+  `src/core/outline.ts`, `src/pdf/outline.ts`, `docs/SPEC_WALL.md` §2.13,
+  `AT-T64`, `tests/core/keptRecordCaps.test.ts`,
+  `tests/state/keptLongTextWorkflow.test.ts`):
+  - *A text costs the text*: the studio wrote what a person typed or a file
+    carried — the note of 70 000 characters, the title of a bookmark, a
+    property of the metadata, the words of a layer, of a text edit, of a
+    placed field, of the watermark, of the numbering and of the header and
+    footer — and the boundary refused the whole record on reload for one text
+    past 65 536 characters: the notice said the kept work could not be read,
+    and the work of every open document was lost. A text past its cap is now
+    read as empty. A bookmark, which never stands without a title, is read as
+    `Untitled`, the title the studio gives a bookmark a file carries without
+    one.
+  - *Ink costs the ink*: a layer or a drawing with a stroke of more than
+    20 000 points, with more than 1 000 strokes or with a path past 500 000
+    characters keeps its place and costs the strokes or the path.
+  - *A field past its cap costs the field*: a placed field whose name is
+    longer than 256 characters is dropped, and the fields beside it stay. The
+    inspector cuts a name to 256 characters before it is written, so this
+    stands for a record written another way.
+  - *What the studio never writes is refused as before*: a text that is a
+    number, strokes that are not a list, a point that is not a point — a
+    record of a shape the studio does not know is still refused whole.
+  - *The loss is silent*: a text past its cap comes back empty without a
+    word. The inputs of the inspector take any length today; a limit where
+    the text is typed would make this plain, and it is not part of this fix.
+
 - **The Publisher of the Wiki Against What a Repository, an Environment or a
   Line of the Command Can Bring** (`scripts/wiki-publish.mjs`,
   `scripts/wiki-publish/repository.mjs`, `scripts/wiki-publish/desktop.mjs`,

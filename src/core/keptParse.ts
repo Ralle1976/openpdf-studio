@@ -65,10 +65,16 @@ export function read<T extends Record<string, Parser<unknown>>>(
   return out as { [K in keyof T]: T[K] extends Parser<infer R> ? R : never };
 }
 
-export const boundedString =
+/**
+ * A text of the work, typed or read from a file: one past `maxLength` is read
+ * as empty, so it costs the text and never the record it stands in.
+ */
+export const freeText =
   (maxLength: number): Parser<string> =>
-  (value) =>
-    typeof value === 'string' && value.length <= maxLength ? ok(value) : FAIL;
+  (value) => {
+    if (typeof value !== 'string') return FAIL;
+    return ok(value.length <= maxLength ? value : '');
+  };
 
 export const boundedText =
   (maxLength: number): Parser<string> =>
@@ -144,20 +150,6 @@ export function oneOf<T extends string | number>(values: readonly T[]): Parser<T
 export function listOf<T>(item: Parser<T>): Parser<T[]> {
   return (value) => {
     if (!Array.isArray(value)) return FAIL;
-    const out: T[] = [];
-    for (const entry of value) {
-      const parsed = item(entry);
-      if (!parsed.ok) return FAIL;
-      out.push(parsed.value);
-    }
-    return ok(out);
-  };
-}
-
-/** A list of at most `max` items; a longer one is not read. */
-export function boundedListOf<T>(item: Parser<T>, max: number): Parser<T[]> {
-  return (value) => {
-    if (!Array.isArray(value) || value.length > max) return FAIL;
     const out: T[] = [];
     for (const entry of value) {
       const parsed = item(entry);
