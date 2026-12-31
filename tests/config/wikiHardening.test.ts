@@ -41,7 +41,7 @@ describe('CWE-88 git option injection defense', () => {
     ['data scheme', 'data:text/plain,hello'],
     ['remote file host', 'file://evil.example/share/repo'],
     ['a file on a named host, which git reads as a network path', 'file://localhost/tmp/repo'],
-    ['a password in the address', 'https://user:hunter2@github.com/o/r'],
+    ['a password in the address', 'https://user:hunter2@example.com/o/r'],
   ])('rejects repository target with %s', (_label, badRepo) => {
     expect(publishWiki({ repository: badRepo, pages: new Map([['Home.md', HOME]]) })).toMatchObject({
       status: 'failed',
