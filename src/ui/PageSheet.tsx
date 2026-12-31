@@ -8,6 +8,7 @@ import type { DrawingKind } from '../core/drawing';
 import type { MeasureUnit } from '../core/measure';
 import type { BurnLayer, FieldKind, MarkupKind, Point, Quad, Rect, TextEdit, Tool } from '../core/types';
 import { typedValues } from '../core/typedValue';
+import { sanitizeLinkUrl } from '../pdf/links';
 import type { PageLink } from '../pdf/links';
 import { positionOfSource } from '../state/selectors';
 import type { RailPage } from '../state/selectors';
@@ -363,18 +364,20 @@ function PageLinkBox({ link, onGoToPage }: { link: PageLink; onGoToPage: (positi
     height: `${link.box.height}px`,
   };
 
-  if (link.url) {
+  if (link.url !== null) {
+    const safeUrl = sanitizeLinkUrl(link.url);
+    if (!safeUrl) return null;
     return (
       <a
         className="sheet__link"
-        href={link.url}
+        href={safeUrl}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={fillWords(t, 'Open {url}', { url: link.url })}
+        aria-label={fillWords(t, 'Open {url}', { url: safeUrl })}
         style={style}
         onClick={(event) => event.stopPropagation()}
       >
-        {link.url}
+        {safeUrl}
       </a>
     );
   }
