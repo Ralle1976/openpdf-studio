@@ -246,16 +246,18 @@ describe('the status bar', () => {
     expect(screen.getByTestId('active-page').textContent).toBe('Pages 1, 3 / 6');
     expect(screen.getByTestId('spread-indicator').textContent).toBe('Spread 1 / 3');
 
-    // German localization (single-page slot basis and two-page spread basis).
+    // German localization (single-page slot basis and two-page spread basis),
+    // a language the profile remembers: read only while the keeping is on (#149).
+    const deProvider = { getItem: () => 'de', setItem: () => undefined };
     rerender(
-      <LocaleProvider storage={{ getItem: () => 'de', setItem: () => undefined }} languages={[]}>
+      <LocaleProvider storage={deProvider} languages={[]} keeping={() => true}>
         <StatusBar doc={withDeleted} activePosition={2} totalPages={5} dirty={false} twoPages={false} />
       </LocaleProvider>,
     );
     expect(screen.getByTestId('active-page').textContent).toBe('Seite 3 von 6');
 
     rerender(
-      <LocaleProvider storage={{ getItem: () => 'de', setItem: () => undefined }} languages={[]}>
+      <LocaleProvider storage={deProvider} languages={[]} keeping={() => true}>
         <StatusBar doc={doc} activePosition={2} totalPages={6} dirty={false} twoPages coverPage={false} />
       </LocaleProvider>,
     );

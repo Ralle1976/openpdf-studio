@@ -19,7 +19,7 @@ import {
   assertHttpToHttpsRedirect,
   assertPageSecurityHeaders,
   assertWorkerSecurityHeaders,
-  extractReaderWorkerPath,
+  extractWorkerPaths,
 } from '../../scripts/live-smoke.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -104,11 +104,13 @@ describe('the content-security policy of the page', () => {
     expect(hostDocs).toContain("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'");
   });
 
-  it('Issue #58: live-smoke header assertions fail when any security header is missing and pass when present', () => {
+  it('Issue #58 and #150: live-smoke header assertions fail when any security header is missing and pass when present', () => {
     const validPageHeaders = {
       'strict-transport-security': 'max-age=31536000; includeSubDomains',
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'no-referrer',
+      'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+      'cross-origin-opener-policy': 'same-origin',
       'content-security-policy': "frame-ancestors 'none'; upgrade-insecure-requests",
       'cache-control': 'no-cache',
     };
@@ -149,7 +151,7 @@ describe('the content-security policy of the page', () => {
     ).toThrow();
 
     expect(
-      extractReaderWorkerPath('const w = new URL("assets/pdf.worker.min-Ab12Cd34.mjs", import.meta.url);'),
-    ).toBe('assets/pdf.worker.min-Ab12Cd34.mjs');
+      extractWorkerPaths('const w = new URL("assets/pdf.worker.min-Ab12Cd34.mjs", import.meta.url);'),
+    ).toEqual(['assets/pdf.worker.min-Ab12Cd34.mjs']);
   });
 });

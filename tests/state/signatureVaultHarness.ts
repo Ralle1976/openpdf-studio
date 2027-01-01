@@ -206,6 +206,12 @@ export function installFakeIndexedDb() {
                 schedule(finish);
               }
             };
+            /** A transaction of reads only is over once its last request answered; one that writes completes with the write. */
+            const settleRead = () => {
+              if (txLog.ops.every((op) => op === 'get' || op === 'getAllKeys')) {
+                (tx.oncomplete as (() => void) | null)?.();
+              }
+            };
             return {
               ...tx,
               set oncomplete(fn: (() => void) | null) {
@@ -229,6 +235,10 @@ export function installFakeIndexedDb() {
               abort: () => {
                 queueMicrotask(() => (tx.onabort as (() => void) | null)?.());
               },
+              // A listener of an event is one with its handler, the way the browser has it.
+              addEventListener: (type: string, fn: () => void) => {
+                tx[`on${type}`] = fn;
+              },
               objectStore: () => ({
                 get: (key: string) => {
                   txLog.ops.push('get');
@@ -242,9 +252,20 @@ export function installFakeIndexedDb() {
                       (getReq.onerror as (() => void) | null)?.();
                     } else {
                       (getReq.onsuccess as (() => void) | null)?.();
+                      settleRead();
                     }
                   });
                   return getReq;
+                },
+                getAllKeys: () => {
+                  txLog.ops.push('getAllKeys');
+                  const keysReq: Record<string, unknown> = { result: [], onsuccess: null, onerror: null };
+                  schedule(() => {
+                    keysReq.result = [...(databases.get(name)?.get(storeName)?.keys() ?? [])];
+                    (keysReq.onsuccess as (() => void) | null)?.();
+                    settleRead();
+                  });
+                  return keysReq;
                 },
                 put: (value: unknown, key: string) => {
                   txLog.ops.push('put');
@@ -274,7 +295,8 @@ export function installFakeIndexedDb() {
               databases.delete(name);
             },
           };
-          (req.onupgradeneeded as (() => void) | null)?.();
+          // A database that was not there is reported as asked from version 0.
+          (req.onupgradeneeded as ((event: { oldVersion: number }) => void) | null)?.({ oldVersion: 0 });
           req.transaction = null;
           if (upgradeAborted) {
             (req.onerror as (() => void) | null)?.();

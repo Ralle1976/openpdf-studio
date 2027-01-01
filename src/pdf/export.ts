@@ -38,13 +38,12 @@ import type { FormSource } from './formRead';
 import { flattenForm } from './formFlatten';
 import { writeFormFields } from './formWrite';
 import { writePlacedFields } from './formCreate';
-import { clearMetadata, writeMetadata } from './metadata';
 import { applyFormTabOrder } from './formTabOrder';
-import { writePdfAXmpMetadata } from './pdfaXmp';
 import { redactionRects, removeAnnotationsUnderRedactions, underRedaction } from './redactBoxes';
-import { hiddenAnnotationsOf, stripHiddenAnnotations } from './hiddenFlags';
+import { hiddenMarksOf } from './hiddenMarks';
 import { dropPrivatePageKeys } from './pageKeys';
-import { carryOptionalContent } from './optionalContent';
+import { hiddenLayersOf } from './optionalContent';
+import { finishCatalog } from './exportFinish';
 import { inkInBlack, provePagesOf, regionsOfCopiedPage, regionsOfPicturePage } from './bakePlan';
 import type { BakeRegion, ProofReport, UnprovenPage } from './bakePlan';
 import { redactPage, cutPageText } from './redactPage';
@@ -54,7 +53,6 @@ import { drawTextEdits, embedEditFonts } from './textEdits';
 import { leadToPagesOfFile, sweepUnreachable } from './sweep';
 import { pruneUnusedResources } from './pruneResources';
 import { dedupeIdenticalStreams } from './dedupeStreams';
-import { sanitizeDocument } from './sanitize';
 import type { SanitizeReport } from './sanitize';
 import type { RestTextRegion } from './restTextProof';
 import { watermarkBurnLayers } from './watermark';
@@ -142,7 +140,18 @@ export async function exportPdf(
   // workbench stands beside them under a name of its own.
   const usedFieldNames = new Set<string>();
   for (const source of sources) {
-    const form = readForm(source.document);
+    // A form the reader of the library cannot walk — a field tree that names
+    // itself in a circle, a field without a name — would end the export with a
+    // platform error. The export refuses by name instead.
+    let form: FormSource | null = null;
+    try {
+      form = readForm(source.document);
+    } catch {
+      throw new PdfError(
+        'unsupported',
+        'The export could not read the form of the document, so no file was written.',
+      );
+    }
     if (form) for (const field of form.fields) usedFieldNames.add(field.name);
   }
   let fieldsUnderRedactions = false;
@@ -558,49 +567,9 @@ export async function exportPdf(
   const keptFields =
     shouldFlatten && (forms.size > 0 || placedWritten) ? flattenForm(output, fonts) : [];
 
-  const effectiveStripMetadata = options.pdfa ? false : options.stripMetadata;
-  let sanitizeReport: SanitizeReport | undefined;
-  if (options.sanitize) {
-    const sanitizeOpts = options.pdfa
-      ? { ...options.sanitize, metadata: false, hiddenAnnotations: true }
-      : options.sanitize;
-    if (sanitizeOpts.metadata === false) {
-      if (effectiveStripMetadata) {
-        clearMetadata(output);
-      } else if (options.metadata) {
-        writeMetadata(output, options.metadata);
-      }
-    }
-    sanitizeReport = sanitizeDocument(output, sources, sanitizeOpts);
-    if (sanitizeOpts.hiddenLayers === false) {
-      const optionalContent = carryOptionalContent(output, sources);
-      if (optionalContent) {
-        hygiene.contentGroups = optionalContent.groups;
-        hygiene.hiddenGroups = optionalContent.hidden;
-      }
-    }
-  } else {
-    if (effectiveStripMetadata) {
-      clearMetadata(output);
-    } else if (options.metadata) {
-      writeMetadata(output, options.metadata);
-    }
-
-    if (options.stripHiddenAnnotations || options.pdfa) stripHiddenAnnotations(output);
-
-    // A hidden layer stays hidden: the layer configuration of the source
-    // travels into the fresh catalog, and the report counts what the file
-    // carries of it (C6, AT-P2-B06, B13).
-    const optionalContent = carryOptionalContent(output, sources);
-    if (optionalContent) {
-      hygiene.contentGroups = optionalContent.groups;
-      hygiene.hiddenGroups = optionalContent.hidden;
-    }
-  }
-
-  if (options.pdfa) {
-    writePdfAXmpMetadata(output, options.pdfa, options.metadata);
-  }
+  // The layers the source keeps hidden: an annotation of one is a hidden mark.
+  const hiddenLayers = hiddenLayersOf(sources);
+  const sanitizeReport = finishCatalog(output, sources, options, hygiene, hiddenLayers);
 
   const optimize = options.optimizeResources ?? true;
   await maybeYield();
@@ -625,21 +594,16 @@ export async function exportPdf(
   // of a page that was not exported must not be readable out of it.
   await maybeYield();
   sweepUnreachable(output);
-  const hiddenAnnotations = hiddenAnnotationsOf(output);
-  const askedHiddenStrip = Boolean(
-    options.stripHiddenAnnotations ||
-      options.pdfa ||
-      (options.sanitize && (options.sanitize.hiddenAnnotations ?? true)),
+  // A hidden mark that a layer of the source hid is a hidden mark still.
+  const hiddenAnnotations = hiddenMarksOf(
+    output,
+    hiddenLayers,
+    Boolean(
+      options.stripHiddenAnnotations ||
+        options.pdfa ||
+        (options.sanitize && (options.sanitize.hiddenAnnotations ?? true)),
+    ),
   );
-  // A hidden mark that is still in the table after the sweep is in the file,
-  // behind a link the strip does not know. The strip was asked for, so the
-  // file is not written: the promise of §4 is the file, not the attempt.
-  if (askedHiddenStrip && hiddenAnnotations > 0) {
-    throw new PdfError(
-      'unsupported',
-      'The export could not take every hidden annotation out of the file, so no file was written.',
-    );
-  }
 
   let effectivePermissions: ExportPermissions | undefined;
   const effectivePassword = options.pdfa ? undefined : options.password;

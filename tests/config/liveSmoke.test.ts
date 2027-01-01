@@ -1,12 +1,14 @@
 /**
- * What the live smoke reads out of the bundles of a page.
+ * What the live smoke reads out of the bundles of a page, and out of the
+ * headers of a host.
  *
  * `scripts/live-smoke.mjs` asks the live target whether it works, and the
- * check of the reader worker CSP needs the path of that worker first. pdf.js
- * writes the path into a chunk of its own, not into the entry (#76), so the
- * smoke reads every bundle the page names until one carries it. These tests
- * hold the discovery to a chunk graph written down here and to the chunk
- * graph of a real build.
+ * check of the worker CSP needs the paths of the worker scripts first. pdf.js
+ * writes the path of its worker into a chunk of its own, not into the entry
+ * (#76), and the entry names the crop worker (#150): the smoke reads every
+ * bundle the page names. These tests hold the discovery to a chunk graph
+ * written down here and to the chunk graph of a real build, and hold the
+ * page header check to the headers the reference host answers.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,11 +17,14 @@ import { join } from 'node:path';
 import { build } from 'vite';
 import { describe, expect, it } from 'vitest';
 
-import { bundlesOf, extractReaderWorkerPath, readerWorkerPathOf } from '../../scripts/live-smoke.mjs';
+import { assertPageSecurityHeaders, bundlesOf, extractWorkerPaths, workerPathsOf } from '../../scripts/live-smoke.mjs';
 
 // The chunks of a page in the order the page names them.
+const CROP = 'assets/ocrCrop.worker-9z8Y7x6w.js';
+const READER = 'assets/pdf.worker.min-C3d4E5f6.mjs';
 const PAGE: Record<string, string> = {
-  'assets/index-Ab12Cd34.js': 'import{r as reader}from"./pdfjs-Ef56Gh78.js";import{e as engine}from"./pdf-9f8e7d6c.js";',
+  'assets/index-Ab12Cd34.js':
+    'import{r as reader}from"./pdfjs-Ef56Gh78.js";new Worker(new URL(`/assets/ocrCrop.worker-9z8Y7x6w.js`,``+import.meta.url),{type:`classic`});',
   'assets/pdf-9f8e7d6c.js': '/* the engine of the export */',
   'assets/pdfjs-Ef56Gh78.js': 'const worker = new URL("assets/pdf.worker.min-C3d4E5f6.mjs", import.meta.url);',
   'assets/rolldown-C1d2E3f4.js': '/* the runtime of the bundler */',
@@ -38,34 +43,29 @@ function served(cacheControl: Record<string, string> = CACHED) {
   return { asked, open };
 }
 
-describe('the live smoke finds the reader worker across the bundles of a page', () => {
-  it('Issue #76: reads past the entry to the chunk of the reader, and stops at the one that names the worker', async () => {
-    expect(extractReaderWorkerPath(PAGE['assets/index-Ab12Cd34.js']!)).toBeNull();
-
+describe('the live smoke finds every worker script across the bundles of a page (AT-H25)', () => {
+  it('Issue #76 and #150: reads past the entry to the chunk of the reader, and the crop worker out of the entry', async () => {
     const { asked, open } = served();
 
-    await expect(readerWorkerPathOf(Object.keys(PAGE), open)).resolves.toBe('assets/pdf.worker.min-C3d4E5f6.mjs');
-    expect(asked).toEqual(Object.keys(PAGE).slice(0, 3));
+    await expect(workerPathsOf(Object.keys(PAGE), open)).resolves.toEqual([CROP, READER]);
+    expect(asked).toEqual(Object.keys(PAGE));
   });
 
-  it('Issue #76: fails by name when no bundle names a worker', async () => {
-    const names = ['assets/pdf-9f8e7d6c.js', 'assets/rolldown-C1d2E3f4.js'];
-
-    await expect(readerWorkerPathOf(names, served().open)).rejects.toThrow(
-      'could not locate hashed pdf.worker asset path in any bundle.',
-    );
+  it('names a worker once where a bundle names it twice, and none where a bundle names none', () => {
+    expect(extractWorkerPaths(`${READER} ${READER} ./pdf.worker.mjs`)).toEqual([READER]);
+    expect(extractWorkerPaths(PAGE['assets/pdf-9f8e7d6c.js']!)).toEqual([]);
   });
 
   it('holds the caching of every bundle it reads, and the answer of one it cannot read', async () => {
-    await expect(readerWorkerPathOf(Object.keys(PAGE), served({ 'cache-control': 'no-cache' }).open)).rejects.toThrow(
+    await expect(workerPathsOf(Object.keys(PAGE), served({ 'cache-control': 'no-cache' }).open)).rejects.toThrow(
       'Asset Cache-Control is too short',
     );
-    await expect(readerWorkerPathOf(['assets/missing.js'], served().open)).rejects.toThrow('assets/missing.js answered 404.');
+    await expect(workerPathsOf(['assets/missing.js'], served().open)).rejects.toThrow('assets/missing.js answered 404.');
   });
 
   // The bundle is built whole for this question, under a budget of its own (see
   // the packed faces): the chunk graph of a real build is what the smoke reads.
-  it('Issue #76: over the chunk graph of a real build, finds the worker where the build put it', { timeout: 120_000 }, async () => {
+  it('Issue #150: over the chunk graph of a real build, finds every worker script the build made', { timeout: 120_000 }, async () => {
     const outDir = mkdtempSync(join(tmpdir(), 'openpdf-smoke-'));
     try {
       const result = await build({ logLevel: 'silent', build: { write: false, outDir } });
@@ -79,13 +79,47 @@ describe('the live smoke finds the reader worker across the bundles of a page', 
       const open = (name: string) =>
         Promise.resolve({ ok: true, status: 200, headers: CACHED, text: () => Promise.resolve(code[name] ?? '') });
 
-      const worker = await readerWorkerPathOf(bundlesOf(page), open);
+      const workers = (await workerPathsOf(bundlesOf(page), open)).sort();
 
-      // The path is a file this build made, and of the form the worker is named by.
-      expect(files.map((file) => file.fileName)).toContain(worker);
-      expect(worker).toMatch(/^assets\/pdf\.worker\.min-[A-Za-z0-9_-]+\.mjs$/);
+      // Every worker script this build made is found, and nothing that is not one.
+      const made = files
+        .map((file) => file.fileName)
+        .filter((name) => /^assets\/[A-Za-z0-9._-]*worker[A-Za-z0-9._-]*\.m?js$/.test(name))
+        .sort();
+      expect(workers).toEqual(made);
+      expect(workers).toEqual([
+        expect.stringMatching(/^assets\/ocrCrop\.worker-[A-Za-z0-9_-]+\.js$/),
+        expect.stringMatching(/^assets\/pdf\.worker\.min-[A-Za-z0-9_-]+\.mjs$/),
+      ]);
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the page header check of the live smoke (AT-H25)', () => {
+  /** The headers the reference host answers the page with (`docs/HOST_SECURITY_HEADERS.md`). */
+  const HOST = {
+    'strict-transport-security': 'max-age=31536000; includeSubDomains',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+    'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+    'cross-origin-opener-policy': 'same-origin',
+    'content-security-policy': "frame-ancestors 'none'; upgrade-insecure-requests",
+    'cache-control': 'no-cache',
+  };
+
+  it('passes the headers of the reference host', () => {
+    expect(() => assertPageSecurityHeaders(HOST, true)).not.toThrow();
+  });
+
+  it('Issue #150: names a permissions policy that leaves a device open, and an opener policy that is not same-origin', () => {
+    expect(() =>
+      assertPageSecurityHeaders({ ...HOST, 'permissions-policy': 'camera=(self), microphone=(), geolocation=()' }, true),
+    ).toThrow("missing/invalid Permissions-Policy closing camera.");
+    // An opener policy of another value is refused as a missing one is.
+    expect(() =>
+      assertPageSecurityHeaders({ ...HOST, 'cross-origin-opener-policy': 'unsafe-none' }, true),
+    ).toThrow('missing/invalid Cross-Origin-Opener-Policy: same-origin.');
   });
 });

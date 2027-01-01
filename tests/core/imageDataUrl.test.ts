@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   decodeBase64ImageDataUrl,
+  declaredPixels,
+  isKeepableRaster,
   isValidJpegBytes,
   isValidPngBytes,
   isValidRasterImageDataUrl,
+  MAX_IMAGE_PIXELS,
 } from '../../src/core/imageDataUrl';
+import { bmpDeclaring, gifDeclaring, jpegDeclaring, pngDeclaring, webpDeclaring } from './declaredRaster';
 
 const VALID_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -64,5 +68,51 @@ describe('raster image data URL validation (Issue #89)', () => {
       0x00, 0xff, 0xd9,
     ]);
     expect(isValidJpegBytes(jpegZeroWidth)).toBe(false);
+  });
+});
+
+describe('the pixels an image declares (AT-T67)', () => {
+  it('a PNG or JPEG that declares more pixels than a canvas takes is no image of a record', () => {
+    const side = Math.floor(Math.sqrt(MAX_IMAGE_PIXELS));
+    for (const declaring of [pngDeclaring, jpegDeclaring]) {
+      expect(isValidRasterImageDataUrl(declaring(side, side)), declaring.name).toBe(true);
+      expect(isValidRasterImageDataUrl(declaring(16_000, 16_000)), declaring.name).toBe(false);
+      // Under the cap on each side, and over it in the product.
+      expect(isValidRasterImageDataUrl(declaring(65_535, 1_024)), declaring.name).toBe(false);
+    }
+  });
+
+  it('is read out of the header, and is nothing where the header says nothing', () => {
+    expect(declaredPixels(pngDeclaring(16_000, 16_000))).toBe(256_000_000);
+    expect(declaredPixels(jpegDeclaring(4_096, 4_096))).toBe(16_777_216);
+    for (const silent of ['data:image/png;base64,iVBORw0KGgo=', 'data:image/png;base64,AAAA', 'data:image/jpeg;base64,AAAA']) {
+      expect(declaredPixels(silent), silent).toBeNull();
+    }
+  });
+});
+
+describe('the pixels every raster declares (AT-T67)', () => {
+  it('reads the header of a GIF, a BMP and a WebP as well', () => {
+    expect(declaredPixels(gifDeclaring(640, 480))).toBe(640 * 480);
+    expect(declaredPixels(bmpDeclaring(800, 600))).toBe(800 * 600);
+    expect(declaredPixels(webpDeclaring(1024, 768))).toBe(1024 * 768);
+  });
+
+  it('reads nothing where the header of the type says nothing', () => {
+    // An AVIF names its size in a box the studio does not read.
+    expect(declaredPixels('data:image/avif;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28ybW9yYgAA')).toBeNull();
+  });
+
+  it('is keepable where its header names a size inside the budget, and nowhere else', () => {
+    expect(isKeepableRaster(gifDeclaring(640, 480))).toBe(true);
+    expect(isKeepableRaster(bmpDeclaring(800, 600))).toBe(true);
+    expect(isKeepableRaster(webpDeclaring(1024, 768))).toBe(true);
+    expect(isKeepableRaster(gifDeclaring(16_000, 16_000))).toBe(false);
+    expect(isKeepableRaster(bmpDeclaring(16_000, 16_000))).toBe(false);
+    expect(isKeepableRaster(webpDeclaring(16_000, 16_000))).toBe(false);
+    // A type whose header the studio cannot read names no size at all.
+    expect(isKeepableRaster('data:image/avif;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28ybW9yYgAA')).toBe(false);
+    // A file whose header says nothing is kept by its type alone.
+    expect(isKeepableRaster('data:image/png;base64,iVBORw0KGgo=')).toBe(true);
   });
 });

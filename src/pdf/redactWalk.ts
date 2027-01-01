@@ -251,7 +251,9 @@ export function walkStream(
           if (cuts.size > 0) {
             const cut = arraySpans(op, bytes, cuts, text);
             if (cut === null) return { refused: true };
-            spans.push(...cut);
+            // One by one: a spread of very many spans is more arguments than
+            // a script engine takes, and the walk would throw.
+            for (const span of cut) spans.push(span);
           }
           // The array as a whole is one run: the matrix takes the place the
           // kerning and the strings of it left (C14, C16).

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { exportPdf } from '../../src/pdf/export';
 import * as hidden from '../../src/pdf/hiddenFlags';
+import { sanitizeDocument } from '../../src/pdf/sanitize';
 import { sweepUnreachable } from '../../src/pdf/sweep';
 import { HIDING_FLAGS } from '../../src/pdf/widgetVisibility';
 import { exportPage, loadDocument } from './support';
@@ -30,7 +31,7 @@ async function documentWithHiddenAnnotations() {
 }
 
 /** A page with a note and the popup the note is read in, both listed on the page. */
-async function documentWithAPopup(noteFlags: number, popupFlags: number) {
+async function documentWithAPopup(noteFlags: number, popupFlags: number, subtypeUnderAReference = false) {
   const doc = await PDFDocument.create();
   const page = doc.addPage([300, 300]);
   const note = doc.context.register(
@@ -45,7 +46,8 @@ async function documentWithAPopup(noteFlags: number, popupFlags: number) {
   const popup = doc.context.register(
     doc.context.obj({
       Type: 'Annot',
-      Subtype: 'Popup',
+      // The subtype can stand under a number of its own instead of in the mark.
+      Subtype: subtypeUnderAReference ? doc.context.register(PDFName.of('Popup')) : PDFName.of('Popup'),
       Rect: [50, 50, 150, 100],
       Open: true,
       Parent: note,
@@ -115,15 +117,16 @@ async function documentWithAReply() {
 /**
  * The subtypes of every annotation a written file still carries under a
  * hiding flag, wherever the file keeps them: on a page or behind another mark.
+ * The flag is read the way a reader reads it, through a reference too.
  */
 async function hiddenInFile(bytes: Uint8Array): Promise<string[]> {
   const doc = await PDFDocument.load(bytes);
   const left: string[] = [];
   for (const [, object] of doc.context.enumerateIndirectObjects()) {
     if (!(object instanceof PDFDict) || !object.has(SUBTYPE) || !object.has(RECT)) continue;
-    const flags = object.get(FLAGS);
-    if (flags instanceof PDFNumber && (flags.asNumber() & HIDING_FLAGS) !== 0) {
-      left.push(String(object.get(SUBTYPE)));
+    const flags = object.lookupMaybe(FLAGS, PDFNumber);
+    if (flags && (flags.asNumber() & HIDING_FLAGS) !== 0) {
+      left.push(object.lookupMaybe(SUBTYPE, PDFName)?.decodeText() ?? String(object.get(SUBTYPE)));
     }
   }
   return left;
@@ -221,6 +224,131 @@ describe('the hidden-information report and explicit strip', () => {
     );
     page.node.addAnnot(mark);
     page.node.addAnnot(other);
+    const options = [{ docId: 'notes', document: doc }];
+    const pages = [exportPage('notes', 0)];
+
+    expect((await exportPdf(options, pages)).hiddenAnnotations).toBe(1);
+    await expect(exportPdf(options, pages, { stripHiddenAnnotations: true })).rejects.toThrow(
+      /no file was written/,
+    );
+  });
+
+  it('AT-X108 reads the hiding flag through a reference', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([300, 300]);
+    // The flag stands under a number of its own, as a file can write it.
+    const flags = doc.context.register(PDFNumber.of(2));
+    page.node.addAnnot(
+      doc.context.register(
+        doc.context.obj({
+          Type: 'Annot',
+          Subtype: 'Text',
+          Rect: [20, 20, 40, 40],
+          Contents: 'under a number of its own',
+          F: flags,
+        }),
+      ),
+    );
+
+    expect(hidden.hiddenAnnotationsOf(doc)).toBe(1);
+    const written = await writtenAfterStrip(doc);
+    expect(hidden.hiddenAnnotationsOf(doc)).toBe(0);
+    expect(await hiddenInFile(written)).toEqual([]);
+  });
+
+  it('Issue #146 takes a popup with its note when its subtype stands under a reference', async () => {
+    const written = await loadDocument(await writtenAfterStrip(await documentWithAPopup(2, 4, true)));
+
+    expect(written.getPages()[0]!.node.Annots()?.size() ?? 0).toBe(0);
+  });
+
+  it('Issue #146 takes an attachment out of a sanitized file when its subtype stands under a reference', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([300, 300]);
+    page.node.addAnnot(
+      doc.context.register(
+        doc.context.obj({
+          Type: 'Annot',
+          Subtype: doc.context.register(PDFName.of('FileAttachment')),
+          Rect: [20, 20, 40, 40],
+          FS: { Type: 'Filespec', F: 'secret.txt' },
+        }),
+      ),
+    );
+
+    const report = sanitizeDocument(doc, [], {
+      metadata: false,
+      hiddenAnnotations: false,
+      hiddenLayers: false,
+      attachmentsAndScripts: true,
+      privateData: false,
+    });
+
+    expect(report.attachmentsRemoved).toBe(1);
+    expect(page.node.has(PDFName.of('Annots'))).toBe(false);
+  });
+});
+
+/** A page with a note that belongs to a layer the document keeps hidden. */
+async function documentWithALayerHiddenNote() {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([300, 300]);
+  const group = doc.context.register(
+    doc.context.obj({ Type: 'OCG', Name: PDFString.of('InternalReview') }),
+  );
+  doc.catalog.set(PDFName.of('OCProperties'), doc.context.obj({ OCGs: [group], D: { OFF: [group] } }));
+  page.node.addAnnot(
+    doc.context.register(
+      doc.context.obj({
+        Type: 'Annot',
+        Subtype: 'Text',
+        Rect: [20, 20, 40, 40],
+        Contents: PDFString.of('the words of the note'),
+        OC: group,
+      }),
+    ),
+  );
+  return doc;
+}
+
+const HIDDEN_LAYERS = new Set(['InternalReview']);
+
+describe('the annotation a hidden layer hides', () => {
+  it('AT-X110 counts and takes an annotation of a hidden layer, and only when the layer is named', async () => {
+    const doc = await documentWithALayerHiddenNote();
+
+    expect(hidden.hiddenAnnotationsOf(doc)).toBe(0);
+    expect(hidden.hiddenAnnotationsOf(doc, HIDDEN_LAYERS)).toBe(1);
+
+    hidden.stripHiddenAnnotations(doc, HIDDEN_LAYERS);
+    sweepUnreachable(doc);
+
+    expect(hidden.hiddenAnnotationsOf(doc, HIDDEN_LAYERS)).toBe(0);
+    expect(doc.getPages()[0]!.node.Annots()?.size() ?? 0).toBe(0);
+  });
+
+  it('Issue #148 names a layer-hidden annotation in the report of a plain export, and takes it out on request', async () => {
+    const source = await loadDocument(await (await documentWithALayerHiddenNote()).save());
+    const options = [{ docId: 'notes', document: source }];
+    const pages = [exportPage('notes', 0)];
+
+    expect((await exportPdf(options, pages)).hiddenAnnotations).toBe(1);
+    const stripped = await exportPdf(options, pages, { stripHiddenAnnotations: true });
+
+    expect(stripped.hiddenAnnotations).toBe(0);
+    const written = await loadDocument(stripped.bytes);
+    expect(written.getPages()[0]!.node.Annots()?.size() ?? 0).toBe(0);
+  });
+
+  it('Issue #148 refuses the file while a layer-hidden mark stays in it behind a link the strip does not know', async () => {
+    const doc = await documentWithALayerHiddenNote();
+    const page = doc.getPages()[0]!;
+    const mark = page.node.lookupMaybe(PDFName.of('Annots'), PDFArray)!.get(0);
+    page.node.addAnnot(
+      doc.context.register(
+        doc.context.obj({ Type: 'Annot', Subtype: 'Text', Rect: [60, 20, 80, 40], F: PDFNumber.of(4), Clues: mark }),
+      ),
+    );
     const options = [{ docId: 'notes', document: doc }];
     const pages = [exportPage('notes', 0)];
 

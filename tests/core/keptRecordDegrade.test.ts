@@ -13,6 +13,7 @@ import { keptSession } from '../../src/state/keepRecord';
 import { initialState, reducer } from '../../src/state/reducer';
 import type { SessionState } from '../../src/state/types';
 import { makeDocState, makeOrder } from '../state/fixture';
+import { jpegDeclaring, pngDeclaring } from './declaredRaster';
 
 const PROTOTYPE_NAMES = ['__proto__', 'constructor', 'prototype'];
 const USUAL_NAME = 'invoice.recipient';
@@ -94,20 +95,30 @@ describe('a form value named like a member of Object.prototype (#128)', () => {
 });
 
 describe('a signature image the vault takes (#127)', () => {
-  it('of every raster type the vault names is kept as it is', () => {
+  it('of every raster type whose header the studio can read is kept as it is', () => {
     const ofVault = [
       ['png', VALID_PNG],
       ['jpeg', VALID_JPEG],
       ['webp', 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA=='],
       ['gif', 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'],
       ['bmp', 'data:image/bmp;base64,Qk1eAAAAAAAAAD4AAAAoAAAABAAAAAEAAAABAAEAAAAAAIgAAADEDgAAxA4='],
-      ['avif', 'data:image/avif;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28ybW9yYgAA'],
     ] as const;
 
     for (const [type, url] of ofVault) {
       const burn = reread(withSignatureImage(url)).documents[0]!.order[0]!.burns[0]!;
       expect(burn.imageDataUrl, type).toBe(url);
     }
+  });
+
+  it('AT-T67: a type whose header the studio cannot read is no image to keep', () => {
+    // An AVIF names its size in a box the studio does not read: the browser
+    // would decode the whole of it, and the studio cannot say how much that is.
+    const avif = 'data:image/avif;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28ybW9yYgAA';
+
+    const burn = reread(withSignatureImage(avif)).documents[0]!.order[0]!.burns[0]!;
+
+    expect(burn).toMatchObject({ id: 'burn-1', kind: 'signature' });
+    expect(burn.imageDataUrl).toBeUndefined();
   });
 
   it('that is a PNG or JPEG the decoder refuses costs the image and keeps the layer', () => {
@@ -124,6 +135,15 @@ describe('a signature image the vault takes (#127)', () => {
       const burn = record.order[0]!.burns[0]!;
       expect(burn, url).toMatchObject({ id: 'burn-1', kind: 'signature', rect: { x: 10, y: 10, width: 120, height: 60 } });
       expect(burn.imageDataUrl, url).toBeUndefined();
+    }
+  });
+
+  it('AT-T67: an image that declares more pixels than a canvas takes costs the image and keeps the layer', () => {
+    for (const url of [pngDeclaring(16_000, 16_000), jpegDeclaring(16_000, 16_000)]) {
+      const burn = reread(withSignatureImage(url)).documents[0]!.order[0]!.burns[0]!;
+
+      expect(burn, url.slice(0, 22)).toMatchObject({ id: 'burn-1', kind: 'signature' });
+      expect(burn.imageDataUrl, url.slice(0, 22)).toBeUndefined();
     }
   });
 

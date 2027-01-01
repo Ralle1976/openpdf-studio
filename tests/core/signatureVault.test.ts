@@ -3,20 +3,23 @@ import { describe, expect, it } from 'vitest';
 import {
   cleanPaperBackground,
   computeStrokeWidths,
-  createEmptyVault,
   cropRgbaBuffer,
-  deleteSignature,
   findInkBoundingBox,
+  strokesToSvgPath,
+  trimStrokesBoundingBox,
+} from '../../src/core/signatureInk';
+import {
+  createEmptyVault,
+  deleteSignature,
   getDefaultSignature,
   parseSignatureVault,
   renameSignature,
   serializeSignatureVault,
   setDefaultSignature,
   SIGNATURE_VAULT_CAP,
-  strokesToSvgPath,
-  trimStrokesBoundingBox,
   upsertSignature,
 } from '../../src/core/signatureVault';
+import { jpegDeclaring, pngDeclaring } from './declaredRaster';
 
 function makeRgbaCanvas(
   width: number,
@@ -364,5 +367,23 @@ describe('signatureVault persistence, migration, and cap rules', () => {
     });
     expect(upserted.saved.imageDataUrl).toBeUndefined();
     expect(upserted.saved.svgPath).toBeUndefined();
+  });
+
+  it('AT-T67: drops a signature whose only content is an image that declares more pixels than a canvas takes', () => {
+    const silent = 'data:image/png;base64,iVBORw0KGgo=';
+    const parsed = parseSignatureVault(
+      JSON.stringify({
+        version: 1,
+        items: [
+          { id: 'giant-png', name: 'Giant', kind: 'signature', mode: 'image', strokes: [], text: '', imageDataUrl: pngDeclaring(16_000, 16_000) },
+          { id: 'giant-jpeg', name: 'Giant too', kind: 'initials', mode: 'image', strokes: [], text: '', imageDataUrl: jpegDeclaring(16_000, 16_000) },
+          // One whose header says nothing is taken by its type alone, as before.
+          { id: 'silent-png', name: 'Silent', kind: 'signature', mode: 'image', strokes: [], text: '', imageDataUrl: silent },
+        ],
+      }),
+    );
+
+    // A signature without strokes, text or image is no signature.
+    expect(parsed.items.map((item) => [item.id, item.imageDataUrl])).toEqual([['silent-png', silent]]);
   });
 });

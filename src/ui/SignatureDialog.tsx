@@ -5,9 +5,8 @@ import {
   DEFAULT_SIGNATURE_INK,
   SIGNATURE_INK_SWATCHES,
   savedSignatureToPayload,
-  strokesToSvgPath,
-  trimStrokesBoundingBox,
 } from '../core/signatureVault';
+import { strokesToSvgPath, trimStrokesBoundingBox } from '../core/signatureInk';
 import type {
   SavedSignature,
   SignatureCreateMode,

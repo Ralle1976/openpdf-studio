@@ -10,13 +10,20 @@ import type { KeptDocument, KeptSession } from '../../src/core/keep';
 import { UNTITLED_BOOKMARK } from '../../src/core/outline';
 import { renameOutlineEntry } from '../../src/core/outlineEdit';
 import {
+  MAX_DOCUMENTS,
   MAX_FIELD_NAME_LENGTH,
+  MAX_FIELD_OPTIONS,
+  MAX_OUTLINE_ENTRIES,
+  MAX_PAGE_ENTRIES,
+  MAX_PAGES,
   MAX_STROKES,
   MAX_STROKE_POINTS,
   MAX_SVG_PATH_LENGTH,
   MAX_TEXT_LENGTH,
   parseKeptSession,
 } from '../../src/core/keptRecord';
+import type { DrawingMark } from '../../src/core/drawing';
+import type { DistanceMeasurement } from '../../src/core/measure';
 import { EMPTY_METADATA } from '../../src/core/metadata';
 import type { BurnLayer, Markup, PlacedField, TextEdit } from '../../src/core/types';
 import { DEFAULT_WATERMARK } from '../../src/core/watermark';
@@ -250,5 +257,130 @@ describe('the shape of a value the studio does not write', () => {
     spoil(record.documents[0] as Spoiled);
 
     expect(parseKeptSession(record)).toBeNull();
+  });
+});
+
+/** An array that counts every entry of it that is read. */
+function watched(entries: unknown[]): { list: unknown[]; entriesRead: () => number } {
+  let read = 0;
+  const list = new Proxy(entries, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) read += 1;
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  return { list, entriesRead: () => read };
+}
+
+const drawing: DrawingMark = {
+  id: 'line-1',
+  kind: 'line',
+  start: { x: 10, y: 10 },
+  end: { x: 90, y: 60 },
+  strokes: [],
+  color: '#1b1f27',
+  strokeWidth: 2,
+  opacity: 1,
+};
+
+const measurement: DistanceMeasurement = {
+  id: 'meas-1',
+  start: { x: 10, y: 10 },
+  end: { x: 110, y: 10 },
+  unit: 'cm',
+  scaleRatio: 50,
+  color: '#b3261e',
+};
+
+/** A record the studio wrote with one of everything a page keeps on its one page. */
+function aFullRecord(): KeptSession {
+  return reread(
+    run(
+      opened(),
+      addNote,
+      { type: 'doc/burn/add', layer: layer() },
+      { type: 'doc/field/add', pageId: 'page-0', field: placed({ kind: 'dropdown', options: ['One', 'Two'] }) },
+      { type: 'doc/textEdit/add', pageId: 'page-0', edit: textEdit() },
+      { type: 'doc/drawing/add', pageId: 'page-0', drawing },
+      { type: 'doc/measure/add', pageId: 'page-0', measurement },
+      { type: 'doc/outline/edit', outline: [bookmark] },
+    ),
+  );
+}
+
+const documentOf = (record: KeptSession) => record.documents[0]! as unknown as Record<string, unknown>;
+const pageOf = (record: KeptSession) => (documentOf(record).order as Record<string, unknown>[])[0]!;
+
+describe('a list past its count cap (AT-T65)', () => {
+  it.each([
+    ['documents of a session', MAX_DOCUMENTS, (record: KeptSession) => record as unknown as Record<string, unknown>, 'documents'],
+    ['pages of a document', MAX_PAGES, documentOf, 'order'],
+    ['bookmarks of a document', MAX_OUTLINE_ENTRIES, documentOf, 'outline'],
+    ...['markups', 'burns', 'fields', 'textEdits', 'drawings', 'measurements'].map(
+      (list): [string, number, (record: KeptSession) => Record<string, unknown>, string] => [
+        `${list} of a page`,
+        MAX_PAGE_ENTRIES,
+        pageOf,
+        list,
+      ],
+    ),
+  ] as [string, number, (record: KeptSession) => Record<string, unknown>, string][])(
+    'the %s past their cap refuse the record before an entry of the list is read',
+    (_, cap, holder, key) => {
+      const record = aFullRecord();
+      const one = (holder(record)[key] as unknown[])[0];
+      const long = watched(Array.from({ length: cap + 1 }, () => one));
+      holder(record)[key] = long.list;
+
+      expect(parseKeptSession(record)).toBeNull();
+      expect(long.entriesRead()).toBe(0);
+    },
+  );
+
+  it('the options of a placed field past their cap refuse the record', () => {
+    const record = aFullRecord();
+    const field = (pageOf(record).fields as Record<string, unknown>[])[0]!;
+    pageOf(record).fields = [
+      { ...field, options: Array.from({ length: MAX_FIELD_OPTIONS + 1 }, () => 'One') },
+    ];
+
+    expect(parseKeptSession(record)).toBeNull();
+  });
+
+  it('a list at its cap is read whole', () => {
+    const record = aFullRecord();
+    const page = pageOf(record);
+    page.markups = Array.from({ length: MAX_PAGE_ENTRIES }, () => (page.markups as unknown[])[0]);
+
+    const read = parseKeptSession(record);
+
+    expect(read!.documents[0]!.order[0]!.markups).toHaveLength(MAX_PAGE_ENTRIES);
+  });
+});
+
+describe('the budget of the lists of one record (AT-T65)', () => {
+  const blank = { id: 'page-0', sourceIndex: 0, rotation: 0, deleted: false, markups: [], burns: [] };
+
+  function sessionOf(count: number, order: unknown): unknown {
+    const document = { ...documentOf(aFullRecord()), outline: undefined, order };
+    return { ...aFullRecord(), documents: Array.from({ length: count }, () => document) };
+  }
+
+  // A million entries take the reader a few seconds; the budget is measured, not timed.
+  it('is read where the lists fill it exactly', { timeout: 30_000 }, () => {
+    // 100 documents of 9,999 pages: 999,900 pages and the 100 documents.
+    const record = sessionOf(100, Array.from({ length: 9_999 }, () => blank));
+
+    expect(parseKeptSession(record)!.documents).toHaveLength(100);
+  });
+
+  it('refuses the record where the lists pass it, and the list that crosses the budget is not walked', { timeout: 30_000 }, () => {
+    // 100 documents and 99 lists of 10,000 pages come to 990,100: the hundredth list crosses.
+    const crossing = watched(Array.from({ length: 10_000 }, () => blank));
+    const record = sessionOf(99, Array.from({ length: 10_000 }, () => blank));
+    (record as { documents: unknown[] }).documents.push({ ...documentOf(aFullRecord()), outline: undefined, order: crossing.list });
+
+    expect(parseKeptSession(record)).toBeNull();
+    expect(crossing.entriesRead()).toBe(0);
   });
 });

@@ -148,9 +148,14 @@ function Probe() {
 function mountSession({
   storage,
   languages,
-}: { storage?: ReturnType<typeof memoryStorage> | null; languages?: readonly string[] } = {}) {
+  keeping,
+}: {
+  storage?: ReturnType<typeof memoryStorage> | null;
+  languages?: readonly string[];
+  keeping?: () => boolean;
+} = {}) {
   return render(
-    <LocaleProvider storage={storage} languages={languages}>
+    <LocaleProvider storage={storage} languages={languages} keeping={keeping}>
       <Probe />
     </LocaleProvider>,
   );
@@ -176,16 +181,48 @@ describe('the switch of the language', () => {
     expect(document.documentElement.lang).toBe('de');
   });
 
-  it('AT-U147 keeps the choice for the next visit', () => {
+  it('AT-U147 keeps the choice for the next visit while the keeping is on', () => {
     const store = memoryStorage();
-    const session = mountSession({ storage: store, languages: ['en'] });
+    const session = mountSession({ storage: store, languages: ['en'], keeping: () => true });
     fireEvent.click(screen.getByRole('button', { name: 'German' }));
     session.unmount();
     expect(store.getItem(LOCALE_KEY)).toBe('de');
 
     // The stored choice wins over the language of the browser.
-    mountSession({ storage: store, languages: ['en'] });
+    mountSession({ storage: store, languages: ['en'], keeping: () => true });
     expect(screen.getByTestId('probe-open').textContent).toBe('Dokument öffnen');
+  });
+
+  it('AT-T66 writes nothing while the keeping is off, and speaks the language of the browser at the next visit', () => {
+    const store = memoryStorage();
+    const session = mountSession({ storage: store, languages: ['en'], keeping: () => false });
+    fireEvent.click(screen.getByRole('button', { name: 'German' }));
+    // The choice holds for the tab.
+    expect(screen.getByTestId('probe-open').textContent).toBe('Dokument öffnen');
+    session.unmount();
+    expect(store.getItem(LOCALE_KEY)).toBeNull();
+
+    mountSession({ storage: store, languages: ['en'], keeping: () => false });
+    expect(screen.getByTestId('probe-open').textContent).toBe('Open document');
+  });
+
+  it('Issue #149: does not read the choice while the keeping is off', () => {
+    const store = memoryStorage();
+    store.setItem(LOCALE_KEY, 'de');
+    const asked: string[] = [];
+    mountSession({
+      storage: {
+        getItem: (key: string) => {
+          asked.push(key);
+          return store.getItem(key);
+        },
+        setItem: store.setItem,
+      },
+      languages: ['en'],
+      keeping: () => false,
+    });
+    expect(screen.getByTestId('probe-open').textContent).toBe('Open document');
+    expect(asked).toEqual([]);
   });
 
   it('AT-U148 speaks the language of the browser on the first start', () => {
@@ -196,7 +233,7 @@ describe('the switch of the language', () => {
   it('AT-U149 falls back to English where no language is named', () => {
     const store = memoryStorage();
     store.setItem(LOCALE_KEY, 'fr');
-    mountSession({ storage: store, languages: ['en'] });
+    mountSession({ storage: store, languages: ['en'], keeping: () => true });
     expect(screen.getByTestId('probe-open').textContent).toBe('Open document');
   });
 
@@ -213,7 +250,7 @@ describe('the switch of the language', () => {
         throw new Error('The origin may not write.');
       },
     };
-    mountSession({ storage: unwriteable, languages: ['en'] });
+    mountSession({ storage: unwriteable, languages: ['en'], keeping: () => true });
     fireEvent.click(screen.getByRole('button', { name: 'German' }));
     expect(screen.getByTestId('probe-open').textContent).toBe('Dokument öffnen');
   });

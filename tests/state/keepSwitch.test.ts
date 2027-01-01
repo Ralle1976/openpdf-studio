@@ -2,10 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { KEEP_QUIET_MS, KEEP_WARNING } from '../../src/core/keep';
-import type { Keeper } from '../../src/state/keeper';
+import { Keeper } from '../../src/state/keeper';
 import { isKept, keepWarning, needsLeaveGuard } from '../../src/state/keepRecord';
 import { isDirty } from '../../src/state/selectors';
 import { signatureVaultStore } from '../../src/state/signatureVaultStore';
+import { LOCALE_KEY } from '../../src/ui/words';
 import { makeDocState } from './fixture';
 import {
   asks,
@@ -241,5 +242,36 @@ describe('throwing the switch in this tab', () => {
     } finally {
       reloadSpy.mockRestore();
     }
+  });
+});
+
+describe('the entry of the language goes with the switch (AT-T66)', () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('is taken away when the switch is thrown off', async () => {
+    window.localStorage.setItem(LOCALE_KEY, 'de');
+    const { keeper } = await changed(makeSlot());
+
+    await keeper.turnOff();
+    expect(window.localStorage.getItem(LOCALE_KEY)).toBeNull();
+  });
+
+  it('is taken away by a start that finds the switch off', async () => {
+    window.localStorage.setItem(LOCALE_KEY, 'de');
+    const view = start(makeSlot(), opening(), makeSetting(true).setting);
+    running = view.keeper;
+
+    await breathe();
+    expect(window.localStorage.getItem(LOCALE_KEY)).toBeNull();
+  });
+
+  it('is taken away by a Clear all that finds no keeper', async () => {
+    window.localStorage.setItem(LOCALE_KEY, 'de');
+    const keeper = new Keeper(makeSlot().slot, { dispatch: () => undefined, open: opening() }, makeSetting(true).setting);
+
+    expect(await keeper.clearAll()).toBe('cleared');
+    expect(window.localStorage.getItem(LOCALE_KEY)).toBeNull();
   });
 });

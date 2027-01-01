@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "manifestHash": "11d93bf5e63b88f4e7a1b99d0c9d1443e6ac14ec28ad361c33e869b8dbd30443",
-  "docsHash": "9c3a78236c2f131bfcebab0c561158da3bd17b19ccd69378c6c92cd01d4b4976",
+  "manifestHash": "c8a8dfb3ec49823ad40d02ceb8c243fd9b55a2ae0f9e4261060ba953cdaca21c",
+  "docsHash": "08bbc07803971b01626d9a67d6a3c4980bf727dd6ccdfb58ac7a2101c6488eff",
   "videos": {
     "01": {
       "slug": "einstieg-seiten-organisieren",
@@ -35,10 +35,10 @@
     },
     "06": {
       "slug": "export-pdfa-und-datenschutz",
-      "sourceHash": "b4d9a2d49bca362b8b7e8f7eeec134766789f4cff17d758f40e0c430e0bf89a2",
+      "sourceHash": "4d6e3a52a72369bd0f7154c91eb4f8559488eed8f806edb79238f77687e273bc",
       "narrationHash": "b392bff9c5a3908e832f53dd5e05c7ccff0babf2b0e67eda338cee518a4c004c",
-      "producedAt": "2026-12-31T18:35:45.960Z"
+      "producedAt": "2027-01-01T11:36:55.800Z"
     }
   },
-  "docsUpdatedAt": "2026-12-31T18:39:22.901Z"
+  "docsUpdatedAt": "2027-01-01T11:36:55.745Z"
 }

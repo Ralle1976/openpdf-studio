@@ -29,6 +29,33 @@ export const MAX_STROKES = 1_000;
 export const MAX_STROKE_POINTS = 20_000;
 
 /**
+ * Boundary count caps for the lists of a record. A list is read by its length
+ * before one entry of it is parsed, and a list past its cap refuses the
+ * record whole: the documents of a session, the pages of a document, every
+ * list of a page, the bookmarks of a document and the options of a field.
+ */
+export const MAX_DOCUMENTS = 1_000;
+export const MAX_PAGES = 100_000;
+export const MAX_PAGE_ENTRIES = 10_000;
+export const MAX_OUTLINE_ENTRIES = 10_000;
+export const MAX_FIELD_OPTIONS = 1_000;
+
+/** How many entries the lists of one record may hold between them; the record is refused where the budget ends. */
+export const MAX_RECORD_ENTRIES = 1_000_000;
+let counted = 0;
+
+/** Starts the budget of a record over. */
+export function startRecord(): void {
+  counted = 0;
+}
+
+/** Counts a list against the budget of the record; true where it is past its cap or the record past its budget. */
+export function overBudget(length: number, max = Number.MAX_SAFE_INTEGER): boolean {
+  counted += length;
+  return length > max || counted > MAX_RECORD_ENTRIES;
+}
+
+/**
  * Boundary numeric caps for geometry and typography in an imported or kept record.
  *
  * PDF user space caps real sheets far below `1_000_000` pt; staying within these
@@ -152,9 +179,10 @@ export function oneOf<T extends string | number>(values: readonly T[]): Parser<T
   return (value) => (known.includes(value) ? ok(value as T) : FAIL);
 }
 
-export function listOf<T>(item: Parser<T>): Parser<T[]> {
+/** Reads a list of at most `max` entries; a longer one is refused before an entry of it is read. */
+export function listOf<T>(item: Parser<T>, max = Number.MAX_SAFE_INTEGER): Parser<T[]> {
   return (value) => {
-    if (!Array.isArray(value)) return FAIL;
+    if (!Array.isArray(value) || overBudget(value.length, max)) return FAIL;
     const out: T[] = [];
     for (const entry of value) {
       const parsed = item(entry);

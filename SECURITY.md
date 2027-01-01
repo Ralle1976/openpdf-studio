@@ -8,8 +8,9 @@ that same machine. There is no server, no account, no upload and no telemetry:
 after the bundle is loaded the code makes no request to a host outside its own
 origin, and a test proves it (`AT-U06`). What it asks of its own origin is the
 worker of the reader when the first document opens and, when a proof of a
-picture runs, the worker, the core and the language data of the proof — files
-of the same tree, named in `public/ocr/NOTICE.md`.
+picture runs, the worker that cuts the picture out of the page and the worker,
+the core and the language data of the proof — files of the same tree, the engine
+named in `public/ocr/NOTICE.md`.
 
 That makes the trust boundary the machine the workbench runs on. A document you
 open is a document you can edit — including its redactions, its signatures and
@@ -33,9 +34,10 @@ was not exported included.
 Since v0.6 a switch turns the keeping off: *Keep unsaved work in this browser*,
 on the first screen and at the end of the inspector. Since the same version the
 keeping is **opt-in**: a first visitor of the browser stores nothing of a
-document, and the switch stands as off until it is thrown on. While it is off nothing is written,
-and the copy in the profile is discarded without being read — when the switch is
-thrown, and at every start that finds it off. A record that an older version of
+document, and the switch stands as off until it is thrown on. While it is off nothing is
+written — not the choice of a language, and no empty database of the store is made — and
+the copies in the profile, the one in the signature vault among them, are discarded
+without being read — when the switch is thrown, and at every start that finds it off. A record that an older version of
 the studio left behind is thrown away at the start instead of being brought back.
 The switch stands in the local storage of this site and outlives a reload; a tab
 with unsaved work then asks before it is left, and a reload loses the work. On a
@@ -92,9 +94,12 @@ adds it (`frame-ancestors 'none'`) beside its TLS.
 governs the page. A worker started from a script of the origin carries the
 policy of the *response* that delivered that script — and a plain file answer
 carries none, as was measured against the built bundle: a fetch and an
-`importScripts` to another host ran inside the worker. The workbench starts two
-such workers, the reader's and the proof's, and both are built from sources
-that name no other host (`AT-U06`); the proof speaks to its engine through the
+`importScripts` to another host ran inside the worker. The workbench starts
+three such workers: the reader's, the proof's, and the one that cuts the
+picture of a page out before the proof reads it — the studio's own, built from
+`src/workers/ocrCrop.worker.ts`, which asks for nothing and answers with the
+picture it cut. All three are built from sources that name no other host
+(`AT-U06`); the proof speaks to its engine through the
 worker file of its own origin only (`AT-V05`). That file is the library's own,
 corrected in three places by `scripts/fetch-ocr-assets.mjs`: it hands the bytes
 of a language entry to the start of the engine where it must hand the code, and
@@ -107,19 +112,27 @@ to the public closes the gap with a header on the worker scripts. Measured with
 
     Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'
 
-on both worker scripts, the workbench wrote its files, the proof included.
-Without `'wasm-unsafe-eval'` in that header the engine of the proof never
-starts, and the export refuses with a word about the 30 seconds it waited.
+on every worker script, the workbench wrote its files, the proof included: the
+proof run of the probe was held against the bundle served with the whole
+header set of the reference host. Without `'wasm-unsafe-eval'` in that header
+the engine of the proof never starts, and the export refuses with a word about
+the 30 seconds it waited.
 
-The studio stands as a demo at <https://openpdf.ralle1976.cloud/>. That host
-carries the page policy beside its TLS — `frame-ancestors 'none'` among its
-directives — and adds the measured header to both worker scripts, so the
-reader and the proof are held to their own origin there as well. The reference
-nginx configuration lives in [`docs/HOST_SECURITY_HEADERS.md`](docs/HOST_SECURITY_HEADERS.md).
-The smoke of a live target (`npm run live:smoke -- <address>`) reads the target
-the way a buyer does, asserts the live security headers on the root page and
-both worker scripts as well as the HTTP-to-HTTPS redirect, and names the build
-it carries beside the build of this tree; it changes nothing on the target.
+The studio stands as a demo at <https://openpdf.ralle1976.cloud/>. The
+reference nginx configuration lives in
+[`docs/HOST_SECURITY_HEADERS.md`](docs/HOST_SECURITY_HEADERS.md): it carries
+the page policy beside its TLS — `frame-ancestors 'none'` among its
+directives —, a `Permissions-Policy` that closes the camera, the microphone
+and the location of the machine to the page, a `Cross-Origin-Opener-Policy:
+same-origin` that cuts the window off from other origins, and the measured
+header on every worker script, so the reader, the cut and the proof are held
+to their own origin. The smoke of a live target (`npm run live:smoke --
+<address>`) reads the target the way a buyer does, asserts these headers on
+the root page, reads every bundle the page names and asserts the worker CSP on
+every worker script a bundle names — a worker a build adds is covered without
+the smoke being told —, and asserts the HTTP-to-HTTPS redirect; it names the
+build the target carries beside the build of this tree, and changes nothing
+on the target.
 
 The probe (`npm run privacy`) drives the built bundle and holds the policy
 against the browser: every request of the work stays on the origin the page

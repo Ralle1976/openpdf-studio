@@ -141,8 +141,9 @@ is meant to stand there.
 - [ ] The bundle was put there by hand, and the host carries the security
       headers documented in [`docs/HOST_SECURITY_HEADERS.md`](HOST_SECURITY_HEADERS.md)
       (`Strict-Transport-Security`, `X-Content-Type-Options: nosniff`,
-      `Referrer-Policy`, page `Content-Security-Policy` with
-      `frame-ancestors 'none'`, worker CSP on both worker scripts, HTML vs
+      `Referrer-Policy`, `Permissions-Policy`,
+      `Cross-Origin-Opener-Policy`, page `Content-Security-Policy` with
+      `frame-ancestors 'none'`, worker CSP on every worker script, HTML vs
       `/assets/` `Cache-Control`, and HTTP-to-HTTPS redirect)
 - [ ] The videos of the academy were put there as well: the twelve files of
       `public/videos/` — every video of `docs/help-manifest.json` as `.webm`
@@ -159,7 +160,8 @@ is meant to stand there.
       `404` — the academy breaks with the next release.
 - [ ] `npm run live:smoke -- <address> --expect-this-build` is green: the
       target answers, carries the required host security headers on `/` and
-      both worker scripts, redirects HTTP to HTTPS, hands out `robots.txt` and
+      every worker script the bundle names, redirects HTTP to HTTPS,
+      hands out `robots.txt` and
       `sitemap.xml` as files of their own, answers every video of the academy
       as a video with a body, opens a document, writes it out with
       every page, asks the network for nothing outside its own origin, and

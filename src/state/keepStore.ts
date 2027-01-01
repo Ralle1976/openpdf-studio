@@ -3,7 +3,8 @@
  *
  * A database of the browser profile holds the files and one record; a Web Lock
  * says which tab may write them. Without the lock nothing is written at all:
- * two tabs would write over the work of each other.
+ * two tabs would write over the work of each other. A profile that never kept
+ * anything holds no database: the sweep of a start with the switch off makes none.
  */
 import type { KeptSession } from '../core/keep';
 
@@ -31,7 +32,8 @@ const RECORD = 'session';
 const LOCK = 'openpdf-studio-kept';
 
 class BrowserSlot implements KeepSlot {
-  private database: Promise<IDBDatabase> | null = null;
+  /** The connection, once it stands; a sweep that finds no database has none to remember. */
+  private database: Promise<IDBDatabase | null> | null = null;
   /** A grant that belongs to an earlier claim is given back at once. */
   private generation = 0;
   private holder: (() => void) | null = null;
@@ -103,52 +105,39 @@ class BrowserSlot implements KeepSlot {
   }
 
   commit(record: KeptSession | null): Promise<void> {
+    // A sweep of a profile that never held the database leaves it without one.
     return this
-      .run('readwrite', (store) => {
-        const named = new Set(record?.documents.map((document) => document.file));
-        const keys = store.getAllKeys();
-        // The sweep runs inside the transaction, so no stored file outlives its record.
-        keys.onsuccess = () => {
-          for (const key of keys.result) {
-            if (key !== RECORD && !named.has(String(key))) store.delete(key);
-          }
-        };
-        if (record) store.put(record, RECORD);
-        else store.delete(RECORD);
-        return keys;
-      })
+      .run(
+        'readwrite',
+        (store) => {
+          const named = new Set(record?.documents.map((document) => document.file));
+          const keys = store.getAllKeys();
+          // The sweep runs inside the transaction, so no stored file outlives its record.
+          keys.onsuccess = () => {
+            for (const key of keys.result) {
+              if (key !== RECORD && !named.has(String(key))) store.delete(key);
+            }
+          };
+          if (record) store.put(record, RECORD);
+          else store.delete(RECORD);
+          return keys;
+        },
+        record === null,
+      )
       .then(() => undefined);
   }
 
-  private open(): Promise<IDBDatabase> {
-    if (!this.database) {
-      this.database = new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(DATABASE, VERSION);
-        request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-        request.onsuccess = () => {
-          const database = request.result;
-          // A newer version in another tab closes this connection; the next call opens again.
-          database.onversionchange = () => {
-            this.database = null;
-            database.close();
-          };
-          resolve(database);
-        };
-        request.onerror = () => reject(request.error ?? new Error('The storage could not be opened.'));
-      }).catch((error: unknown) => {
-        // A failed open is not remembered: the next attempt asks the browser again.
-        this.database = null;
-        throw error;
-      });
-    }
-    return this.database;
-  }
-
+  /**
+   * Asks for the database and runs the requests of one transaction. A sweep
+   * that finds no database is over before it began.
+   */
   private async run<T>(
     mode: IDBTransactionMode,
     requests: (store: IDBObjectStore) => IDBRequest<T>,
-  ): Promise<T> {
-    const database = await this.open();
+    sweep = false,
+  ): Promise<T | undefined> {
+    const database = await this.open(sweep);
+    if (!database) return undefined;
     return new Promise<T>((resolve, reject) => {
       const transaction = database.transaction(STORE, mode);
       const request = requests(transaction.objectStore(STORE));
@@ -158,6 +147,50 @@ class BrowserSlot implements KeepSlot {
       transaction.addEventListener('abort', failed);
       transaction.addEventListener('error', failed);
     });
+  }
+
+  /**
+   * Opens the database. The open that asks for a version makes a database
+   * that is not there; on a sweep, which has nothing to clear in it, the
+   * upgrade is aborted instead and the browser keeps no empty database.
+   */
+  private open(sweep: boolean): Promise<IDBDatabase | null> {
+    if (!this.database) {
+      let made = false;
+      this.database = new Promise<IDBDatabase | null>((resolve, reject) => {
+        const request = indexedDB.open(DATABASE, VERSION);
+        request.onupgradeneeded = (event: IDBVersionChangeEvent) => {
+          if (sweep && event.oldVersion === 0) {
+            made = true;
+            request.transaction?.abort();
+            return;
+          }
+          request.result.createObjectStore(STORE);
+        };
+        request.onsuccess = () => {
+          const database = request.result;
+          // A newer version in another tab closes this connection; the next call opens again.
+          database.onversionchange = () => {
+            this.database = null;
+            database.close();
+          };
+          resolve(database);
+        };
+        request.onerror = () => {
+          if (made) {
+            this.database = null;
+            resolve(null);
+            return;
+          }
+          reject(request.error ?? new Error('The storage could not be opened.'));
+        };
+      }).catch((error: unknown) => {
+        // A failed open is not remembered: the next attempt asks the browser again.
+        this.database = null;
+        throw error;
+      });
+    }
+    return this.database;
   }
 }
 

@@ -12,6 +12,7 @@ import { PDFArray, PDFDict, PDFName, PDFObject, PDFRawStream, PDFRef, PDFStream 
 import type { PDFContext, PDFDocument } from '@cantoo/pdf-lib';
 
 import { readOperators } from './contentStream';
+import { nameOf } from './entries';
 import { streamBytes } from './redactPatch';
 
 export const RESOURCE_KINDS = [
@@ -138,8 +139,10 @@ function scanStream(
           const raw = resolveSubEntry(context, resources, 'XObject', first.name);
           const xobj = lookupStream(context, raw);
           if (xobj && !seenStreams.has(xobj)) {
-            const sub = xobj.dict.get(PDFName.of('Subtype'));
-            if (sub instanceof PDFName && sub.decodeText() === 'Form') {
+            // The subtype can stand under a number of its own: a form that
+            // names it indirectly is a form still.
+            const sub = nameOf(xobj.dict, 'Subtype');
+            if (sub?.decodeText() === 'Form') {
               seenStreams.add(xobj);
               const formRes = xobj.dict.lookupMaybe(PDFName.of('Resources'), PDFDict) ?? resources;
               scanStream(context, decodedStreamBytes(xobj), formRes, usage, seenStreams);

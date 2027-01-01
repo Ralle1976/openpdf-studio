@@ -2,7 +2,7 @@
  * Browser canvas rasterizer and uploaded-image paper-background transparency
  * cleaner for signatures and initials.
  *
- * Delegates all pixel math and bounding-box trimming to `src/core/signatureVault.ts`
+ * Delegates all pixel math and bounding-box trimming to `src/core/signatureInk.ts`
  * and converts cleanly to transparent high-DPI PNG data URLs.
  */
 import { MAX_IMAGE_DATA_URL_LENGTH } from '../core/keptRecord';
@@ -10,15 +10,11 @@ import {
   cleanPaperBackground,
   computeStrokeWidths,
   cropRgbaBuffer,
-  DEFAULT_SIGNATURE_INK,
   findInkBoundingBox,
-  getTypePreset,
-} from '../core/signatureVault';
-import type {
-  CleanPaperOptions,
-  SignatureFontPreset,
-  StrokePoint,
-} from '../core/signatureVault';
+} from '../core/signatureInk';
+import type { CleanPaperOptions } from '../core/signatureInk';
+import { DEFAULT_SIGNATURE_INK, getTypePreset } from '../core/signatureVault';
+import type { SignatureFontPreset, StrokePoint } from '../core/signatureVault';
 import type { Point } from '../core/types';
 
 export const MAX_SIGNATURE_IMAGE_BYTES = 10 * 1024 * 1024;

@@ -16,6 +16,7 @@ import type { KeptSession, KeepStatus } from '../core/keep';
 import { uid } from '../core/ids';
 import {
   keptSession,
+  needsLeaveGuard,
   sameSignature,
   unsavedDocuments,
   waitingKept,
@@ -32,6 +33,8 @@ export interface WriterHost {
   generation(): number;
   /** The slot is held and was read. */
   ready(): boolean;
+  /** The user turned the keeping off; nothing is written then. */
+  off(): boolean;
   /**
    * Tells the session what became of the keeping. Null keeps the status: a
    * document was left out, or taken back.
@@ -143,6 +146,22 @@ export class KeepWriter {
     );
   }
 
+  /**
+   * Sees a state of the session while the slot is held, and writes when a write
+   * is due. Nothing is kept any more, and nothing waits: the record is cleared
+   * at once and the slot given up. Work kept on a sealed file waits for its
+   * password, and holds the slot until it comes back (§4.22). A write that
+   * failed may have left the older record in the slot: it is cleared too.
+   */
+  sync(state: SessionState): void {
+    if (!this.behind(state)) return;
+    if (unsavedDocuments(state).length === 0 && waitingKept(state).length === 0) {
+      if (!this.kept && !this.lastFailed) return;
+      this.clearTimer();
+    }
+    this.touch();
+  }
+
   /** Notes a change and writes it, unless a window is open or a write is. */
   touch(): void {
     this.failed = false;
@@ -158,6 +177,25 @@ export class KeepWriter {
     this.failed = false;
     if (this.writing || !this.host.ready()) return;
     this.startWrite();
+  }
+
+  /**
+   * The page is left or hidden: what is still open is written now. It lands
+   * when the page is only hidden; a page that is left can be torn down first.
+   */
+  leave(): void {
+    this.clearTimer();
+    if (this.host.off()) return;
+    this.flush();
+  }
+
+  /** Asks the browser before the page is left while work stands nowhere else. */
+  askBeforeLeaving(event: BeforeUnloadEvent): void {
+    if (unsavedDocuments(this.host.state()).length === 0) return;
+    if (this.host.ready() && !this.fresh && !needsLeaveGuard(this.host.state())) return;
+    // The engines differ in which of the two makes the browser ask.
+    event.preventDefault();
+    event.returnValue = '';
   }
 
   /** Stops the timers: nothing is written until a change asks for it again. */

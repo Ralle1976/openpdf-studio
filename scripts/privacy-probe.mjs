@@ -16,8 +16,9 @@
  *   (§8, AT-V05) — and no WebSocket opens, no service worker registers, no
  *   beacon is sent;
  * - a first visitor who never throws the switch leaves nothing in the
- *   browser: no entry of the local storage, no record of the indexed store,
- *   after a proof run as after any other work;
+ *   browser: no entry of the local storage — not for a language the visitor
+ *   chose —, no record and no database of the indexed store, after a proof
+ *   run as after any other work;
  * - the word that opens a sealed file stands in no store — not in the
  *   entries of the local storage and in no record of the kept database,
  *   whose blobs and bytes are read as text for the search (§2.13);
@@ -109,6 +110,10 @@ async function main() {
       await visitor.getByRole('button', { name: 'Type', exact: true }).click();
       await visitor.getByLabel('Typed signature').fill('Dr. Privacy Probe');
       await visitor.getByRole('button', { name: 'Place the signature' }).click();
+      // The language is chosen too: while the keeping is off the choice holds
+      // for the tab, and no entry of it stands in the storage.
+      await visitor.getByRole('button', { name: 'German' }).click();
+      await visitor.getByRole('button', { name: 'Dokument öffnen' }).first().waitFor();
       await visitor.close();
       const back = await fresh.newPage();
       watchNetwork(back, network);
@@ -121,6 +126,14 @@ async function main() {
         throw new Error(`the local storage holds ${JSON.stringify(entries)} for a first visitor.`);
       }
       if (state.records !== 0) throw new Error(`${state.records} record(s) of the work stand in the indexed store.`);
+      if (state.databases.length > 0) {
+        throw new Error(`the indexed store holds ${JSON.stringify(state.databases)} for a first visitor.`);
+      }
+      // The next visit speaks the language of the browser again: the choice was not kept.
+      await back.getByRole('button', { name: 'Open document' }).first().waitFor();
+      if ((await back.getByRole('button', { name: 'Dokument öffnen' }).count()) !== 0) {
+        throw new Error('the next visit speaks the language the first visitor chose: the choice was kept.');
+      }
       if (state.workers !== 0) throw new Error(`${state.workers} service worker(s) registered.`);
     });
     await fresh.close();

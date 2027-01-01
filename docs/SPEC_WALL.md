@@ -510,8 +510,13 @@ does not cost the work. It is a record of version 1:
   document of the record is brought back. A form value named like a member of
   `Object.prototype` — `__proto__`, `constructor`, `prototype` — is a value like
   any other: the values are kept as their own object without a prototype.
-- The signature image of a layer is of a raster type the vault takes — PNG, JPEG,
-  WebP, GIF, BMP or AVIF. The export embeds PNG and JPEG only.
+- The signature image of a layer is of a raster type whose header the studio can
+  read — PNG, JPEG, WebP, GIF or BMP. A type it cannot read names no size, and a
+  size it cannot read is one it cannot vouch for: the browser would decode the
+  whole of the picture before anything could refuse it. The export embeds PNG
+  and JPEG only. A raster that declares more pixels than a canvas takes — over
+  4096 × 4096 — is not taken: its header is read and its pixels are not, it
+  costs the image alone and never the record (`AT-T67`).
 - What the studio itself wrote past a cap costs that value and never the record
   (`AT-T64`). A text past 65 536 characters — the body or the author of a note
   or of a layer, a property of the metadata, the text of a text edit, of the
@@ -523,6 +528,12 @@ does not cost the work. It is a record of version 1:
   is read as none. A placed field whose name is past 4 096 characters is dropped,
   and the fields beside it stay. A record of a shape or value the studio does not
   write is refused whole as before.
+- A list is read by its length before one entry of it is parsed (`AT-T65`). Past its
+  cap the record is refused whole and nothing of it is brought back: more than 1 000
+  documents in a session, 100 000 pages in a document, 10 000 markups, burns, fields,
+  text edits, drawings or measurements of one kind on a page, 10 000 bookmarks, 1 000
+  options of a field — and lists that together pass 1 000 000 entries. The session file
+  (§2.17) is refused the same way, by name.
 
 ### 2.14 The switch of the keeping (v0.6)
 
@@ -541,6 +552,11 @@ openpdf-studio-keeping = "off"
   message.
 - Where the entry cannot be read, the keeping stands. Where it cannot be written, the
   switch holds for the tab that threw it only.
+- While the switch is off nothing is written and nothing is read of the keeping
+  (`AT-T66`): the entry of the language (§2.15) is neither written nor read, the copy
+  in the signature vault is thrown away without one byte of it being read, and a start
+  on a profile that never held the indexed store makes no database for it. A start that
+  finds the switch off takes the entry of the language away, and so does a *Clear all*.
 
 ### 2.15 The language of the workbench (v0.7)
 
@@ -558,8 +574,9 @@ openpdf-studio-locale = "de"
   does not speak over the languages before it. Where no language names one, the
   workbench speaks English.
 - The entry is read when the workbench starts and written when the user throws the
-  switch. Where the entry cannot be read or written, the choice holds for the tab
-  that made it.
+  switch, while the keeping stands (§2.14). With the keeping off the choice holds for
+  the tab alone and no entry is written or read; where the entry cannot be read or
+  written, the choice holds for the tab that made it.
 - The page names its language in `lang`, from the first start on: a workbench that
   speaks German under `lang="en"` reads wrong to the ear of a screen reader.
 - The words stand in a table beside the components, the English word as the key. A
@@ -883,6 +900,33 @@ item    := number | number "-" number | "all" | "-number" | "number-"
   export **measured**: the pages it proved by reading them back and at what scale, how
   many hidden annotations the file carries, how many layers stayed translucent (§2.6) —
   counted over every file a split or an extract wrote.
+- **A hidden mark stays hidden** (`AT-X107`, `AT-X108`, `AT-X110`). With *Remove hidden
+  information* a layer the source keeps hidden loses every span it holds — whether the
+  page names the layer in `/Properties` or writes its group straight into the content
+  stream — and a group written into the stream that carries no name refuses the file by
+  name. The name of a group is read the same way on both sides — the way a text string
+  is read — so a name that carries an escape names one group and not two. A layer the
+  source keeps hidden whose group carries no name at all refuses the file by name: the
+  export cannot say which spans and which marks that layer holds, and it will not write
+  them out in the open. An annotation is hidden by its flag or by the layer it belongs
+  to, and both are read through a reference: a flag, a subtype or a group the file wrote
+  as an object of its own hides nothing from the count and from the strip. An entry of
+  another sort than the one asked for names nothing and ends the export in no error of
+  the library. A plain export counts an annotation of a hidden layer among the hidden
+  annotations it carries, the strip of the hidden annotations takes it out, and a
+  sanitized file carries neither it nor the layer configuration, so no reader draws what
+  was hidden.
+- **PDF/A and the properties of the source** (`AT-X109`). The packet PDF/A asks for
+  names the workbench and no property of the source wherever the metadata is removed —
+  by the bundle, or by the strip of the properties beside it — and the report counts
+  what it replaced. Where neither removes the metadata the properties travel into the
+  packet as before.
+- **A file that writes more than a call stack takes** (`AT-X111`). The chain of `/Next`
+  links of an action is followed link by link, a dictionary is walked one entry at a
+  time, and the tree of the fields of a form is walked with the fields visited
+  remembered: a chain of thousands of distinct links, a dictionary with more entries
+  than a script engine takes as arguments, and a tree of fields that names itself in a
+  circle end in a file or in a refusal by name, and never in a platform error.
 
 ### 4.12 Multiple documents
 
@@ -1142,6 +1186,15 @@ item    := number | number "-" number | "all" | "-number" | "number-"
 - **A write that is open** when the switch is thrown is not written over the copy that
   is discarded: nothing is stored after the switch is off, and a file whose store was
   asked for before goes with the copy.
+- **A sweep that is owed** (`AT-T68`). The sweep of a switch thrown off, and of a
+  *Clear all*, is asked for before anything else and the ask stands whatever happens
+  while the writes of the keeper settle: a switch thrown on again in the meantime finds
+  an empty slot, because the enter it starts sweeps before it reads, and a second
+  *Clear all* asked meanwhile is answered by the same sweep. Where a stop overtakes the
+  clear the answer is `sweep-failed`, and the keeper that starts next with the switch
+  off makes the sweep. Where no keeper stands at all the slot is swept under the lock,
+  so a copy does not outlive a clear the user confirmed. The answer of a clear is
+  `cleared` only where the slot and the copy in the signature vault are both gone.
 
 ### 4.21 The text of a page, print, compression and pictures (v0.7)
 

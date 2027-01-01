@@ -51,8 +51,11 @@ function ruleForm() {
   return { fields, form: resolveForm(fields, { word: 'nope' }) };
 }
 
+// A language the profile remembers is read only while the keeping is on (#149).
+const keepingOn = () => true;
+
 const tree = (children: ReactNode, locale = 'en') => (
-  <LocaleProvider storage={{ getItem: () => locale, setItem: () => undefined }} languages={[]}>
+  <LocaleProvider storage={{ getItem: () => locale, setItem: () => undefined }} languages={[]} keeping={keepingOn}>
     {children}
   </LocaleProvider>
 );

@@ -25,21 +25,24 @@
  */
 import type { KeptSession, KeepStatus } from '../core/keep';
 import { parseKeptSession } from '../core/keptRecord';
+import { combineClearOutcome } from './clearOutcome';
+import type { ClearOutcome } from './clearOutcome';
 import { clearExportCounts } from './exportCounter';
-import { needsLeaveGuard, sameSignature, unsavedDocuments, waitingKept, workSignature } from './keepRecord';
+import { sameSignature, unsavedDocuments, waitingKept, workSignature } from './keepRecord';
 import { bringBackRecord } from './keepRestore';
 import { KEEP_SETTING_KEY } from './keepSetting';
 import type { KeepSetting } from './keepSetting';
 import type { KeepSlot } from './keepStore';
+import { VaultCopy } from './keepVaultCopy';
 import { KeepWriter } from './keepWrite';
+import { sweepSlot } from './slotSweep';
 import type { OpenedDocument } from './opening';
 import { initialState } from './reducer';
 import { signatureVaultStore } from './signatureVaultStore';
-import type { VaultClearOutcome } from './signatureVaultStore';
 import { clearStoredLocale } from '../ui/locale';
 import type { Action, SessionState } from './types';
 
-export type ClearOutcome = 'cleared' | 'held-by-other-tab' | 'sweep-failed' | 'unsupported';
+export type { ClearOutcome } from './clearOutcome';
 
 export interface KeeperHooks {
   dispatch: (action: Action) => void;
@@ -56,7 +59,7 @@ export class Keeper {
   private running = false;
   /** Counts starts and stops; a step of an earlier run is dropped. */
   private generation = 0;
-  private starting: Promise<ClearOutcome | void> | null = null;
+  private starting: Promise<ClearOutcome | undefined> | null = null;
   /** The slot is held and was read. */
   private ready = false;
   /** The record could not be read; nothing is written until it is thrown away. */
@@ -66,10 +69,11 @@ export class Keeper {
   private off = false;
   /** The slot was cleared since the switch was thrown, or held nothing. */
   private cleared = true;
-  /** The copy in the vault was discarded; a failure is remembered until it works. */
-  private vaultCleared = true;
-  /** The clear of the vault that is running; a second one waits for it. */
-  private vaultClearing: Promise<VaultClearOutcome> | null = null;
+  /** The copy in the signature vault, beside the copy in the slot. */
+  private vault = new VaultCopy();
+  /** The sweeps of the slot that were asked for, and those that were made: one that is still owed goes before anything is read. */
+  private sweepAsked = 0;
+  private swept = 0;
   /** The work that was last asked for. */
   private asked: unknown[] = [];
   private shown: KeepStatus = 'checking';
@@ -83,6 +87,7 @@ export class Keeper {
       state: () => this.state,
       generation: () => this.generation,
       ready: () => this.ready,
+      off: () => this.off,
       publish: (status) => this.publish(status),
       release: () => this.release(),
     });
@@ -99,12 +104,13 @@ export class Keeper {
     // The switch is read before the slot is asked for.
     this.off = this.setting.off();
     this.cleared = !this.off;
-    this.vaultCleared = !this.off;
+    this.vault.cleared = !this.off;
     if (this.off) {
-      // The copy in the vault goes with the switch: a start that finds the
-      // keeping off leaves nothing of the session behind. The copy that could
-      // not be discarded is tried again while the tab comes back into view.
-      void this.discardVault();
+      // The copy in the vault and the entry of the language go with the switch:
+      // a start that finds the keeping off leaves nothing of the session behind.
+      // The copy that could not be discarded is tried again while the tab comes into view.
+      void this.vault.discard();
+      clearStoredLocale();
       clearExportCounts();
       this.publish('off');
     }
@@ -142,16 +148,7 @@ export class Keeper {
       }
       return;
     }
-    if (!this.writer.behind(state)) return;
-    // Nothing is kept any more, and nothing waits: the record is cleared at
-    // once and the slot given up. Work kept on a sealed file waits for its
-    // password, and holds the slot until it comes back (§4.22). A write that
-    // failed may have left the older record in the slot: it is cleared too.
-    if (unsaved.length === 0 && waitingKept(state).length === 0) {
-      if (!this.writer.kept && !this.writer.lastFailed) return;
-      this.writer.clearTimer();
-    }
-    this.writer.touch();
+    this.writer.sync(state);
   }
 
   /** Throws a record that could not be read away; the next claim clears it. */
@@ -193,17 +190,14 @@ export class Keeper {
    * was actually cleared or stayed behind.
    */
   async clearAll(): Promise<ClearOutcome> {
+    clearStoredLocale();
     if (!this.running) {
       // No keeper stands: the copy in the vault and the counts of the exports
-      // are still thrown away.
-      const vault = await this.discardVault();
+      // are still thrown away, and the slot is swept under the lock — a copy
+      // that stands there does not outlive the clear the user confirmed.
+      const vault = await this.vault.discard();
       clearExportCounts();
-      return vault === 'cleared' ? 'cleared' : vault;
-    }
-    try {
-      clearStoredLocale();
-    } catch {
-      // Ignore storage removal errors in restricted browser contexts.
+      return combineClearOutcome(await sweepSlot(this.slot), vault);
     }
     if (this.frozen) {
       this.frozen = false;
@@ -217,44 +211,15 @@ export class Keeper {
     // non-'on' value remained) and the slot are cleared once more.
     this.setting.turn(true);
     this.forgetWaiting();
-    const vaultClear = this.discardVault();
+    const vaultClear = this.vault.discard();
     clearExportCounts();
     this.generation += 1;
     this.cleared = false;
+    this.sweepAsked += 1;
     this.starting = null;
     this.release();
     const [slotOutcome, vaultOutcome] = await Promise.all([this.begin(), vaultClear]);
-    return this.combineClearOutcome(slotOutcome ?? 'sweep-failed', vaultOutcome);
-  }
-
-  /**
-   * Discards the copy in the vault and remembers whether it worked.
-   *
-   * A clear that runs already is waited for instead of a second one being
-   * started: the browser queues a second delete request behind the first, and
-   * a queued request is never told that it is blocked.
-   */
-  private async discardVault(): Promise<VaultClearOutcome> {
-    if (this.vaultClearing) return this.vaultClearing;
-    const clearing = (async () => {
-      try {
-        const outcome = await signatureVaultStore.clear();
-        this.vaultCleared = outcome === 'cleared';
-        return outcome;
-      } finally {
-        this.vaultClearing = null;
-      }
-    })();
-    this.vaultClearing = clearing;
-    return clearing;
-  }
-
-  private combineClearOutcome(slot: ClearOutcome, vault: VaultClearOutcome): ClearOutcome {
-    this.vaultCleared = vault === 'cleared';
-    if (slot === 'unsupported') return 'unsupported';
-    if (slot === 'held-by-other-tab' || vault === 'held-by-other-tab') return 'held-by-other-tab';
-    if (slot === 'sweep-failed' || vault === 'sweep-failed') return 'sweep-failed';
-    return 'cleared';
+    return combineClearOutcome(slotOutcome ?? 'sweep-failed', vaultOutcome);
   }
 
   /** The switch is off, here or in another tab. */
@@ -264,21 +229,23 @@ export class Keeper {
         const outcome = await this.starting;
         if (outcome) return outcome;
       }
-      return this.cleared && this.vaultCleared ? 'cleared' : 'sweep-failed';
+      return this.cleared && this.vault.cleared ? 'cleared' : 'sweep-failed';
     }
     // Flip `this.off` before persisting the setting so a synchronous storage
     // listener cannot re-enter `switchOff()` and race with this sweep.
     this.off = true;
     this.cleared = false;
+    // The sweep is owed from this moment, whatever happens while the writer settles.
+    this.sweepAsked += 1;
     this.generation += 1;
-    const generation = this.generation;
     if (persistOff) this.setting.turn(true);
     if (this.frozen) this.hooks.dispatch({ type: 'notice/set', notice: null });
     this.frozen = false;
     this.clearFirst = false;
     // What the slot held goes with it, the work that waited for a password too.
     this.forgetWaiting();
-    const vaultClear = this.discardVault();
+    clearStoredLocale();
+    const vaultClear = this.vault.discard();
     clearExportCounts();
     // Nothing of the work is written now; a switch turned on again writes it, changed or not.
     this.writer.reset();
@@ -286,9 +253,14 @@ export class Keeper {
     this.starting = null;
     this.publish('off');
     await this.writer.settled();
-    if (generation !== this.generation || !this.off) return 'sweep-failed';
-    const [slotOutcome, vaultOutcome] = await Promise.all([this.begin(), vaultClear]);
-    return this.combineClearOutcome(slotOutcome ?? 'sweep-failed', vaultOutcome);
+    // The sweep is owed whatever became of this run while the writer settled: a
+    // switch thrown on again in the meantime finds an empty slot, because the
+    // enter it started sweeps before it reads. One that is open is waited for.
+    const open = this.starting;
+    let outcome: ClearOutcome | undefined = open ? await open : undefined;
+    if (this.swept !== this.sweepAsked && !outcome && this.running && !this.ready) outcome = await this.begin();
+    const slot = this.swept === this.sweepAsked ? 'cleared' : (outcome ?? 'sweep-failed');
+    return combineClearOutcome(slot, await vaultClear);
   }
 
   /** Ends the wait of work kept on a sealed file: its copy in the slot is thrown away with the rest. */
@@ -298,13 +270,13 @@ export class Keeper {
 
   private switchOn(persistOn = false): void {
     // A sweep that is still open held the slot.
-    if (!this.cleared || !this.vaultCleared) this.release();
+    if (!this.cleared || !this.vault.cleared) this.release();
     // Flip `this.off` and persist the setting before reloading the vault so
     // `isKeepingEnabled()` already reads `'on'` and synchronous storage
     // listeners cannot re-enter `switchOn()`.
     this.off = false;
     this.cleared = true;
-    this.vaultCleared = true;
+    this.vault.cleared = true;
     this.generation += 1;
     this.starting = null;
     if (persistOn) this.setting.turn(false);
@@ -322,9 +294,9 @@ export class Keeper {
     else void this.switchOff();
   };
 
-  private begin(): Promise<ClearOutcome | void> {
+  private begin(): Promise<ClearOutcome | undefined> {
     if (this.starting) return this.starting;
-    if (!this.running || this.frozen) return Promise.resolve();
+    if (!this.running || this.frozen) return Promise.resolve(undefined);
     this.asked = workSignature(this.state);
     const run = this.enter(this.generation).finally(() => {
       if (this.starting === run) this.starting = null;
@@ -333,8 +305,12 @@ export class Keeper {
     return run;
   }
 
-  /** Asks for the slot, reads it and brings back what it holds. */
-  private async enter(generation: number): Promise<ClearOutcome | void> {
+  /** Asks for the slot, sweeps what is owed, reads it and brings back what it holds. */
+  private async enter(generation: number): Promise<ClearOutcome | undefined> {
+    // Owed while the keeping is off, and after a clear that is not made yet with
+    // the switch on again: the copy a Clear all asked for does not come back with
+    // a switch thrown on again while the keeper waited for its writes.
+    const owed = () => this.off || this.sweepAsked > this.swept;
     let claim: Awaited<ReturnType<KeepSlot['claim']>>;
     try {
       claim = await this.slot.claim();
@@ -345,7 +321,7 @@ export class Keeper {
         return 'sweep-failed';
       }
       this.fail();
-      return;
+      return owed() ? 'sweep-failed' : undefined;
     }
     if (generation !== this.generation) return;
 
@@ -356,14 +332,16 @@ export class Keeper {
         return 'unsupported';
       }
       this.fail();
-      return;
+      return owed() ? 'unsupported' : undefined;
     }
     if (claim === 'taken') {
       this.publish(this.off ? 'off' : 'blocked');
-      return this.off ? 'held-by-other-tab' : undefined;
+      return owed() ? 'held-by-other-tab' : undefined;
     }
-    if (this.off) {
-      return await this.sweep(generation);
+    if (owed()) {
+      const outcome = await this.sweep(generation);
+      // With the switch thrown on again the keeper goes on from an empty slot.
+      if (this.off || outcome !== 'cleared') return outcome;
     }
 
     let stored: unknown;
@@ -403,18 +381,20 @@ export class Keeper {
     this.settle();
   }
 
-  /** Discards what the slot holds without reading it: the keeping is off. */
+  /** Discards what the slot holds without reading it: the keeping is off, or a clear is still owed. */
   private async sweep(generation: number): Promise<ClearOutcome> {
     try {
       await this.slot.commit(null);
     } catch {
-      // The copy stays for now; it is discarded when the tab comes into view.
-      this.release();
+      // The copy stays for now: it is discarded when the tab comes into view, or the work changes.
+      if (this.off) this.release();
+      else this.fail();
       return 'sweep-failed';
     }
-    if (generation !== this.generation) return 'sweep-failed';
+    // The slot is empty from here, whatever became of the run that asked: who moved the generation on gave the slot up.
+    this.swept = this.sweepAsked;
     this.cleared = true;
-    this.release();
+    if (this.off && generation === this.generation) this.release();
     return 'cleared';
   }
 
@@ -455,15 +435,7 @@ export class Keeper {
     if (brought.docs.length === 0 && brought.sealed.length === 0) this.settle();
   }
 
-  /**
-   * Writes what is still open when the page is left or hidden. It lands when
-   * the page is only hidden; a page that is left can be torn down first.
-   */
-  private flush = (): void => {
-    this.writer.clearTimer();
-    if (this.off) return;
-    this.writer.flush();
-  };
+  private flush = (): void => this.writer.leave();
 
   private onVisibility = (): void => {
     if (document.visibilityState === 'hidden') this.flush();
@@ -474,24 +446,18 @@ export class Keeper {
   private onReturn = (): void => {
     if (!this.running || this.frozen || this.ready || this.starting || this.shown === 'on') return;
     // Off, the slot is asked for only while a copy is still to be discarded.
-    if (this.off && this.cleared && this.vaultCleared) return;
-    if (this.off && !this.vaultCleared) {
+    if (this.off && this.cleared && this.vault.cleared) return;
+    if (this.off && !this.vault.cleared) {
       // The copy in the vault could not be discarded: it is tried again now,
       // and the slot is swept once the vault stands still. A failure that is
       // not remembered is a failure that never ends.
-      void this.discardVault().then(() => this.begin());
+      void this.vault.discard().then(() => this.begin());
       return;
     }
     this.begin();
   };
 
-  private askBeforeLeaving = (event: BeforeUnloadEvent): void => {
-    if (unsavedDocuments(this.state).length === 0) return;
-    if (this.ready && !this.writer.fresh && !needsLeaveGuard(this.state)) return;
-    // The engines differ in which of the two makes the browser ask.
-    event.preventDefault();
-    event.returnValue = '';
-  };
+  private askBeforeLeaving = (event: BeforeUnloadEvent): void => this.writer.askBeforeLeaving(event);
 
   /**
    * Tells the session what became of the keeping, once for each change of it.

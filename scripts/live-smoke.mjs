@@ -5,7 +5,8 @@
  * The preview of the workbench stands on a server of its own, and a bundle is
  * put there by hand. That a page answers says little: this script opens the
  * target the way a buyer does, checks its live HTTP security headers (HSTS,
- * nosniff, referrer policy, clickjacking CSP, worker CSP on both workers,
+ * nosniff, referrer policy, permissions policy, cross-origin opener policy,
+ * clickjacking CSP, worker CSP on every worker script the bundle names,
  * caching and HTTP->HTTPS redirect), opens a generated document in it, writes
  * the document back out and reads it, asks what the page asked of the
  * network, and asks for every video of the academy as a player would. Last it
@@ -38,10 +39,9 @@ export function entryOf(bundles) {
   return bundles.find((name) => name.includes('/index-')) ?? 'no entry bundle';
 }
 
-/** Extracts the hashed pdf.js worker asset path from the entry bundle text. */
-export function extractReaderWorkerPath(bundleJs) {
-  const match = bundleJs.match(/assets\/pdf\.worker[^"'\s`)]+\.m?js/);
-  return match ? match[0] : null;
+/** Every worker script a bundle names: the hashed path the page starts a Worker from. */
+export function extractWorkerPaths(bundleJs) {
+  return [...new Set(bundleJs.match(/assets\/[A-Za-z0-9._-]*worker[A-Za-z0-9._-]*\.m?js/g) ?? [])];
 }
 
 /** The files of the videos the manifest names, each in both of its containers. */
@@ -69,21 +69,23 @@ export function assertVideoServed(name, status, contentType, contentLength) {
 }
 
 /**
- * Finds the hashed asset that carries the reader worker among the bundles of a
- * page or of a build, and holds the caching of every bundle it reads.
+ * Finds every worker script the bundles of a page or of a build name, and
+ * holds the caching of every bundle it reads.
  *
- * The reader worker URL is emitted by pdf.js into its own chunk, which is
- * not necessarily the entry bundle, so the bundles are read until one names it.
+ * A worker is started from a path a bundle names: the reader's is written by
+ * pdf.js into a chunk of its own (#76), and the crop worker's into the entry
+ * (#150). Every bundle is read, so a worker a build adds is found without the
+ * smoke being told of it.
  */
-export async function readerWorkerPathOf(bundles, open) {
+export async function workerPathsOf(bundles, open) {
+  const found = new Set();
   for (const name of bundles) {
     const response = await open(name);
     if (!response.ok) throw new Error(`${name} answered ${response.status}.`);
     assertAssetCacheHeaders(response.headers);
-    const found = extractReaderWorkerPath(await response.text());
-    if (found) return found;
+    for (const path of extractWorkerPaths(await response.text())) found.add(path);
   }
-  throw new Error('could not locate hashed pdf.worker asset path in any bundle.');
+  return [...found];
 }
 
 function getHeader(headers, name) {
@@ -114,6 +116,18 @@ export function assertPageSecurityHeaders(headers, isHttps) {
   const referrer = (getHeader(headers, 'referrer-policy') ?? '').trim();
   if (!referrer) {
     missing.push('Referrer-Policy');
+  }
+  // The page asks for no camera, microphone or position: the reference host closes each by name.
+  const permissions = getHeader(headers, 'permissions-policy') ?? '';
+  const closed = ['camera', 'microphone', 'geolocation'].filter(
+    (feature) => !new RegExp(`${feature}\\s*=\\s*\\(\\)`, 'i').test(permissions),
+  );
+  if (closed.length > 0) {
+    missing.push(`Permissions-Policy closing ${closed.join(', ')}`);
+  }
+  const opener = (getHeader(headers, 'cross-origin-opener-policy') ?? '').trim().toLowerCase();
+  if (opener !== 'same-origin') {
+    missing.push('Cross-Origin-Opener-Policy: same-origin');
   }
   const csp = getHeader(headers, 'content-security-policy') ?? '';
   if (!/frame-ancestors\s+'none'/i.test(csp)) {
@@ -219,7 +233,7 @@ async function main() {
     canonical = html.match(/<link\s+rel="canonical"\s+href="([^"]+)"/)?.[1] ?? '';
   });
 
-  await report.check('root page carries HSTS, nosniff, referrer, clickjacking CSP and HTML cache headers', async () => {
+  await report.check('root page carries HSTS, nosniff, referrer, permissions, opener, clickjacking CSP and HTML cache headers', async () => {
     if (!rootHeaders) throw new Error('no root response headers captured.');
     assertPageSecurityHeaders(rootHeaders, isHttps);
   });
@@ -233,22 +247,27 @@ async function main() {
     });
   }
 
-  let readerWorkerPath = null;
-  await report.check('some hashed asset carries long-lived Cache-Control and names the reader worker', async () => {
-    readerWorkerPath = await readerWorkerPathOf(carried, (name) => fetch(new URL(name, address)));
+  let workers = [];
+  await report.check('every bundle carries long-lived Cache-Control, and names the worker scripts', async () => {
+    workers = await workerPathsOf(carried, (name) => fetch(new URL(name, address)));
+    if (workers.length === 0) throw new Error('no bundle names a worker script.');
   });
 
-  await report.check('OCR worker script carries strict worker CSP and nosniff', async () => {
-    const response = await fetch(new URL('ocr/engine/worker.min.js', address), { method: 'HEAD' });
-    if (!response.ok) throw new Error(`ocr/engine/worker.min.js answered ${response.status}.`);
-    assertWorkerSecurityHeaders(response.headers, 'ocr/engine/worker.min.js');
-  });
-
-  await report.check('PDF reader worker script carries strict worker CSP and nosniff', async () => {
-    if (!readerWorkerPath) throw new Error('reader worker path was not discovered.');
-    const response = await fetch(new URL(readerWorkerPath, address), { method: 'HEAD' });
-    if (!response.ok) throw new Error(`${readerWorkerPath} answered ${response.status}.`);
-    assertWorkerSecurityHeaders(response.headers, readerWorkerPath);
+  // The engine of the proof is put on the target by hand, beside the bundle;
+  // the worker scripts the bundles name are built, and found above (#150).
+  const scripts = ['ocr/engine/worker.min.js', ...workers];
+  await report.check(`every worker script carries strict worker CSP and nosniff (${scripts.join(', ')})`, async () => {
+    const failed = [];
+    for (const path of scripts) {
+      const response = await fetch(new URL(path, address), { method: 'HEAD' });
+      try {
+        if (!response.ok) throw new Error(`answered ${response.status}.`);
+        assertWorkerSecurityHeaders(response.headers, path);
+      } catch (error) {
+        failed.push(error.message);
+      }
+    }
+    if (failed.length > 0) throw new Error(failed.join(' '));
   });
 
   // The origin the page says it stands on. The files for the crawlers name that

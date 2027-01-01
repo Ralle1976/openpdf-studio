@@ -18,7 +18,7 @@ import {
 } from './icons';
 import type { SavedSignature } from '../core/signatureVault';
 import type { BurnKind, MarkupKind, QuickMarkTool } from '../core/types';
-import { strokesToSvgPath } from '../core/signatureVault';
+import { strokesToSvgPath } from '../core/signatureInk';
 
 function VaultThumb({ item }: { item: SavedSignature }): JSX.Element {
   if (item.imageDataUrl) {

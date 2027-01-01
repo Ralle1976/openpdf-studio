@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_BATES } from '../../src/core/bates';
 import type { DrawingMark } from '../../src/core/drawing';
+import { MAX_PAGES } from '../../src/core/keptParse';
 import type { DistanceMeasurement } from '../../src/core/measure';
 import { DEFAULT_WATERMARK } from '../../src/core/watermark';
 import type { KeptSession } from '../../src/core/keep';
@@ -176,6 +177,23 @@ describe('a file that is not a session the studio wrote', () => {
     refuses(shapeless, 'record');
     // A file that carries no work is not written, and a reader would refuse it anyway.
     expect(() => writeSessionFile({ ...record, documents: [] }, files)).toThrow(SessionFileError);
+  });
+
+  it('AT-T65 refuses a record with more pages than a document keeps, by name', () => {
+    // Every page of it is one the studio could have kept: only the count is wrong.
+    const note = { id: 'note-1', kind: 'note', rect: { x: 10, y: 10, width: 120, height: 60 }, color: '#ffd54a', opacity: 1, text: 'Read this', author: '', quads: [] };
+    const hostile = {
+      ...record,
+      documents: [
+        { ...record.documents[0]!, order: Array.from({ length: MAX_PAGES + 1 }, () => ({ ...PAGE, markups: [note] })) },
+      ],
+    };
+    const oversized = anEnvelope({
+      record: hostile,
+      files: files.map(({ key, bytes }) => ({ key, length: bytes.byteLength })),
+    });
+
+    refuses(oversized, 'record');
   });
 
 

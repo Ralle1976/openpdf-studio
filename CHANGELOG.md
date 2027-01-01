@@ -161,6 +161,118 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **A Hidden Layer Loses Every Span It Holds, and an Annotation of It Goes With
+  It (#145, #148)** (`src/pdf/sanitizeLayers.ts`, `src/pdf/hiddenFlags.ts`,
+  `src/pdf/optionalContent.ts`, `src/pdf/export.ts`, `tests/pdf/sanitizeAudit.test.ts`,
+  `tests/pdf/hiddenFlags.test.ts`, `docs/SPEC_WALL.md` §4.11, `AT-X107`, `AT-X110`):
+  the strip of the hidden layers knew a marked-content span only when the page
+  named its layer in `/Properties`. A span whose `BDC` operand wrote the group
+  straight into the stream stayed in a file whose `/OCProperties` was deleted —
+  the state in which a reader draws the group — and the words a layer hid came
+  out visible under a clean report. The same happened to an annotation hidden by
+  a layer: nothing read the `/OC` of an annotation. Every content stream is
+  parsed when the document has a hidden layer, a group written into the stream is
+  read by its `/Name` — a literal or a hexadecimal string — and a group without
+  a name refuses the file. The name of a group is read the same way on both
+  sides, the way a text string is read: a name that carries an escape named one
+  group and not two, and the words of the layer stayed in the file. A layer the
+  source keeps hidden whose group carries no name at all refuses the file by
+  name too — the export cannot say which spans and which marks that layer
+  holds, and it will not write them out in the open. An annotation is hidden by
+  its flag or by its layer, so a plain export counts it, the strip takes it out
+  with its popup and the report counts it under `hiddenAnnotationsRemoved`.
+- **A Flag, a Subtype or a Group Written Under a Reference Is Read (#146)**
+  (`src/pdf/hiddenFlags.ts`, `src/pdf/optionalContent.ts`, `tests/pdf/hiddenFlags.test.ts`,
+  `AT-X108`): `PDFDict.get` hands a reference back unresolved, and an annotation
+  whose `/F` was `12 0 R` read as carrying no flag — it was neither stripped nor
+  counted while every reader hid it. A `FileAttachment` whose `/Subtype` stood
+  under a reference survived *Remove hidden information* with its payload, and a
+  popup whose subtype did stayed behind its note. The flag, the subtype and the
+  group are looked up through their reference now. An entry of another sort than
+  the one asked for — a flag written as a dictionary, a group written as a name —
+  names nothing and ends the export in no error of the library: the entries a
+  file may bend are read through `src/pdf/entries.ts`, the way `formScripts.ts`
+  already read them.
+- **PDF/A Names the Workbench and No Property of the Source (#147)**
+  (`src/pdf/exportFinish.ts`, `src/pdf/export.ts`, `tests/pdf/sanitizeAudit.test.ts`,
+  `AT-X109`): with *Remove hidden information* and a PDF/A target both on, the
+  export wrote the author, the title, the subject and the keywords of the source
+  into `/Info` and into the XMP packet, and the report counted nothing cleared.
+  Where the metadata is removed — by the bundle or by the strip of the
+  properties — the packet names the workbench alone and the report counts what
+  it replaced. What the export writes into the catalog once the pages stand
+  moved out of `export.ts` into `exportFinish.ts`.
+- **A Chain of Actions and a Wide Dictionary End in a File (#151)**
+  (`src/pdf/walk.ts`, `src/pdf/sanitizeActions.ts`, `tests/pdf/sanitizeActions.test.ts`,
+  `AT-X111`): `sanitizeNextChain` recursed once per `/Next` link and `walk`
+  spread the values of a dictionary into one `push`, so a document from a third
+  party ended every export of itself with a platform error. The chain is
+  followed over a work list and a dictionary is pushed one entry at a time. The
+  judgement of the actions moved out of `sanitize.ts` into `sanitizeActions.ts`.
+  Two more spots of the same class came with the audit: the tree of the fields
+  of a form is walked with the fields visited remembered, so a tree that names
+  itself in a circle ends in a file and not in a stack that overflows, and a
+  form the library cannot walk refuses the export by name.
+- **The Lists of a Record Are Read by Their Length (#144)** (`src/core/keptParse.ts`,
+  `src/core/keptRecord.ts`, `tests/core/keptRecordCaps.test.ts`,
+  `tests/core/sessionFile.test.ts`, `docs/SPEC_WALL.md` §2.13, `AT-T65`): no list
+  of a kept record had a count cap, and every entry of a hostile record was
+  parsed into an object graph before anything refused. A list is read by its
+  length before one entry of it is parsed, and one past its cap refuses the
+  record whole: 1 000 documents, 100 000 pages of a document, 10 000 entries of
+  one kind on a page, 10 000 bookmarks, 1 000 options of a field, and 1 000 000
+  entries in a record between its lists. A session file is refused the same way.
+- **An Image That Declares More Pixels Than a Canvas Takes (#152)**
+  (`src/core/imageDataUrl.ts`, `src/pdf/canvasBudget.ts`, `src/pdf/burnImage.ts`,
+  `src/core/signatureVault.ts`, `src/core/signatureInk.ts`,
+  `src/ui/signatureImageClean.ts`, `tests/core/imageDataUrl.test.ts`,
+  `tests/core/declaredRaster.ts`, `tests/pdf/burnImageInk.test.ts`, `AT-T67`,
+  `AT-L05`): the black-ink export drew every signature image on a canvas of the
+  size the image declared, and a PNG of a few hundred kilobytes declares
+  thousands of megapixels. A PNG or JPEG is taken by its header now — over
+  4096 × 4096 pixels it costs the image and never the record, and the vault
+  drops a signature whose only content is one — and the canvas of the conversion
+  is held to the budget of the canvas of a page. The strokes of the ink moved
+  out of `signatureVault.ts` into `signatureInk.ts`. The size is read out of the
+  header before the browser decodes the picture — a PNG, a JPEG, a GIF, a BMP or
+  a WebP — and a type whose header the studio cannot read names no size at all:
+  it is no image to keep. The conversion of the black ink refuses an image over
+  the budget by name, before the browser decodes it.
+- **Nothing Is Written While the Switch Is Off (#149)** (`src/ui/locale.tsx`,
+  `src/state/keeper.ts`, `src/state/keepStore.ts`, `src/state/signatureVaultStore.ts`,
+  `scripts/privacy-probe.mjs`, `tests/ui/i18n.test.tsx`, `tests/state/keepSwitch.test.ts`,
+  `tests/state/keepStore.test.ts`, `tests/state/vaultOffStart.test.ts`,
+  `docs/SPEC_WALL.md` §2.13–§2.15, `AT-T66`): three things stood behind the
+  sentence *while it is off nothing is written*: the choice of the language was
+  written to the local storage on every change, a start with the switch off made
+  an empty database of the indexed store, and the stale copy of the signature
+  vault was read before it was deleted. The entry of the language follows the
+  keeping — written and read only while the switch is on, and taken away when it
+  is thrown off, at a start that finds it off and at a *Clear all*; a sweep on a
+  profile that never held the store leaves it without one; the copy of the vault
+  is thrown away unread. The privacy probe chooses a language as a first visitor
+  and refuses an entry, a record or a database that stands afterwards.
+- **A Clear All Keeps Its Promise Across the Switch (#153)** (`src/state/keeper.ts`,
+  `src/state/keepWrite.ts`, `src/state/clearOutcome.ts`, `src/state/keepVaultCopy.ts`,
+  `tests/state/keeperClearAll.test.ts`, `docs/SPEC_WALL.md` §4.20, `AT-T68`): a
+  clear that raced with the switch being thrown on again returned `sweep-failed`
+  without sweeping, and the kept copy stayed in the profile. The sweep is owed
+  from the moment it is asked and is made before anything is read; the enter a
+  switch turned on again starts sweeps first, and the answer of a clear is
+  `cleared` only where the slot and the copy in the vault are both gone. A
+  clear asked where no keeper stands at all sweeps the slot under the lock
+  before it answers — the copy does not outlive a clear the user confirmed.
+- **The Live Smoke Asserts the Worker CSP on Every Worker Script (#150)**
+  (`scripts/live-smoke.mjs`, `scripts/live-smoke.d.mts`, `tests/config/liveSmoke.test.ts`,
+  `tests/config/privacyPolicy.test.ts`, `SECURITY.md`, `docs/HOST_SECURITY_HEADERS.md`,
+  `docs/RELEASE_CHECKLIST.md`, `AT-H25`): the workbench starts three workers, and
+  the smoke asserted two — the one that cuts the picture out of a page before the
+  proof reads it was named nowhere. The smoke reads every bundle the page names,
+  finds every worker script in them and asserts the worker CSP and `nosniff` on
+  each; a test holds the discovery to the chunk graph of a real build. It asserts
+  `Permissions-Policy` and `Cross-Origin-Opener-Policy: same-origin` on the root
+  page as well, which the reference host sets and the smoke never asked for.
+
 - **A Jump Leads to the Page the File Carries, and No Copy of a Page Travels
   Behind It (#136)** (`src/pdf/sweep.ts`, `src/pdf/copyPage.ts`,
   `src/pdf/export.ts`, `tests/pdf/jumpPages.test.ts`, `docs/SPEC_WALL.md` §4.11,

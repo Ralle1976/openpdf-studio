@@ -35,7 +35,9 @@ export function walk(
     if (object instanceof PDFStream) {
       pending.push(object.dict);
     } else if (object instanceof PDFDict) {
-      pending.push(...object.values());
+      // One by one: a spread of a dictionary with very many entries is more
+      // arguments than a script engine takes, and the walk would throw.
+      for (const value of object.values()) pending.push(value);
     } else if (object instanceof PDFArray) {
       for (let index = 0; index < object.size(); index += 1) pending.push(object.get(index));
     }

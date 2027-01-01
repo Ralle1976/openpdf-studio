@@ -92,7 +92,8 @@ function makeToolbarProps(overrides: Partial<ComponentProps<typeof Toolbar>> = {
 
 function renderToolbar(overrides: Partial<ComponentProps<typeof Toolbar>> = {}, locale: 'en' | 'de' = 'en') {
   return render(
-    <LocaleProvider storage={{ getItem: () => locale, setItem: () => undefined }} languages={[]}>
+    // A language the profile remembers is read only while the keeping is on (#149).
+    <LocaleProvider storage={{ getItem: () => locale, setItem: () => undefined }} languages={[]} keeping={() => true}>
       <Toolbar {...makeToolbarProps(overrides)} />
     </LocaleProvider>,
   );

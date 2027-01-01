@@ -8,12 +8,9 @@
  * Only a page that asks for more than the budget is scaled down.
  */
 
-/**
- * 4096 x 4096 pixels is 64 MiB, and a canvas of that size is drawn by every
- * browser in use. No browser in use accepts a side longer than 32767 pixels;
- * the widest page the format allows (14400 pt) would ask for 28800 of them.
- */
-const MAX_PIXELS = 4096 * 4096;
+import { MAX_IMAGE_PIXELS } from '../core/imageDataUrl';
+
+/** No browser in use accepts a side longer than 32767 pixels; the widest page the format allows (14400 pt) would ask for 28800 of them. */
 const MAX_SIDE = 32767;
 
 /** The size of a canvas, with the scale that was really used. */
@@ -38,7 +35,7 @@ export function fitCanvas(width: number, height: number, scale: number): CanvasS
     1,
     MAX_SIDE / across,
     MAX_SIDE / down,
-    Math.sqrt(MAX_PIXELS / (across * down)),
+    Math.sqrt(MAX_IMAGE_PIXELS / (across * down)),
   );
   const used = scale * asked;
 

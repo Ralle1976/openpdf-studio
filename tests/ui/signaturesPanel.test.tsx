@@ -32,7 +32,8 @@ interface Mount {
 }
 
 const tree = (doc: DocumentState, { locale = 'en', onLocateField }: Mount = {}) => (
-  <LocaleProvider storage={{ getItem: () => locale, setItem: () => undefined }} languages={[]}>
+  // A language the profile remembers is read only while the keeping is on (#149).
+  <LocaleProvider storage={{ getItem: () => locale, setItem: () => undefined }} languages={[]} keeping={() => true}>
     <SignaturesPanel doc={doc} onLocateField={onLocateField} />
   </LocaleProvider>
 );

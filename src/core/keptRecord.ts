@@ -10,6 +10,9 @@
  * image past its cap, a PNG or JPEG that does not decode, a field named with a
  * control character — costs that value or image and never the record: the work
  * of every other field, layer and document is brought back.
+ *
+ * A list is read by its length before an entry of it is parsed: one past its
+ * cap, or a record whose lists together pass their budget, is refused whole.
  */
 import { BATES_POSITIONS, BATES_SCOPES, normalizeBates } from './bates';
 import type { BatesConfig } from './bates';
@@ -32,15 +35,20 @@ import type { BurnLayer, Markup, PageEntry, PlacedField, Point, TextEdit } from 
 import { normalizeWatermark, WATERMARK_SCOPES } from './watermark';
 import type { WatermarkConfig } from './watermark';
 
-import { isValidRasterImageDataUrl } from './imageDataUrl';
+import { isKeepableRaster, isValidRasterImageDataUrl } from './imageDataUrl';
 import {
   CONTROL_CHARS,
   EMBEDDABLE_IMAGE_DATA_URL,
   FAIL,
   MAX_COORDINATE,
   MAX_DOCUMENT_NAME_LENGTH,
+  MAX_DOCUMENTS,
   MAX_FIELD_NAME_LENGTH,
+  MAX_FIELD_OPTIONS,
   MAX_IMAGE_DATA_URL_LENGTH,
+  MAX_OUTLINE_ENTRIES,
+  MAX_PAGE_ENTRIES,
+  MAX_PAGES,
   MAX_STROKES,
   MAX_STROKE_POINTS,
   MAX_STROKE_WIDTH,
@@ -60,12 +68,14 @@ import {
   ok,
   oneOf,
   optional,
+  overBudget,
   parsePoint,
   parseQuad,
   parseRect,
   positiveBounded,
   read,
   shape,
+  startRecord,
   unitInterval,
 } from './keptParse';
 import type { Parser } from './keptParse';
@@ -75,10 +85,15 @@ export {
   MAX_ANGLE_DEGREES,
   MAX_COORDINATE,
   MAX_DOCUMENT_NAME_LENGTH,
+  MAX_DOCUMENTS,
   MAX_FIELD_NAME_LENGTH,
+  MAX_FIELD_OPTIONS,
   MAX_FONT_SIZE,
   MAX_IMAGE_DATA_URL_LENGTH,
   MAX_KEY_LENGTH,
+  MAX_OUTLINE_ENTRIES,
+  MAX_PAGE_ENTRIES,
+  MAX_PAGES,
   MAX_STROKES,
   MAX_STROKE_POINTS,
   MAX_STROKE_WIDTH,
@@ -134,6 +149,9 @@ const imageDataUrl: Parser<string | undefined> = (value) => {
   // The vault takes a signature by its type alone, so a PNG or JPEG it holds may
   // not decode: that is no image the layer could show or the export embed.
   if (EMBEDDABLE_IMAGE_DATA_URL.test(value) && !isValidRasterImageDataUrl(value)) return ok(undefined);
+  // The header of the image names its size: an image that names more than a
+  // canvas takes is no image the layer could show.
+  if (!isKeepableRaster(value)) return ok(undefined);
   return ok(value);
 };
 
@@ -150,7 +168,7 @@ const svgPath: Parser<string | undefined> = (value) => {
 // The strokes of a layer: polylines of points. A layer past a cap of the
 // boundary keeps its place and costs its strokes.
 const strokes: Parser<Point[][]> = (value) => {
-  if (!Array.isArray(value)) return FAIL;
+  if (!Array.isArray(value) || overBudget(value.length)) return FAIL;
   const out: Point[][] = [];
   let overlong = value.length > MAX_STROKES;
   for (const stroke of value) {
@@ -163,7 +181,7 @@ const strokes: Parser<Point[][]> = (value) => {
 };
 
 const parseFormValues: Parser<FormValues> = (value) => {
-  if (!shape(value)) return FAIL;
+  if (!shape(value) || overBudget(Object.keys(value).length)) return FAIL;
   const out: FormValues = emptyFormValues();
   for (const [k, v] of Object.entries(value)) {
     // The studio writes text only: anything else is not a record it wrote.
@@ -178,7 +196,7 @@ const parseFormValues: Parser<FormValues> = (value) => {
 };
 
 const parseFormTabOrder: Parser<string[]> = (value) => {
-  if (!Array.isArray(value)) return FAIL;
+  if (!Array.isArray(value) || overBudget(value.length)) return FAIL;
   const out: string[] = [];
   for (const entry of value) {
     if (typeof entry !== 'string') return FAIL;
@@ -206,7 +224,7 @@ const parseMarkup: Parser<Markup> = (value) => {
     opacity: number,
     text: string,
     author: string,
-    quads: listOf(parseQuad),
+    quads: listOf(parseQuad, MAX_PAGE_ENTRIES),
   });
   return parsed ? ok(parsed as Markup) : FAIL;
 };
@@ -250,7 +268,7 @@ const parsePlacedField: Parser<PlacedField> = (value) => {
     id: keyText,
     kind: fieldKind,
     name: boundedText(MAX_FIELD_NAME_LENGTH),
-    options: listOf(string),
+    options: listOf(string, MAX_FIELD_OPTIONS),
     rect: parseRect,
     required: optional(flag),
     defaultValue: optional(string),
@@ -261,7 +279,7 @@ const parsePlacedField: Parser<PlacedField> = (value) => {
 // A field cannot stand without its name: one whose name is past its cap
 // costs the field alone, and the fields beside it stay.
 const placedFields: Parser<PlacedField[]> = (value) => {
-  if (!Array.isArray(value)) return FAIL;
+  if (!Array.isArray(value) || overBudget(value.length, MAX_PAGE_ENTRIES)) return FAIL;
   const out: PlacedField[] = [];
   for (const entry of value) {
     if (shape(entry) && typeof entry.name === 'string' && entry.name.length > MAX_FIELD_NAME_LENGTH) continue;
@@ -324,14 +342,14 @@ const parseEntry: Parser<PageEntry> = (value) => {
     sourceIndex: count,
     rotation: oneOf(ROTATIONS),
     deleted: flag,
-    markups: listOf(parseMarkup),
-    burns: listOf(parseBurn),
+    markups: listOf(parseMarkup, MAX_PAGE_ENTRIES),
+    burns: listOf(parseBurn, MAX_PAGE_ENTRIES),
     fields: optional(placedFields),
-    textEdits: optional(listOf(parseTextEdit)),
+    textEdits: optional(listOf(parseTextEdit, MAX_PAGE_ENTRIES)),
     // A record of an older version carries no drawing and no measurement; one
     // that carries them must carry them whole.
-    drawings: optional(listOf(parseDrawing)),
-    measurements: optional(listOf(parseMeasurement)),
+    drawings: optional(listOf(parseDrawing, MAX_PAGE_ENTRIES)),
+    measurements: optional(listOf(parseMeasurement, MAX_PAGE_ENTRIES)),
     // A record of an older version carries no crop; one that carries a
     // crop must carry a rectangle of numbers.
     crop: optional(parseRect),
@@ -355,7 +373,7 @@ function parseOutlineEntry(depth: number): Parser<OutlineEntry> {
       children:
         depth >= MAX_OUTLINE_DEPTH
           ? (raw) => (Array.isArray(raw) ? ok([]) : FAIL)
-          : listOf(parseOutlineEntry(depth + 1)),
+          : listOf(parseOutlineEntry(depth + 1), MAX_OUTLINE_ENTRIES),
     });
     return parsed ? ok(parsed as OutlineEntry) : FAIL;
   };
@@ -367,12 +385,12 @@ const parseDocument: Parser<KeptDocument> = (value) => {
     sizeBytes: count,
     file: keyText,
     active: count,
-    order: listOf(parseEntry),
+    order: listOf(parseEntry, MAX_PAGES),
     formValues: parseFormValues,
     formTabOrder: optional(parseFormTabOrder),
     metadata: parseMetadata,
     stripMetadata: flag,
-    outline: optional(listOf(parseOutlineEntry(0))),
+    outline: optional(listOf(parseOutlineEntry(0), MAX_OUTLINE_ENTRIES)),
   });
   // The page the user was on lies inside the order, and a document has a page.
   if (!document || document.order.length === 0 || document.active >= document.order.length) {
@@ -457,11 +475,12 @@ const parseExport: Parser<KeptExport> = (value) => {
 };
 
 export function parseKeptSession(value: unknown): KeptSession | null {
+  startRecord();
   const record = read(value, {
     version: number,
     savedAt: number,
     active: nullable(count),
-    documents: listOf(parseDocument),
+    documents: listOf(parseDocument, MAX_DOCUMENTS),
     export: parseExport,
   });
   if (!record || record.version !== KEPT_VERSION || record.documents.length === 0) {

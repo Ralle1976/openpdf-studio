@@ -62,7 +62,7 @@ Alle Video-Walkthroughs sind mit derselben Studio-Stimme (**Orus**, 48 kHz Stere
 - **Kategorie:** 6. PDF/A & Export · **Dauer:** ca. 50 Sek.
 - **Inhalt:** Echtzeit-PDF/A-1b/2b-Prüfung, Dokument-Bereinigung, Passwortschutz, Speicher-Audit, PNG/Text-Export, laufender Abbruch-Schalter und lokale Sitzung.
 - **Online abspielen:** [In der Online-Hilfe öffnen](https://openpdf.ralle1976.cloud/hilfe.html#video-06) · [MP4 direkt](https://openpdf.ralle1976.cloud/videos/06-export-pdfa-und-datenschutz.mp4) · [WebM direkt](https://openpdf.ralle1976.cloud/videos/06-export-pdfa-und-datenschutz.webm)
-- **Überwachte Quellmodule (Auto-Drift):** `src/ui/ExportPanel.tsx`, `src/pdf/exportImages.ts`, `src/pdf/extractText.ts`, `src/pdf/sanitize.ts`, `src/pdf/spaceAudit.ts`
+- **Überwachte Quellmodule (Auto-Drift):** `src/ui/ExportPanel.tsx`, `src/pdf/exportImages.ts`, `src/pdf/extractText.ts`, `src/core/pdfa.ts`, `src/pdf/spaceAudit.ts`
 
 > **Gesprochener Leitfaden (Orus):** Vor dem endgültigen Speichern bietet das Export-Panel professionelle Kontrollen auf einen Blick. Prüfen Sie per Live-Preflight alle Anforderungen für Langzeitarchivierung nach PDF/A-1b oder PDF/A-2b, entfernen Sie versteckte Metadaten mit dem Bereinigungs-Schalter und verschlüsseln Sie PDFs bei Bedarf mit Passwort und feinen Druck- oder Kopierrechten. Ein integriertes Speicher-Audit dedupliert doppelte Streams und komprimiert Bilder ohne Dateiwachstum. Zusätzlich exportieren Sie Seiten direkt als hochauflösende PNG- oder JPG-Bilder, extrahieren den reinen Text und können laufende Exporte jederzeit sauber abbrechen.
 

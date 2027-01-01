@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Claim } from '../../src/state/keepStore';
 import { openKeepSlot } from '../../src/state/keepStore';
+import { kept, session } from './keepHarness';
+import { installFakeIndexedDb } from './signatureVaultHarness';
 
 /**
  * The lock API of a browser, for one origin, as the browser has it: a request
@@ -64,6 +66,7 @@ function remove(): void {
 afterEach(() => {
   if (own) Object.defineProperty(navigator, 'locks', own);
   else delete (navigator as { locks?: unknown }).locks;
+  vi.unstubAllGlobals();
 });
 
 describe('the slot of the browser profile', () => {
@@ -122,5 +125,44 @@ describe('the slot of the browser profile', () => {
   it('AT-T21 reads a refused request as a browser that cannot keep the work', async () => {
     install({ request: () => Promise.reject(new Error('The request was aborted.')) });
     await expect(openKeepSlot().claim()).resolves.toBe('unsupported');
+  });
+});
+
+describe('the sweep of the slot (AT-T66)', () => {
+  it('leaves a profile that never held the database without one', async () => {
+    const idb = installFakeIndexedDb();
+    await openKeepSlot().commit(null);
+    // The open was asked for, and found nothing to clear: no empty database stays behind.
+    expect(idb.openedNames).toEqual(['openpdf-studio']);
+    expect(idb.abortedUpgrades).toBe(1);
+    expect(idb.databases.size).toBe(0);
+  });
+
+  it('is not remembered as a connection: work that is kept later makes the database', async () => {
+    const idb = installFakeIndexedDb();
+    const slot = openKeepSlot();
+    await slot.commit(null);
+    const one = kept('notes.pdf');
+
+    await slot.commit(session([one.document]));
+    expect(idb.databases.has('openpdf-studio')).toBe(true);
+    expect(await slot.read()).not.toBeNull();
+  });
+
+  it('clears a database that stands', async () => {
+    const idb = installFakeIndexedDb();
+    const one = kept('notes.pdf');
+    await openKeepSlot().commit(session([one.document]));
+
+    await openKeepSlot().commit(null);
+    expect(idb.abortedUpgrades).toBe(0);
+    expect(await openKeepSlot().read()).toBeNull();
+    expect(idb.databases.get('openpdf-studio')?.get('kept')?.size).toBe(0);
+  });
+
+  it('is a failed sweep where the storage cannot be opened', async () => {
+    const idb = installFakeIndexedDb();
+    idb.state.failOpen = true;
+    await expect(openKeepSlot().commit(null)).rejects.toThrow('The storage could not be opened.');
   });
 });

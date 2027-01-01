@@ -8,9 +8,11 @@ import type { PDFDocument, PDFImage, PDFPage } from '@cantoo/pdf-lib';
 
 import { displayedToUser } from '../core/frame';
 import type { PageBox } from '../core/frame';
-import { decodeBase64ImageDataUrl } from '../core/imageDataUrl';
+import { decodeBase64ImageDataUrl, declaredPixels, MAX_IMAGE_PIXELS } from '../core/imageDataUrl';
 import type { BurnLayer } from '../core/types';
 import type { BurnSpace } from './burn';
+import { fitCanvas } from './canvasBudget';
+import { PdfError } from './document';
 import type { BurnFonts } from './faces';
 
 export interface ParsedImageDataUrl {
@@ -30,10 +32,28 @@ export function parseImageDataUrl(dataUrl: string): ParsedImageDataUrl | null {
  * Converts a PNG/JPEG signature image data URL into pure `#000000` black ink
  * while preserving alpha transparency (used when `blackInkOnly` export is active).
  * Falls back to the original data URL when DOM 2D canvas is unavailable.
+ *
+ * The image is drawn on a canvas inside the budget of a canvas, whatever its
+ * size: a record can carry an image of thousands of megapixels in a few
+ * hundred kilobytes, and the pixel loop walks the canvas and nothing else.
+ *
+ * The size is read out of the header before the picture is decoded: the
+ * browser decodes the whole of it before the canvas is drawn, and a picture
+ * of thousands of megapixels costs the tab a gigabyte before anything can
+ * refuse it. Such an image refuses the export by name.
  */
 export async function convertImageToBlackInk(dataUrl: string): Promise<string> {
   if (typeof document === 'undefined' || typeof Image === 'undefined') {
     return dataUrl;
+  }
+  // Only a PNG or a JPEG is embedded; another type is left to the embedder.
+  if (!/^data:image\/(png|jpe?g);/i.test(dataUrl.trim())) return dataUrl;
+  const pixels = declaredPixels(dataUrl);
+  if (pixels !== null && pixels > MAX_IMAGE_PIXELS) {
+    throw new PdfError(
+      'unsupported',
+      'A signature image of the export declares more pixels than a canvas takes, so no file was written.',
+    );
   }
 
   return new Promise((resolve) => {
@@ -46,18 +66,19 @@ export async function convertImageToBlackInk(dataUrl: string): Promise<string> {
         return;
       }
 
+      const { width, height } = fitCanvas(w, h, 1);
       const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
+      canvas.width = width;
+      canvas.height = height;
       const ctx = canvas.getContext('2d');
       if (!ctx || typeof ctx.getImageData !== 'function' || typeof canvas.toDataURL !== 'function') {
         resolve(dataUrl);
         return;
       }
 
-      ctx.clearRect(0, 0, w, h);
-      ctx.drawImage(img, 0, 0, w, h);
-      const imageData = ctx.getImageData(0, 0, w, h);
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      const imageData = ctx.getImageData(0, 0, width, height);
       const { data } = imageData;
 
       for (let i = 0; i < data.length; i += 4) {

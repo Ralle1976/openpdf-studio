@@ -171,7 +171,13 @@ describe('Wave 2 PDF export & archival conformance', () => {
     const xml = new TextDecoder().decode(metaStream.contents);
     expect(xml).toContain('<pdfaid:part>1</pdfaid:part>');
     expect(xml).toContain('<pdfaid:conformance>B</pdfaid:conformance>');
-    expect(xml).toContain('Archival File');
+    // The properties were asked off: the packet names the workbench and no
+    // property of the source, beside a PDF/A target as well (#147, AT-X109).
+    expect(xml).toContain(
+      '<dc:title><rdf:Alt><rdf:li xml:lang="x-default">Untitled PDF</rdf:li></rdf:Alt></dc:title>',
+    );
+    expect(xml).not.toContain('Archival File');
+    expect(xml).not.toContain('<dc:creator>');
 
     const acroForm = written.catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict);
     expect(acroForm?.get(PDFName.of('NeedAppearances'))).toBeUndefined();

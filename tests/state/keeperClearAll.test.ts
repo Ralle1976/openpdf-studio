@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { KEEP_QUIET_MS } from '../../src/core/keep';
 import type { Keeper } from '../../src/state/keeper';
 import { KEEP_SETTING_KEY, openKeepSetting } from '../../src/state/keepSetting';
 import {
@@ -12,7 +13,8 @@ import {
 } from '../../src/state/signatureVaultStore';
 import { LOCALE_KEY } from '../../src/ui/words';
 import { makeDocState } from './fixture';
-import { breathe, count, kept, makeSetting, makeSlot, opening, session, start } from './keepHarness';
+import { breathe, count, kept, later, makeSetting, makeSlot, opening, session, start } from './keepHarness';
+import type { Storage } from './keepHarness';
 import { installFakeIndexedDb } from './signatureVaultHarness';
 
 let running: Keeper | null = null;
@@ -40,6 +42,145 @@ async function workKept() {
   await breathe();
   return { ...view, storage, setting };
 }
+
+/**
+ * A slot whose next write of a record, or whose next clear, lands only when
+ * the test lets it go. A write that comes after waits for it, the way the
+ * browser queues the transactions of one store.
+ */
+function heldWrite(storage: Storage, kind: 'record' | 'clear') {
+  let held = false;
+  let release = () => undefined as void;
+  let queue = Promise.resolve();
+  const commit = storage.slot.commit;
+  storage.slot.commit = (next) => {
+    const run = queue.then(() => commit(next));
+    let answer: Promise<void> = run;
+    if (!held && (kind === 'record') === Boolean(next)) {
+      held = true;
+      answer = new Promise<void>((resolve, reject) => {
+        release = () => run.then(resolve, reject);
+      });
+    }
+    queue = answer.catch(() => undefined);
+    return answer;
+  };
+  return { release: () => release(), taken: () => held };
+}
+
+describe('a sweep that is owed while the keeper waits for its writes (AT-T68)', () => {
+  /** The keeper with a change that is kept, and a second change whose write stays open. */
+  async function writing(storage: Storage, setting = makeSetting().setting) {
+    const view = start(storage, opening(), setting);
+    running = view.keeper;
+    view.send({ type: 'doc/open', doc: makeDocState() });
+    view.send({ type: 'doc/rotate', delta: 90 });
+    await breathe();
+    const open = heldWrite(storage, 'record');
+    view.send({ type: 'doc/rotate', delta: 90 });
+    await later(KEEP_QUIET_MS);
+    expect(open.taken()).toBe(true);
+    return { ...view, ...open };
+  }
+
+  it('is made although the switch is thrown on again meanwhile, and the copy does not come back', async () => {
+    const storage = makeSlot();
+    const setting = makeSetting();
+    const { keeper, actions, open, release } = await writing(storage, setting.setting);
+
+    const clearing = keeper.clearAll();
+    keeper.turnOn();
+    await breathe();
+    release();
+    await clearing;
+    await breathe();
+
+    // The enter the switch started swept before it read: nothing was brought back.
+    expect(actions.some((action) => action.type === 'session/restore')).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+    expect(count(storage.log, 'clear')).toBe(1);
+    expect(storage.log.lastIndexOf('clear')).toBeLessThan(storage.log.lastIndexOf('read'));
+    // The keeping is on again, and the work as it stands is written, changed or not.
+    expect(storage.record()?.documents.map((document) => document.name)).toEqual(['sample.pdf']);
+    expect(setting.writes).toEqual([true, false]);
+    expect(await clearing).toBe('cleared');
+  });
+
+  it('is made although the switch is thrown on again while the clear itself is written', async () => {
+    const storage = makeSlot();
+    const view = start(storage, opening());
+    running = view.keeper;
+    view.send({ type: 'doc/open', doc: makeDocState() });
+    view.send({ type: 'doc/rotate', delta: 90 });
+    await breathe();
+    expect(storage.record()).not.toBeNull();
+    const clear = heldWrite(storage, 'clear');
+
+    const clearing = view.keeper.clearAll();
+    await breathe();
+    expect(clear.taken()).toBe(true);
+    view.keeper.turnOn();
+    await breathe();
+    clear.release();
+    await clearing;
+    await breathe();
+
+    expect(await clearing).toBe('cleared');
+    // The clear that was written lands, and the enter the switch started sweeps once more before it reads.
+    expect(count(storage.log, 'clear')).toBe(2);
+    expect(view.actions.some((action) => action.type === 'session/restore')).toBe(false);
+    expect(view.open).not.toHaveBeenCalled();
+    // The keeping is on again, and the work as it stands is written.
+    expect(storage.record()?.documents.map((document) => document.name)).toEqual(['sample.pdf']);
+  });
+
+  it('is made by a second Clear all that is asked meanwhile, and both are told so', async () => {
+    const storage = makeSlot();
+    const { keeper, release } = await writing(storage);
+    // The open write of the second change is let go under the first Clear all.
+    const first = keeper.clearAll();
+    const second = keeper.clearAll();
+    release();
+
+    expect(await Promise.all([first, second])).toEqual(['cleared', 'cleared']);
+    expect(count(storage.log, 'clear')).toBe(1);
+    expect(storage.record()).toBeNull();
+  });
+
+  it('empties the browser even where no keeper stands', async () => {
+    // The keeper stands no more: the copy in the slot is still the copy the
+    // user asked to be gone, and the answer of the clear says what became of it.
+    const storage = makeSlot();
+    const setting = makeSetting();
+    const view = start(storage, opening(), setting.setting);
+    running = view.keeper;
+    await breathe();
+    view.keeper.stop();
+    running = null;
+
+    expect(await view.keeper.clearAll()).toBe('cleared');
+    expect(count(storage.log, 'clear')).toBe(1);
+  });
+
+  it('is named where a stop overtakes it, and a keeper that starts with the switch off makes it', async () => {
+    const storage = makeSlot();
+    const setting = makeSetting();
+    const { keeper, release } = await writing(storage, setting.setting);
+
+    const clearing = keeper.clearAll();
+    keeper.stop();
+    running = null;
+    release();
+    expect(await clearing).toBe('sweep-failed');
+    expect(count(storage.log, 'clear')).toBe(0);
+
+    const again = start(storage, opening(), setting.setting);
+    running = again.keeper;
+    await breathe();
+    expect(storage.record()).toBeNull();
+    expect(again.store.state.order).toEqual([]);
+  });
+});
 
 describe('the way out of everything', () => {
   it('closes the documents, empties the browser and throws the switch off', async () => {

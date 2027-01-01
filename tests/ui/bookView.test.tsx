@@ -213,7 +213,8 @@ describe('the group of the ribbon that says how the pages lie', () => {
   const onToggleTwoPages = vi.fn();
   const onToggleCoverPage = vi.fn();
   const group = (setup: Partial<GroupProps> = {}, locale: 'en' | 'de' = 'en') => (
-    <LocaleProvider storage={{ getItem: () => locale, setItem: () => undefined }} languages={[]}>
+    // A language the profile remembers is read only while the keeping is on (#149).
+    <LocaleProvider storage={{ getItem: () => locale, setItem: () => undefined }} languages={[]} keeping={() => true}>
       <ToolbarLayoutGroup
         ready
         zoomMode="fit-width"

@@ -5,9 +5,16 @@ OpenPDF Studio ships its page `Content-Security-Policy` inside `index.html` and
 must be added by the static host:
 
 1. `frame-ancestors 'none'` on HTML responses (clickjacking protection).
-2. A response `Content-Security-Policy` on both worker scripts
-   (`/ocr/engine/worker.min.js` and `/assets/pdf.worker*.mjs`), because a Web
-   Worker does not inherit the meta CSP of its parent page.
+2. A response `Content-Security-Policy` on every worker script —
+   `/ocr/engine/worker.min.js`, `/assets/pdf.worker*.mjs` and
+   `/assets/ocrCrop.worker-*.js` — because a Web Worker does not inherit the
+   meta CSP of its parent page. The last is the studio's own, the one that
+   cuts the picture out of a page before the proof reads it; it lies under
+   `/assets/`, so the block that serves `/assets/` carries its CSP.
+
+The shared snippet below adds `Strict-Transport-Security`,
+`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and
+`Cross-Origin-Opener-Policy`; the smoke asserts each of them on the page.
 
 The page response header must carry **only directives that intersect cleanly
 with the meta CSP** (for example `frame-ancestors 'none'; upgrade-insecure-requests`).
@@ -84,8 +91,9 @@ server {
     # Content-hashed static assets are immutable.
     #
     # NOTE: `location ^~ /assets/` wins over the regex worker location above,
-    # so the pdf.js worker's CSP must live here too, otherwise
-    # `/assets/pdf.worker*.mjs` is served without its worker CSP (#79).
+    # so the CSP of both workers under /assets/ must live here too, otherwise
+    # `/assets/pdf.worker*.mjs` and `/assets/ocrCrop.worker-*.js` are served
+    # without their worker CSP (#79, #150).
     location ^~ /assets/ {
         include /etc/nginx/snippets/openpdf-security-headers.conf;
         add_header Cache-Control "public, max-age=31536000, immutable" always;
@@ -117,6 +125,9 @@ requests only):
 npm run live:smoke -- https://openpdf.ralle1976.cloud/ --expect-this-build
 ```
 
-It fails if HSTS, `X-Content-Type-Options`, `Referrer-Policy`, the page
-`frame-ancestors 'none'` CSP, either worker script CSP, `Cache-Control`, or the
-HTTP-to-HTTPS redirect is missing.
+It fails if HSTS, `X-Content-Type-Options`, `Referrer-Policy`,
+`Permissions-Policy`, `Cross-Origin-Opener-Policy`, the page
+`frame-ancestors 'none'` CSP, the CSP of a worker script, `Cache-Control`, or
+the HTTP-to-HTTPS redirect is missing. Every worker script the bundle names is
+asked: the paths are read out of the bundles of the page, so a worker a build
+adds is checked without the script being told.

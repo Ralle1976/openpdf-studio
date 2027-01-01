@@ -108,6 +108,7 @@ describe('Issue #29: kept session persistence for TextEdit duplicate, source rep
       state: () => currentState,
       generation: () => 1,
       ready: () => true,
+      off: () => false,
       publish: () => undefined,
       release: () => undefined,
     });

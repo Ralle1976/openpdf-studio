@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { openKeepSetting } from '../state/keepSetting';
 import {
   browserLocale,
   LOCALE_KEY,
@@ -17,8 +18,10 @@ import type { Locale, Words } from './words';
  *
  * The choice is one entry in the local storage of the origin, the way the
  * switch of the keeping is (§2.14): no entry means the language of the
- * browser where the workbench speaks it, English otherwise. Where the entry
- * cannot be read or written, the choice holds for the tab that made it.
+ * browser where the workbench speaks it, English otherwise. The entry follows
+ * the keeping: it is written and read only while the switch is on, and the
+ * keeper takes it away when the keeping is turned off. Where the entry cannot
+ * be read or written, the choice holds for the tab that made it.
  */
 interface LocaleProviderProps {
   children: ReactNode;
@@ -26,6 +29,8 @@ interface LocaleProviderProps {
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
   /** The languages of the browser, for the first start. */
   languages?: readonly string[];
+  /** Whether the keeping is on; the choice stands in the storage only then. */
+  keeping?: () => boolean;
 }
 
 const LocaleContext = createContext<Locale>('en');
@@ -48,17 +53,26 @@ function originStorage(): Pick<Storage, 'getItem' | 'setItem'> | null {
   }
 }
 
-export function LocaleProvider({ children, storage, languages }: LocaleProviderProps) {
+/** The switch of the keeping, read where it stands in the local storage of the origin. */
+function keepingOn(): boolean {
+  return !openKeepSetting().off();
+}
+
+export function LocaleProvider({ children, storage, languages, keeping = keepingOn }: LocaleProviderProps) {
   const store = storage !== undefined ? storage : originStorage();
   const tongues = languages ?? browserLanguages();
 
   const [locale, setLocale] = useState<Locale>(() => {
-    const stored = storedLocale(store?.getItem(LOCALE_KEY) ?? null);
+    // While the keeping is off the entry is not read: the language is the
+    // browser's, as for a visitor who never threw the switch.
+    const stored = keeping() ? storedLocale(store?.getItem(LOCALE_KEY) ?? null) : null;
     return stored ?? browserLocale(tongues);
   });
 
   const choose = (next: Locale): void => {
     setLocale(next);
+    // Nothing is written while the keeping is off: the choice holds for this tab only.
+    if (!keeping()) return;
     try {
       store?.setItem(LOCALE_KEY, next);
     } catch {
