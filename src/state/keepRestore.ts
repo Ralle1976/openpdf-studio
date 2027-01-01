@@ -7,12 +7,26 @@
  * with its password and no other way is neither: its work waits for the word
  * (§4.22).
  */
-import type { KeptDocument, KeptSession } from '../core/keep';
+import type { KeptDocument, KeptDrop, KeptSession } from '../core/keep';
+import { readKeptSession } from '../core/keptRecord';
 import { PdfError } from '../pdf/document';
 import { keptOnOpened } from './keepRecord';
 import { nextDocumentId } from './opening';
 import type { OpenedDocument } from './opening';
 import type { DocumentState, SealedWork } from './types';
+
+/**
+ * The record of the slot, and what the boundary could not keep of it.
+ *
+ * A value past its cap costs that value and never the record (§2.13): the
+ * work of every other field, layer and document is brought back, and the
+ * kinds that did not come back are named to the user.
+ */
+export function recordOfSlot(stored: unknown): { record: KeptSession | null; dropped: KeptDrop[] } {
+  if (stored === null) return { record: null, dropped: [] };
+  const read = readKeptSession(stored);
+  return { record: read.session, dropped: read.dropped };
+}
 
 /**
  * Where the files of a record are read from: the slot of the browser for the

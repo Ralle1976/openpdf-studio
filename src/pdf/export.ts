@@ -13,7 +13,7 @@ import type { PDFRef } from '@cantoo/pdf-lib';
 import type { ExportPage } from '../core/types';
 import { attachAnnotations, buildAnnotation, uniqueName } from './annotation';
 import { batesBurnLayers } from './bates';
-import { drawBurns } from './burn';
+import { drawBurns, drawsInk } from './burn';
 import {
   computeDocumentDigestPreview,
   drawSignatureAuditFooter,
@@ -162,6 +162,10 @@ export async function exportPdf(
   // carried once in the written file (AT-P2-A06).
   const copyOf = pageCopier(output);
   const embeddedBurnImages = new Map<string, PDFImage>();
+  // The signature images that could not be embedded, and the signature layers
+  // that stand without any ink: the report of the losses names them.
+  const lostSignatureImages = new Set<string>();
+  let inklessSignature = false;
   const sourceDigests = new Map<string, string>();
   const auditOption = options.signatureAuditFooter;
   const auditMeta = typeof auditOption === 'object' && auditOption !== null ? auditOption : {};
@@ -259,7 +263,15 @@ export async function exportPdf(
     await embedBurnImages(output, ink, {
       blackInkOnly: options.blackInkOnly,
       cache: embeddedBurnImages,
+      lost: lostSignatureImages,
     });
+    // A signature image that is not in the file and a signature layer that
+    // draws nothing are named in the report: the file leaves without them,
+    // and the user is told.
+    for (const burn of ink) {
+      if (burn.kind !== 'signature') continue;
+      if (!drawsInk(burn, embeddedBurnImages)) inklessSignature = true;
+    }
     let auditFooterText: string | null = null;
     if (auditOption && ink.some((burn) => burn.kind === 'signature')) {
       let digestHex = sourceDigests.get(entry.sourceDocId);
@@ -704,6 +716,8 @@ export async function exportPdf(
     ...(lostJumps > 0 ? ['links-to-pages' as const] : []),
     ...(fieldsUnderRedactions ? ['fields-under-redactions' as const] : []),
     ...(keptFields.length > 0 ? ['fields-not-flattened' as const] : []),
+    ...(lostSignatureImages.size > 0 ? ['signature-images' as const] : []),
+    ...(inklessSignature ? ['signatures-without-ink' as const] : []),
   ]);
   // The proof, the shrink and the sealing all await: a pull that came in one
   // of them ends the export here, before the file is handed out.

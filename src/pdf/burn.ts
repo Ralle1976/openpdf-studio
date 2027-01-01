@@ -189,6 +189,24 @@ export function drawBurns(
   }
 }
 
+/**
+ * Whether a layer draws something in the file.
+ *
+ * The export draws a signature from its image, from the dot or the circle of a
+ * quick mark, from its strokes or from its text — in that order, and it leaves
+ * a layer out whose numbers are not all numbers. A layer that carries none of
+ * them stands in the workbench and draws nothing in the file, and the export
+ * names it.
+ */
+export function drawsInk(burn: BurnLayer, images?: ReadonlyMap<string, PDFImage>): boolean {
+  if (burn.kind !== 'signature') return true;
+  if (!isFiniteBurn(burn)) return false;
+  if (burn.imageDataUrl && images?.has(burn.imageDataUrl)) return true;
+  if (burn.quickMark === 'dot' || burn.quickMark === 'circle') return true;
+  if (burn.strokes.length > 0) return true;
+  return burn.text.trim().length > 0;
+}
+
 function isFinitePoint(point: Point): boolean {
   return Number.isFinite(point.x) && Number.isFinite(point.y);
 }

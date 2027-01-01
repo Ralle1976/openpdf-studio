@@ -23,7 +23,10 @@ async function blankPdfSource() {
   const doc = await PDFDocument.create();
   doc.addPage([595, 842]);
   const bytes = await doc.save();
-  const loaded = await PDFDocument.load(bytes);
+  // The studio opens every file with `updateMetadata: false`: the properties
+  // the file carries are kept, and the digest of the file does not depend on
+  // the second it was opened in.
+  const loaded = await PDFDocument.load(bytes, { updateMetadata: false });
   return { docId: 'doc-1', name: 'blank.pdf', bytes, document: loaded };
 }
 
@@ -281,12 +284,12 @@ describe('burnImage export & keptRecord persistence', () => {
     };
 
     const run1 = await exportPdf(
-      [{ docId: 'doc-1', document: await PDFDocument.load(source.bytes) }],
+      [{ docId: 'doc-1', document: await PDFDocument.load(source.bytes, { updateMetadata: false }) }],
       [{ sourceDocId: 'doc-1', sourceIndex: 0, rotation: 0, markups: [], burns: [sig] }],
       { signatureAuditFooter: { signer: 'Ada Lovelace', signedAt: '2026-12-19' } },
     );
     const run2 = await exportPdf(
-      [{ docId: 'doc-1', document: await PDFDocument.load(source.bytes) }],
+      [{ docId: 'doc-1', document: await PDFDocument.load(source.bytes, { updateMetadata: false }) }],
       [{ sourceDocId: 'doc-1', sourceIndex: 0, rotation: 0, markups: [], burns: [sig] }],
       { signatureAuditFooter: { signer: 'Ada Lovelace', signedAt: '2026-12-19' } },
     );

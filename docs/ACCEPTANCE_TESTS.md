@@ -633,6 +633,10 @@ word it speaks, not by its name.
 | AT-T62 | work that waits, nothing open, then a document opened | the notice stands in the row of the first screen, under the switch of the keeping, and over the page once a document is open |
 | AT-T63 | a record the studio wrote with a form value named like a member of `Object.prototype`, a signature image the vault takes by its type alone, and a PNG that does not decode | every document is brought back with its other work, and the notice does not say the record cannot be read |
 | AT-T64 | a record the studio wrote with a note, the title of a bookmark, a property of the metadata, the ink of a layer and the name of a placed field past their caps, beside a form value | every document is brought back with its other work: the texts are empty, the bookmark is `Untitled`, the layer keeps its place without its strokes, the field is gone, the notice does not say the record cannot be read, and the export writes the page |
+| AT-T65 | a record the studio wrote with a signature image of a raster type the vault takes and a layer whose ink is past its cap | the work comes back with its other work, the notice names the ink that was not kept, and the export names the signature image that is not in the file |
+| AT-T66 | a record the studio wrote with a stroke of more than 20 000 points, and one with more than 1 000 strokes | the cap bounds the read and not only the result: no point of the strokes is read, the layer keeps its place without its strokes, and the record is not refused |
+| AT-T67 | a record the studio wrote with a bookmark whose title holds nothing but spaces, and one whose title carries spaces | the title is trimmed as the reader of a file trims it: the first is `Untitled`, the second carries no spaces |
+| AT-T68 | an export of a signature image of a raster type the file does not know | the image is written into the file again as a PNG where the browser can draw it, and where it cannot the export names the loss and the layer stands without its image |
 
 ## T. Fields the workbench authors (§2.16)
 

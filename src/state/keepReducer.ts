@@ -40,6 +40,9 @@ export function keepCase(state: SessionState, action: Action): SessionState | nu
           restored: action.docs.map(({ id, name }) => ({ id, name })),
           lost: action.lost,
           unreadable: false,
+          // What the boundary could not keep is named, so that a layer that
+          // stands without its ink is told apart from one that came back whole.
+          ...(action.dropped && action.dropped.length > 0 ? { dropped: action.dropped } : {}),
         },
       };
     }

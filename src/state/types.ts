@@ -22,7 +22,7 @@ import type { FormField, FormValues } from '../core/acroform';
 import type { BatesConfig, BatesScope } from '../core/bates';
 import type { CompressionPreset } from '../core/compression';
 import type { ExportLoss } from '../core/exportLoss';
-import type { KeptDocument, KeptExport, KeptNotice, KeepState, KeepStatus } from '../core/keep';
+import type { KeptDocument, KeptDrop, KeptExport, KeptNotice, KeepState, KeepStatus } from '../core/keep';
 import type { PdfMetadata } from '../core/metadata';
 import type { OutlineEntry } from '../core/outline';
 import type { PdfAConformanceTarget, PdfAMode } from '../core/pdfa';
@@ -341,6 +341,8 @@ export type Action =
       lost: string[];
       /** The work of the record that waits for the password of its file. */
       sealed: SealedWork[];
+      /** What the boundary of the record could not keep (§2.13). */
+      dropped?: KeptDrop[];
     }
   | { type: 'keep/set'; status: KeepStatus; unkept: string[] }
   | { type: 'notice/set'; notice: KeptNotice | null }

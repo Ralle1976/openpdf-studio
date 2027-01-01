@@ -92,6 +92,22 @@ describe('the notice of the kept work', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it('AT-T65 names the ink that was not kept', () => {
+    render(
+      <KeptNotice
+        notice={{ restored: [], lost: [], unreadable: false, dropped: ['ink'] }}
+        onDiscard={() => undefined}
+        onDismiss={() => undefined}
+        waiting={[]}
+        onUnlock={() => undefined}
+      />,
+    );
+
+    expect(
+      screen.getByText(/The ink of a layer past its cap was not kept/),
+    ).toBeTruthy();
+  });
+
   it('AT-T10 names the three documents that came back and the one that was lost', () => {
     const restored = ['a.pdf', 'b.pdf', 'c.pdf'].map((name, index) => ({ id: `doc-${index}`, name }));
     render(

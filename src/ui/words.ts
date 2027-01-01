@@ -97,6 +97,10 @@ const GERMAN_LOSS_WORDS: LossWords = {
   formDoesNotList: (names) => `Sein Formular führt ${names} nicht auf.`,
   signature:
     'Eine Signatur des Dokuments gilt nicht für eine Datei, die neu geschrieben wurde.',
+  signatureImage:
+    'Ein Signaturbild ließ sich nicht in die Datei schreiben: Die Signatur steht ohne ihr Bild da.',
+  signatureWithoutInk:
+    'Eine Signatur der Workbench trägt keine Tinte und wurde ohne eine geschrieben.',
   fieldsGone: 'Die Formularfelder einer geschwärzten Seite sind weg: Die Seite ist ein Bild.',
   fieldsUnderRedactions:
     'Die im Workbench platzierten Felder unter einer Schwärzung sind weg: Was der Kasten verdeckt, lässt sich nicht lesen.',
@@ -135,6 +139,12 @@ const GERMAN_NOTICE_WORDS: NoticeWords = {
     `Die Arbeit an „${names}“ wird weiter in diesem Browser aufbewahrt: Sie kommt mit dem Passwort zurück.`,
   waitingInFile: (names) =>
     `Die Arbeit an „${names}“ steht noch in der Sitzungsdatei: Die Datei erneut öffnen und das Passwort eingeben.`,
+  droppedInk:
+    'Die Tinte einer Ebene über ihrer Grenze wurde nicht aufbewahrt: Die Ebene steht ohne sie da.',
+  droppedImage:
+    'Das Bild einer Ebene konnte nicht aufbewahrt werden: Die Ebene steht ohne es da.',
+  droppedText:
+    'Ein Text wurde nicht aufbewahrt: Er wird als leer gelesen oder weggelassen.',
 };
 
 /** The words of a notice of the kept work, in the language of the session. */

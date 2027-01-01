@@ -161,6 +161,50 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **A Signature the Vault Keeps Is in the File, or the Export Says So (#140)**
+  (`src/pdf/burnImage.ts`, `src/pdf/burn.ts`, `src/pdf/export.ts`,
+  `src/core/exportLoss.ts`, `src/ui/words.ts`,
+  `tests/pdf/signatureImageTypes.test.ts`, `tests/state/keptBoundaryWorkflow.test.ts`,
+  `docs/SPEC_WALL.md` §2.13 and §4.11, `AT-T65`, `AT-T68`): the vault keeps a
+  signature image of any raster type — PNG, JPEG, WebP, GIF, BMP or AVIF — and
+  the export embedded PNG and JPEG only. A WebP was drawn in the workbench and
+  was not in the exported file, and the report of the losses named nothing: a
+  signature that left without a word. The export writes a raster of another
+  type again as a PNG where the browser can draw it, and names the loss where
+  it cannot: the image is not in the file, and the layer stands without it. A
+  signature layer that carries no ink at all is written without one, and that
+  is named too.
+
+- **The Cap of the Strokes Bounds the Read, Not Only the Result (#141)**
+  (`src/core/keptRecord.ts`, `tests/core/keptBoundary.test.ts`,
+  `docs/SPEC_WALL.md` §2.13, `AT-T66`): the boundary of a kept record read the
+  points of a stroke and noticed afterwards that the stroke was past its cap.
+  A record with a stroke of a million points was read point by point into
+  memory and thrown away afterwards — 695 ms and 86 MB of heap for the nothing
+  it left, measured on the machine of the batch. The length of a stroke and
+  the number of strokes are looked at before a single point is read, as the
+  name of a placed field was looked at before the field was parsed.
+
+- **The Ink That Did Not Come Back Is Named (#142)** (`src/core/keptParse.ts`,
+  `src/core/keptRecord.ts`, `src/core/keep.ts`, `src/core/keptExport.ts`,
+  `src/state/keeper.ts`, `src/state/keepRestore.ts`, `src/state/keepReducer.ts`,
+  `src/state/sessionFile.ts`, `src/state/openingActions.ts`, `src/ui/words.ts`,
+  `tests/core/keptBoundary.test.ts`, `tests/state/keptBoundaryWorkflow.test.ts`,
+  `docs/SPEC_WALL.md` §2.13, `AT-T65`): a layer whose ink was past a cap kept
+  its place and lost every stroke. The Sign panel of the page listed the
+  signature, the page drew nothing, and neither the notice nor the report of
+  the export said so. The boundary now says what it could not keep — the ink
+  of a layer, the image of a layer, a text — and the notice over the page
+  names it.
+
+- **The Title of a Bookmark of the Kept Record Is Trimmed (#143)**
+  (`src/core/keptRecord.ts`, `tests/core/keptBoundary.test.ts`,
+  `docs/SPEC_WALL.md` §2.13, `AT-T67`): the reader of a file trims the title of
+  a bookmark, the reader of the kept record did not. The same bookmark was
+  named two ways: a title of nothing but spaces stayed three spaces in the
+  kept record and was `Untitled` in the file. Both readers use the word of
+  `src/core/outline.ts` the same way now.
+
 - **A Jump Leads to the Page the File Carries, and No Copy of a Page Travels
   Behind It (#136)** (`src/pdf/sweep.ts`, `src/pdf/copyPage.ts`,
   `src/pdf/export.ts`, `tests/pdf/jumpPages.test.ts`, `docs/SPEC_WALL.md` §4.11,

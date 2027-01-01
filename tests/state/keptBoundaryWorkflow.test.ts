@@ -9,7 +9,8 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ownFormValue } from '../../src/core/formValues';
-import { parseKeptSession } from '../../src/core/keptRecord';
+import { keptNoticeText } from '../../src/core/keep';
+import { MAX_STROKES, parseKeptSession } from '../../src/core/keptRecord';
 import { readSessionFile, writeSessionFile } from '../../src/core/sessionFile';
 import { exportPdf } from '../../src/pdf/export';
 import { readForm } from '../../src/pdf/formRead';
@@ -178,5 +179,69 @@ describe('the keeper over a record the studio wrote with such work', () => {
     expect(signed.order[0]!.burns.map((burn) => burn.imageDataUrl)).toEqual([webp, undefined]);
     expect(view.store.state.docs[second!]!.formValues.terms).toBe('accepted');
     expect(count(storage.log, 'commit')).toBe(1);
+  });
+});
+
+describe('a signature the boundary could not keep whole, from the slot to the export (#140, #142)', () => {
+  let running: Keeper | null = null;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    running?.stop();
+    running = null;
+    vi.useRealTimers();
+  });
+
+  it('AT-T65 names the ink that did not come back and the image that did not travel', async () => {
+    const webp = VAULT_IMAGES[0]![1];
+    const strokes = Array.from({ length: MAX_STROKES + 1 }, () => [
+      { x: 1, y: 1 },
+      { x: 2, y: 2 },
+    ]);
+    const one = kept('signed.pdf', { formValues: { terms: 'accepted' } });
+    const place = (patch: Parameters<typeof signatureLayer>[1]) =>
+      signatureLayer({ x: 300, y: 400 }, patch, { pageId: 'page-0', box: A4, rotation: 0 });
+    one.document.order[0] = {
+      ...one.document.order[0]!,
+      burns: [
+        place({ strokes: [], text: '', kind: 'signature', imageDataUrl: webp, aspectRatio: 4 }),
+        place({ strokes, text: '', kind: 'signature', aspectRatio: 4 }),
+      ],
+    };
+    const storage = makeSlot(session([one.document]));
+    storage.files.set(one.document.file, one.blob);
+
+    const view = start(storage);
+    running = view.keeper;
+    await breathe();
+
+    // The notice names what the boundary could not keep: the ink of the layer
+    // past its cap is not back, and the user learns of it.
+    const notice = view.store.state.notice;
+    expect(notice?.unreadable).not.toBe(true);
+    expect(notice?.dropped).toContain('ink');
+    expect(keptNoticeText(notice!)).toContain('The ink of a layer past its cap was not kept');
+
+    // The layer keeps its place without its strokes; the image beside it is still there.
+    const doc = view.store.state.docs[view.store.state.order[0]!]!;
+    const burns = doc.order[0]!.burns;
+    expect(burns).toHaveLength(2);
+    expect(burns[0]!.imageDataUrl).toBe(webp);
+    expect(burns[1]!.strokes).toEqual([]);
+
+    // The export writes the page and names the image that is not in the file.
+    const source = await PDFDocument.create();
+    source.addPage([595, 842]);
+    const result = await exportPdf(
+      [{ docId: 'doc', document: source }],
+      [exportPage('doc', 0, 0, [], burns)],
+      { formValues: { doc: doc.formValues } },
+    );
+    expect(result.losses).toContain('signature-images');
+    expect(result.losses).toContain('signatures-without-ink');
+    expect((await PDFDocument.load(result.bytes)).getPageCount()).toBe(1);
   });
 });

@@ -21,6 +21,8 @@ export const EXPORT_LOSSES = [
   'radio-groups',
   'signature-fields',
   'signatures',
+  'signature-images',
+  'signatures-without-ink',
   'fields-on-flattened-pages',
   'fields-under-redactions',
   'fields-not-flattened',
@@ -52,6 +54,10 @@ export interface LossWords {
   formDoesNotList(names: string): string;
   /** The sentence over a signature that does not hold. */
   signature: string;
+  /** The sentence over a signature image that is not in the file. */
+  signatureImage: string;
+  /** The sentence over a signature layer that carries no ink. */
+  signatureWithoutInk: string;
   /** The sentence over the fields of a flattened page. */
   fieldsGone: string;
   /** The sentence over the fields of the workbench that lie under a redaction. */
@@ -74,6 +80,10 @@ export const ENGLISH_LOSS_WORDS: LossWords = {
   notCarried: (names) => `The export does not carry ${names}.`,
   formDoesNotList: (names) => `Its form does not list ${names}.`,
   signature: 'A signature of the document does not hold for a file that was written again.',
+  signatureImage:
+    'A signature image could not be written into the file: the signature stands without its image.',
+  signatureWithoutInk:
+    'A signature of the workbench carries no ink and was written without one.',
   fieldsGone: 'The form fields of a redacted page are gone: the page is a picture.',
   fieldsUnderRedactions:
     'The fields authored in the workbench under a redaction are gone: what the box hides cannot be read.',
@@ -132,6 +142,8 @@ export function exportLossMessage(
   }
 
   if (present.has('signatures')) sentences.push(words.signature);
+  if (present.has('signature-images')) sentences.push(words.signatureImage);
+  if (present.has('signatures-without-ink')) sentences.push(words.signatureWithoutInk);
   if (present.has('fields-on-flattened-pages')) sentences.push(words.fieldsGone);
   if (present.has('fields-under-redactions')) sentences.push(words.fieldsUnderRedactions);
   if (present.has('fields-not-flattened')) sentences.push(words.fieldsKept);

@@ -9,7 +9,7 @@
  * is lost work, named by the bring-back.
  */
 import { readSessionFile, writeSessionFile } from '../core/sessionFile';
-import type { KeptExport } from '../core/keep';
+import type { KeptDrop, KeptExport } from '../core/keep';
 import { bringBackRecord } from './keepRestore';
 import type { BroughtWork } from './keepRestore';
 import { keptSession, unsavedDocuments } from './keepRecord';
@@ -25,7 +25,7 @@ export function sessionFileName(name: string): string {
 }
 
 /** What a session file brought back, with the export settings it carried. */
-export type BroughtSession = BroughtWork & { settings: KeptExport };
+export type BroughtSession = BroughtWork & { settings: KeptExport; dropped: KeptDrop[] };
 
 /** What the writer of the session hands the browser. */
 export interface SavedSession {
@@ -76,7 +76,7 @@ export async function openSessionFile(
   open: (id: string, file: File) => Promise<OpenedDocument>,
   alive: () => boolean = () => true,
 ): Promise<BroughtSession | null> {
-  const { record, files } = readSessionFile(bytes);
+  const { record, files, dropped } = readSessionFile(bytes);
   const brought = await bringBackRecord(
     record,
     {
@@ -90,5 +90,5 @@ export async function openSessionFile(
     false,
   );
   if (!brought) return null;
-  return { ...brought, settings: record.export };
+  return { ...brought, settings: record.export, dropped };
 }
