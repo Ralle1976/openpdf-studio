@@ -2,8 +2,8 @@
  * The hygiene gate, run the way the hooks and the CI run it: as a command.
  *
  * `AT-H02` promises that no absolute local path, secret, private key, private
- * address, private host name or AI trace exists in the tree or in the history,
- * and `AT-H01` stays green only as long as the gate sees every one of them. A
+ * address, private host name, password inside an address or AI trace exists in
+ * the tree or in the history, and `AT-H01` stays green only as long as the gate sees every one of them. A
  * rule that no test exercises goes stale without a word — the gate did not
  * look for a host name at all, and the checklist said so. So every test here
  * makes a small repository, plants what the red line names, and reads what
@@ -114,6 +114,9 @@ describe('the hygiene gate', () => {
     // sentence is not.
     repo.write('src/routes.ts', 'export const kind = Status.Internal;');
     repo.write('app/settings.local.json', '{}');
+    // A sample of an address with a password is written against a reserved
+    // example host; a host that exists is not seen the same way.
+    repo.write('docs/publisher.md', 'The publisher refuses https://user:hunter2@example.com/o/r before git is asked.');
     const clean = repo.guard('--worktree');
     expect(clean.status, clean.output).toBe(0);
 
@@ -123,6 +126,8 @@ describe('the hygiene gate', () => {
       ['token.txt', ['AKIA', 'A'.repeat(16)].join(''), 'secret-aws'],
       ['address.txt', dotted('192', '168', '0', '2'), 'private-ip-192'],
       ['host.txt', dotted('printer', 'local'), 'private-host-name'],
+      ['remote.txt', ['The remote is https://user:hunter2', '@', dotted('git', 'corp', 'com'), '/o/r.git'].join(''), 'credentials-in-url'],
+      ['remote-token.txt', ['The token is https://:hunter2', '@', dotted('git', 'corp', 'com'), '/o/r.git'].join(''), 'credentials-in-url'],
     ] as const;
     for (const [name, text] of samples) repo.write(`notes/${name}`, text);
 
@@ -145,13 +150,15 @@ describe('the hygiene gate', () => {
     expect(staged.output).toContain('[staged] notes/host.txt:1 (private-host-name)');
   });
 
-  it('AT-H13 refuses a private host name in the message of a commit', () => {
+  it('AT-H13 refuses a private host name and a password in an address in the message of a commit', () => {
     const repo = repository();
-    const message = repo.message(`Mend the upload to the share\n\nThe file goes to ${dotted('nas', 'home', 'arpa')} now.`);
+    const remote = ['https://user:hunter2', '@', dotted('git', 'corp', 'com'), '/o/r.git'].join('');
+    const message = repo.message(`Mend the upload to the share\n\nThe file goes to ${dotted('nas', 'home', 'arpa')} now.\nThe remote is ${remote}.`);
 
     const verdict = repo.guard('--commit-msg', message);
     expect(verdict.status, verdict.output).toBe(1);
     expect(verdict.output).toContain('[commit-msg] COMMIT_EDITMSG:3 (private-host-name)');
+    expect(verdict.output).toContain('[commit-msg] COMMIT_EDITMSG:4 (credentials-in-url)');
   });
 
   it('AT-H13 refuses a private host name that was committed and removed again', () => {
@@ -166,6 +173,21 @@ describe('the hygiene gate', () => {
     const history = repo.guard('--history');
     expect(history.status, history.output).toBe(1);
     expect(history.output).toMatch(/\[history\] [0-9a-f]{8}:docs\/setup\.md \(private-host-name\)/);
+  });
+
+  it('#135: AT-H13 refuses a password in an address that was committed and renamed to an example host again', () => {
+    const repo = repository();
+    repo.write('docs/remote.md', `The remote is ${['https://user:hunter2', '@', dotted('git', 'corp', 'com'), '/o/r.git'].join('')}.`);
+    repo.commit('docs: write the remote');
+    repo.write('docs/remote.md', 'The remote is https://user:hunter2@example.com/o/r.git.');
+    repo.commit('docs: write the remote with a sample host');
+
+    const worktree = repo.guard('--worktree');
+    expect(worktree.status, worktree.output).toBe(0);
+    const history = repo.guard('--history');
+    expect(history.status, history.output).toBe(1);
+    expect(history.output).toMatch(/\[history\] [0-9a-f]{8}:docs\/remote\.md \(credentials-in-url\)/);
+    expect(history.output).not.toContain('example.com');
   });
 
   it('#49: still blocks new commit messages with an AI Co-Authored-By trailer in --history', () => {

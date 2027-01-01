@@ -8,10 +8,9 @@ import { displayedRect, foldAngle, userToDisplayed } from '../core/frame';
 import type { PageBox } from '../core/frame';
 import { MAX_FONT_SIZE } from '../core/keptParse';
 import type { Point, Rect, TextEdit, TextEditFamily } from '../core/types';
-import { carriedFor } from './faces';
+import { carriedFor, needsUnicodeFont } from './faces';
 import type { BurnFonts } from './faces';
 import { drawShaped } from './shapedInk';
-import { needsUnicodeFont } from './unicodeFont';
 
 export interface ExtraEditFonts {
   sansBoldOblique?: PDFFont;

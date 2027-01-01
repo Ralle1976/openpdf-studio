@@ -2,15 +2,18 @@
  * The faces the bundle carries, packed.
  *
  * The faces of the export are the better part of what the workbench ships, and
- * a font gzips to a little over half of itself. So they travel gzipped inside
- * the bundle: `vite.config.ts` packs them when the bundle is built, and the
- * browser unpacks them. These tests ask the unpacker and the bundle itself,
- * because a face that is packed and not unpacked is a face the export lacks.
+ * a font gzips to a little over half of itself. So they travel gzipped, in a
+ * chunk of their own inside the bundle: `vite.config.ts` packs them when the
+ * bundle is built, the browser unpacks them, and the page does not name their
+ * chunk at its load — the first export that draws a sign outside the standard
+ * fonts asks for it. These tests ask the unpacker and the bundle itself,
+ * because a face that is packed and not unpacked is a face the export lacks,
+ * and a face the first screen waits for is a screen that waits for nothing.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 import { build } from 'vite';
@@ -41,19 +44,38 @@ function sourceOf(name: string): Buffer {
   return readFileSync(join(ROOT, 'src', 'pdf', 'fonts', name));
 }
 
-/** The code of every chunk of a built bundle. */
-async function builtCode(): Promise<string> {
+interface Chunk {
+  fileName: string;
+  code: string;
+  /** Whether the page names the chunk at its load. */
+  isEntry: boolean;
+}
+
+/** The chunks of a built bundle, and the page that names what it loads first. */
+async function builtBundle(): Promise<{ chunks: Chunk[]; html: string }> {
   // The bundle is built the way the workbench ships it, only without being
-  // written: the chunks are asked of the build itself.
+  // written: the chunks are asked of the build itself. The suite runs in the
+  // test environment, and a bundle built in it keeps the development branches
+  // of its libraries — a quarter heavier than the one that ships.
   const outDir = mkdtempSync(join(tmpdir(), 'openpdf-faces-'));
+  const nodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
   try {
     const result = await build({ logLevel: 'silent', build: { write: false, outDir } });
     const outputs = Array.isArray(result) ? result : [result];
-    return outputs
-      .flatMap((output) => ('output' in output ? output.output : []))
-      .map((chunk) => ('code' in chunk ? chunk.code : ''))
-      .join('\n');
+    const assets = outputs.flatMap((output) => ('output' in output ? output.output : []));
+    return {
+      chunks: assets.flatMap((asset) =>
+        'code' in asset ? [{ fileName: asset.fileName, code: asset.code, isEntry: asset.isEntry }] : [],
+      ),
+      html: assets
+        .filter((asset) => 'source' in asset && asset.fileName.endsWith('.html'))
+        .map((asset) => String((asset as { source: string | Uint8Array }).source))
+        .join('\n'),
+    };
   } finally {
+    if (nodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = nodeEnv;
     rmSync(outDir, { recursive: true, force: true });
   }
 }
@@ -100,8 +122,11 @@ describe('the packed faces of the bundle', () => {
   // the suite — one worker per file — the build lost the race against the five
   // seconds the suite gives a test. The budget of the gate grows; the
   // parallelism of the suite stays.
-  it('AT-U157 the built bundle carries every face gzipped, and none raw', { timeout: 120_000 }, async () => {
-    const code = await builtCode();
+  it('AT-U157 the built bundle carries every face gzipped, in a chunk of its own, and the entry chunk within its budget', {
+    timeout: 120_000,
+  }, async () => {
+    const { chunks, html } = await builtBundle();
+    const code = chunks.map((chunk) => chunk.code).join('\n');
 
     // No chunk carries the bytes of a face as they are.
     expect(code).not.toContain('data:font/ttf;base64');
@@ -123,5 +148,21 @@ describe('the packed faces of the bundle', () => {
     const raw = sources.reduce((sum, source) => sum + Math.ceil(source.length / 3) * 4, 0);
     const size = packed.reduce((sum, payload) => sum + payload.length, 0);
     expect(size).toBeLessThan(raw * 0.7);
+
+    // The faces travel in one chunk that the page does not name at its load:
+    // the entry asks for it, and only when the export needs a face.
+    const carrying = chunks.filter((chunk) => chunk.code.includes('data:application/gzip;base64,'));
+    expect(carrying).toHaveLength(1);
+    expect(carrying[0]!.isEntry).toBe(false);
+    expect(html).not.toContain(carrying[0]!.fileName);
+    const entry = chunks.find((chunk) => chunk.isEntry)!;
+    expect(entry.code).not.toContain('data:application/gzip;base64,');
+    expect(entry.code).not.toMatch(/from\s*["'`]\.\/unicodeFont-/);
+    expect(entry.code).toMatch(/import\(\s*["'`]\.\/unicodeFont-/);
+
+    // The first screen waits for the entry chunk and for nothing of the faces:
+    // on a line of 1.6 Mbit/s its budget is under two seconds, where the
+    // faces alone would take seven.
+    expect(gzipSync(Buffer.from(entry.code)).length).toBeLessThan(340_000);
   });
 });

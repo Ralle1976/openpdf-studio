@@ -109,6 +109,23 @@ cut on a tree that holds them.
 
 ### Changed
 
+- **The Packed Faces Travel in a Chunk of Their Own, and the First Screen
+  Waits for Nothing of Them (#137)** (`src/pdf/faces.ts`, `src/pdf/unicodeFont.ts`,
+  `src/pdf/unicodeGate.ts`, `src/pdf/fieldBake.ts`, `src/pdf/textEdits.ts`,
+  `vite.config.ts`, `tests/config/packedFaces.test.ts`, `docs/SPEC_WALL.md`,
+  `AT-U06`, `AT-U157`): the five faces of the export stood inside the entry
+  chunk, and four fifths of what the first screen fetched on the wire were
+  fonts that only an export drawing a sign outside the standard fonts asks
+  for. The faces now travel in a chunk of their own that the page does not
+  name at its load; the gate of the export asks for it when the first text
+  needs a face, and whether a text needs one is known before any face is
+  loaded (`needsUnicodeFont` lives beside the families in `faces.ts`). The
+  entry chunk went from 2 818 kB to 971 kB, from 1 690 kB to 295 kB gzipped;
+  on a line of 1.6 Mbit/s and 150 ms the first screen went from 13.6 s to
+  6.5 s (§2.6 of the wall). The budget is a test: the entry chunk stays under
+  340 kB gzipped, carries no face and asks for the chunk of the faces, and
+  the bundle a test builds is built the way the workbench ships.
+
 - **The words of the later tools in a table of their own**
   (`src/ui/germanWordsTools.ts`, `tests/ui/wordTables.ts`): the German words
   the workbench gained after the inspector panels moved unchanged out of
@@ -117,6 +134,44 @@ cut on a tree that holds them.
   others.
 
 ### Fixed
+
+- **A Jump Whose Place Is a Dictionary Stays in the Export (#136)**
+  (`src/pdf/actions.ts`, `tests/pdf/actionFixtures.ts`, `tests/pdf/actions.test.ts`,
+  `AT-X14`): since #120 the export dropped a `/GoTo` whose destination is
+  written as a dictionary — `/S /XYZ /P …`, the form PDF 1.1 defined —
+  because its `/S` names a fit and not an action, and the destination read as
+  a script; the same jump written as an array stayed. The destination of a
+  jump is now left out of the search for a script, the way `/Next` is
+  followed, and a program or a script hidden beside the destination still
+  goes with the whole action. The fixture of the actions carries both forms
+  of a destination.
+
+- **The Refusal of a Password in the Address Is Pinned (#134)**
+  (`scripts/wiki-publish.mjs`, `scripts/wiki-publish/repository.mjs`,
+  `tests/config/wikiHardening.test.ts`, `tests/config/wikiPublishLine.test.ts`,
+  `tests/config/wikiPublishCommand.test.ts`, `AT-H24`): the two cases that
+  stood for the refusal passed with it deleted, because git then failed on
+  its own with the same status and the same code. They now ask git itself
+  whether it was asked (`GIT_TRACE2_EVENT` names a file that git writes as
+  soon as it runs): the refused run leaves no trace, the password of the
+  fixture stands in no line of the output, and the message of the run names
+  the password. The refusal in the browser of the machine has its case. The
+  publisher refuses the address with a word of its own — *repository address
+  must not carry a password* — in process and on the line.
+
+- **The Zero-Leak Guard Sees a Password in an Address (#135)**
+  (`scripts/zero-leak-guard.mjs`, `tests/config/zeroLeakGuard.test.ts`,
+  `CONTRIBUTING.md`, `AT-H13`): the guard had no rule for credentials inside
+  a URL, and the class PR #130 fixed by hand stayed unprotected: a message
+  with a repository address that carried a user and a password passed. The
+  rule `credentials-in-url` refuses an address that names a user and a
+  password before its host — the `[userinfo "@"] host` of RFC 3986 — before
+  every host but the reserved ones (`example.com`, `localhost` and
+  their kind, where the samples of the publisher live), in the staged files,
+  in the message of a commit and in the lines the walk of the history reads.
+  The one commit that carried a sample under a host that exists is excepted
+  by its full SHA (`KNOWN_HISTORY_DIFF_EXCEPTIONS`), the way the messages of
+  older commits are.
 
 - **The Videos of the Academy Take Every Step, Keep the Take of a Release, and
   the Target Is Asked for Them (#126, #47)** (`scripts/produce-videos.py`,

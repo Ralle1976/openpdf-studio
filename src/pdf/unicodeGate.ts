@@ -18,8 +18,7 @@ import type { ExportPage } from '../core/types';
 import { PdfError } from './document';
 import { headerFooterTextsForExport } from './drawHeaderFooter';
 import type { ExportOptions } from './export';
-import { familiesOfText } from './faces';
-import { carriesInFamily, embedUnicodeFont, firstMissInFamily, needsUnicodeFont, unencodable } from './unicodeFont';
+import { familiesOfText, needsUnicodeFont, unencodable } from './faces';
 import type { UnicodeFont } from './unicodeFont';
 
 /** The ink of the workbench that the export draws as text, with its weight. */
@@ -90,6 +89,25 @@ function weightOf(kind: string): FaceWeight {
   return 'regular';
 }
 
+/** The faces the export embeds, as the module of the faces hands them out. */
+type PackedFaces = typeof import('./unicodeFont');
+
+/**
+ * The faces the export embeds, asked for when the export first needs one.
+ *
+ * They are the better part of what the workbench ships, and only an export
+ * that draws a sign outside the standard fonts asks for them: so they travel
+ * in a chunk of their own that the page does not name at its load, and the
+ * first screen does not wait for it (`AT-U157`).
+ */
+async function packedFaces(): Promise<PackedFaces> {
+  try {
+    return await import('./unicodeFont');
+  } catch {
+    throw new PdfError('unsupported', 'The fonts of the export did not arrive. Loading the page anew mends it.');
+  }
+}
+
 /**
  * The carried face a text asks for, at the weight its alphabet has.
  *
@@ -100,10 +118,11 @@ function weightOf(kind: string): FaceWeight {
 async function faceOfText(
   text: string,
   weight: FaceWeight,
+  faces: PackedFaces,
 ): Promise<{ family: FaceFamily; weight: FaceWeight } | null> {
   for (const family of familiesOfText(text)) {
     const at = weightFor(family, weight);
-    if (await carriesInFamily(family, at, text)) return { family, weight: at };
+    if (await faces.carriesInFamily(family, at, text)) return { family, weight: at };
   }
   return null;
 }
@@ -131,6 +150,11 @@ export async function unicodeGate(
     .filter((value) => needsUnicodeFont(value))
     .map((value) => ({ text: value, weight: 'regular' as FaceWeight }));
 
+  // The faces are asked for when the export first needs one: an export whose
+  // ink stays inside the standard fonts never loads them.
+  if (!options.pdfa && !ink.some(({ text }) => needsUnicodeFont(text)) && valueTexts.length === 0) return null;
+
+  const faces = await packedFaces();
   const asked = new Map<string, { family: FaceFamily; weight: FaceWeight }>();
   if (options.pdfa) {
     // PDF/A prohibits unembedded Standard 14 fonts: embed Noto Sans weights unconditionally.
@@ -139,12 +163,12 @@ export async function unicodeGate(
     asked.set('latin/oblique', { family: 'latin', weight: 'oblique' });
   }
   for (const { text, weight } of [...ink, ...valueTexts]) {
-    const face = await faceOfText(text, weight);
+    const face = await faceOfText(text, weight, faces);
     if (!face) continue;
     asked.set(`${face.family}/${face.weight}`, face);
   }
 
-  const unicode = asked.size === 0 ? null : await embedUnicodeFont(output, [...asked.values()]);
+  const unicode = asked.size === 0 ? null : await faces.embedUnicodeFont(output, [...asked.values()]);
 
   // The ink is asked strictly: a line no carried face can draw refuses the
   // export before a page is written. The sign is named by the face of the
@@ -161,7 +185,7 @@ export async function unicodeGate(
 
     let miss: string | null = null;
     for (const family of families) {
-      miss = await firstMissInFamily(family, weightFor(family, weight), text);
+      miss = await faces.firstMissInFamily(family, weightFor(family, weight), text);
       if (miss) break;
     }
     miss ??= unencodable(text)[0]!;
