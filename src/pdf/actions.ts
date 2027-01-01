@@ -109,6 +109,8 @@ function isScriptAction(context: PDFContext, action: PDFDict): boolean {
   if (!(subtype instanceof PDFName)) return true;
   const name = subtype.asString();
   if (name === '/GoTo') return false;
+  // Destination fits (/XYZ, /Fit) are not script actions either.
+  if (name === '/XYZ' || name === '/Fit') return false;
   if (name !== '/URI') return true;
 
   const address = resolve(context, action.get(URI));
@@ -123,11 +125,16 @@ function isScriptAction(context: PDFContext, action: PDFDict): boolean {
  * A trigger-style entry - the `/O` of a former action - holds an action of
  * its own, and the script behind it goes with it. The chain of a jump is
  * left out: it is followed on its own, and a jump that ends in a script is
- * safe until the step behind it is reached.
+ * safe until the step behind it is reached. So is the destination of a jump
+ * that is written as a dictionary: its `/S` names the fit - `/XYZ`, `/Fit` -
+ * and not an action.
  */
 function carriesScript(context: PDFContext, action: PDFDict): boolean {
+  const subtype = resolve(context, action.get(SUBTYPE));
+  const destination = subtype instanceof PDFName && subtype.asString() === '/GoTo' ? '/D' : null;
   for (const key of action.keys()) {
-    if (key.asString() === '/Next') continue;
+    const name = key.asString();
+    if (name === '/Next' || name === destination) continue;
     const entry = resolve(context, action.get(key));
     if (entry instanceof PDFDict && isScriptAction(context, entry)) return true;
   }

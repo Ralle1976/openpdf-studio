@@ -148,11 +148,16 @@ export default defineConfig({
          * (the decision of the second wave in `docs/QA_GATE.md`; `AT-U06`
          * promises no request to a host outside the origin since wave 19).
          * See the test in `tests/config/engineSplit.test.ts` that guards both
-         * halves.
+         * halves. The packed faces are the one thing asked for late: they
+         * travel in a chunk of their own that the first export needing a face
+         * asks for (`src/pdf/unicodeGate.ts`, `AT-U157`). The face chunk is
+         * separate from the entry chunk so the first screen does not wait for
+         * faces that the document may never need.
          */
         manualChunks(id) {
           if (id.includes('node_modules/pdfjs-dist')) return 'pdfjs';
           if (id.includes('node_modules/@cantoo')) return 'pdf-lib';
+          if (id.includes('./fonts/') && id.endsWith('.ttf?gzip')) return 'unicode-fonts';
         },
       },
     },
