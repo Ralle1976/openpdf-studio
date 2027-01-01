@@ -7,7 +7,7 @@
  * Burned-in ink is written into the page itself, because that is what ink is.
  */
 
-import { PDFDocument, PDFImage, PDFPage, StandardFonts, degrees } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFPage, StandardFonts, degrees } from '@cantoo/pdf-lib';
 import type { PDFRef } from '@cantoo/pdf-lib';
 
 import type { ExportPage } from '../core/types';
@@ -17,7 +17,7 @@ import { drawBurns, drawsInk } from './burn';
 import {
   computeDocumentDigestPreview,
   drawSignatureAuditFooter,
-  embedBurnImages,
+  embedSignatureImages,
   formatSignatureAuditFooter,
 } from './burnImage';
 import { headerFooterBurnLayers } from './drawHeaderFooter';
@@ -83,10 +83,16 @@ export async function exportPdf(
   // The output carries the properties the workbench was given, not the ones
   // the engine would write on its own.
   const output = await PDFDocument.create({ updateMetadata: false });
+  // The signature images are in the file before the gate asks about the words
+  // of a signature whose image is not in it (#158, #159).
+  const signatures = await embedSignatureImages(output, pages, {
+    blackInkOnly: options.blackInkOnly,
+    signal: options.pixelProof?.signal,
+  });
   // The ink of the pages and the marks of the export reach past the wall of
   // the Latin encodings: the export embeds the faces it needs once, as
   // subsets, and refuses a sign neither the standard fonts nor they carry.
-  const unicode = await unicodeGate(output, pages, options);
+  const unicode = await unicodeGate(output, pages, options, signatures.images);
   const fonts: BurnFonts = options.pdfa
     ? {
         regular: unicode!.face('latin', 'regular')!.font,
@@ -161,10 +167,7 @@ export async function exportPdf(
   // One copier per source document, so the objects several pages name are
   // carried once in the written file (AT-P2-A06).
   const copyOf = pageCopier(output);
-  const embeddedBurnImages = new Map<string, PDFImage>();
-  // The signature images that could not be embedded, and the signature layers
-  // that stand without any ink: the report of the losses names them.
-  const lostSignatureImages = new Set<string>();
+  // A signature layer that stands without any ink is named in the report.
   let inklessSignature = false;
   const sourceDigests = new Map<string, string>();
   const auditOption = options.signatureAuditFooter;
@@ -260,17 +263,12 @@ export async function exportPdf(
     const baked = options.blackInkOnly ? inkInBlack(burns) : { burns, translucent: 0 };
     const ink = baked.burns;
     translucentInk += baked.translucent;
-    await embedBurnImages(output, ink, {
-      blackInkOnly: options.blackInkOnly,
-      cache: embeddedBurnImages,
-      lost: lostSignatureImages,
-    });
     // A signature image that is not in the file and a signature layer that
     // draws nothing are named in the report: the file leaves without them,
     // and the user is told.
     for (const burn of ink) {
       if (burn.kind !== 'signature') continue;
-      if (!drawsInk(burn, embeddedBurnImages)) inklessSignature = true;
+      if (!drawsInk(burn, signatures.images)) inklessSignature = true;
     }
     let auditFooterText: string | null = null;
     if (auditOption && ink.some((burn) => burn.kind === 'signature')) {
@@ -351,7 +349,7 @@ export async function exportPdf(
       if (activeTextEdits.length > 0) {
         drawTextEdits(fresh, activeTextEdits, box, rotation, fonts, extraEditFonts, 'displayed');
       }
-      drawBurns(fresh, redactionsLast(ink), box, rotation, fonts, 'displayed', embeddedBurnImages);
+      drawBurns(fresh, redactionsLast(ink), box, rotation, fonts, 'displayed', signatures.images);
       if (auditFooterText) {
         drawSignatureAuditFooter(fresh, auditFooterText, box, rotation, fonts, 'displayed', Boolean(options.blackInkOnly));
       }
@@ -393,7 +391,7 @@ export async function exportPdf(
       if (options.blackInkOnly) {
         bakeRegions.push({
           page: output.getPageCount() - 1,
-          ...regionsOfPicturePage(ink, box, rotation, pageBox(fresh)),
+          ...regionsOfPicturePage(ink, box, rotation, pageBox(fresh), signatures.written),
           tolerant: picture.format === 'jpeg',
         });
       }
@@ -419,7 +417,7 @@ export async function exportPdf(
     if (activeTextEdits.length > 0) {
       drawTextEdits(copied, activeTextEdits, box, rotation, fonts, extraEditFonts, 'user');
     }
-    drawBurns(copied, redactionsLast(ink), box, rotation, fonts, 'user', embeddedBurnImages);
+    drawBurns(copied, redactionsLast(ink), box, rotation, fonts, 'user', signatures.images);
     if (auditFooterText) {
       drawSignatureAuditFooter(copied, auditFooterText, box, rotation, fonts, 'user', Boolean(options.blackInkOnly));
     }
@@ -493,7 +491,7 @@ export async function exportPdf(
     if (options.blackInkOnly) {
       bakeRegions.push({
         page: output.getPageCount() - 1,
-        ...regionsOfCopiedPage(ink, pageBox(copied)),
+        ...regionsOfCopiedPage(ink, pageBox(copied), signatures.written),
         // A copied page is no JPEG when its pictures were written again: the
         // ink is vector black and its read-back is lossless, so it is measured
         // exactly (AT-L03).
@@ -716,7 +714,7 @@ export async function exportPdf(
     ...(lostJumps > 0 ? ['links-to-pages' as const] : []),
     ...(fieldsUnderRedactions ? ['fields-under-redactions' as const] : []),
     ...(keptFields.length > 0 ? ['fields-not-flattened' as const] : []),
-    ...(lostSignatureImages.size > 0 ? ['signature-images' as const] : []),
+    ...(signatures.lost.size > 0 ? ['signature-images' as const] : []),
     ...(inklessSignature ? ['signatures-without-ink' as const] : []),
   ]);
   // The proof, the shrink and the sealing all await: a pull that came in one

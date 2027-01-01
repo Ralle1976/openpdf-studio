@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { inkInBlack, regionsOfCopiedPage } from '../../src/pdf/bakePlan';
+import { inkInBlack, regionsOfCopiedPage, regionsOfPicturePage } from '../../src/pdf/bakePlan';
 import { makeBurn } from './support';
 
 const CROP = { x: 0, y: 0, width: 300, height: 300 };
+const BOX = { x: 0, y: 0, width: 300, height: 300 };
 
 describe('the black-ink-only bake', () => {
   it('AT-L02 converts coloured ink to black without making translucent ink opaque', () => {
@@ -31,5 +32,21 @@ describe('the black-ink-only bake', () => {
     });
 
     expect(regionsOfCopiedPage([signature], CROP).strokes).toEqual([]);
+  });
+
+  it('AT-L05 hands the proof the picture of a signature the file carries, and nothing for one it lost', () => {
+    const original = 'data:image/png;base64,AAA=';
+    const written = new Map([[original, 'data:image/png;base64,BBB=']]);
+    const carried = makeBurn({ id: 'carried', kind: 'signature', imageDataUrl: original });
+    const samePictureAgain = makeBurn({ id: 'again', kind: 'signature', imageDataUrl: original });
+    const lost = makeBurn({ id: 'lost', kind: 'signature', imageDataUrl: 'data:image/webp;base64,CCC=' });
+    const ink = [carried, samePictureAgain, lost];
+
+    // Each picture once, and only the one the file carries.
+    expect(regionsOfCopiedPage(ink, CROP, written).pictures).toEqual(['data:image/png;base64,BBB=']);
+    expect(regionsOfPicturePage(ink, BOX, 0, CROP, written).pictures).toEqual([
+      'data:image/png;base64,BBB=',
+    ]);
+    expect(regionsOfCopiedPage([lost], CROP, written).pictures).toEqual([]);
   });
 });

@@ -637,6 +637,8 @@ word it speaks, not by its name.
 | AT-T66 | a record the studio wrote with a stroke of more than 20 000 points, and one with more than 1 000 strokes | the cap bounds the read and not only the result: no point of the strokes is read, the layer keeps its place without its strokes, and the record is not refused |
 | AT-T67 | a record the studio wrote with a bookmark whose title holds nothing but spaces, and one whose title carries spaces | the title is trimmed as the reader of a file trims it: the first is `Untitled`, the second carries no spaces |
 | AT-T68 | an export of a signature image of a raster type the file does not know | the image is written into the file again as a PNG where the browser can draw it, and where it cannot the export names the loss and the layer stands without its image |
+| AT-T69 | an export of a signature layer whose image is not in the file and whose words carry a sign outside WinAnsi (`张伟`), one whose sign no carried face draws (`龘`), and the same layer with its image in the file | the words are drawn with the carried face of their alphabet — never as `?`; the sign no face draws refuses the export by name; where the image is in the file the words are neither drawn nor asked for |
+| AT-T70 | an export with black-ink-only of a signature picture no browser can turn black, and one a browser can | the first is left out and named (`signature-images`) and the proof of the bake is handed no picture; the second is in the file in black and the proof is handed the picture the file carries |
 
 ## T. Fields the workbench authors (§2.16)
 
@@ -801,6 +803,7 @@ stamps and watermarks are made black and are not sampled.
 | AT-L02 | an ink the user drew in a colour, burned black-only | the file carries the ink in the one black, and a translucent ink stays translucent; fails when a colour ink survives where black-only was asked |
 | AT-L03 | black-only bake over a JPEG-encoded page | the named tolerance applies to the interior of a JPEG page only, with a named edge band excluded; fails when ringing shifts a JPEG interior sample off black beyond the tolerance, or a page that is no JPEG is measured with the laxer tolerance. *Measured by the acceptance run of wave 19: a JPEG page is a page written as its JPEG picture. A page copied from its source is measured exactly whatever was asked of its pictures, and a stroke is measured by its own bound on either page.* |
 | AT-L04 | a bake that cannot keep the one ink honestly | the bake is refused by name; fails when the file is written with a bent ink |
+| AT-L05 | a signature picture the file carries under the black-ink-only bake, read back by its pixels | every pixel the picture shows is black; one coloured pixel refuses the export and names its place; a transparent picture is not measured; the proof looks at a picture only where the file carries one. *The picture is read from the bytes the file carries of it and not from the render of the page: a transparent picture takes the colour of the page beneath it, and a render cannot tell the ink of the picture from the page.* |
 
 ## AE. The flags that stay hidden (§2.6, wave 19)
 

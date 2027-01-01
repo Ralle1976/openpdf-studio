@@ -57,14 +57,21 @@ export interface ProofReport {
 
 /**
  * The regions of one page the second render samples: the fills the bake
- * wrote, the strokes it drew, and whether the page is read leniently (a
- * JPEG interior gets the tolerance of O5; an exact page does not).
+ * wrote, the strokes it drew, the signature pictures it reads back, and
+ * whether the page is read leniently (a JPEG interior gets the tolerance of
+ * O5; an exact page does not).
  * `page` is the index of the page in the file that was written.
  */
 export interface BakeRegion {
   page: number;
   rects: readonly Rect[];
   strokes: readonly Point[][];
+  /**
+   * The signature pictures the page draws, as the data URLs the file carries
+   * of them. A picture is read by its own pixels and not by its place on the
+   * page: under the black ink every pixel it shows is black (O7).
+   */
+  pictures?: readonly string[];
   tolerant: boolean;
   /** Ink whose interior vanished under crop or the edge band: refuse, never skip. */
   unverifiable?: readonly string[];
@@ -176,6 +183,25 @@ function strokeLinesOf(
 }
 
 /**
+ * The pictures of the signature layers of a page that the file carries, each
+ * once. `written` is the data URL the file carries of an image, by the data
+ * URL of the layer; a layer whose image is not in it is named as lost
+ * elsewhere and hands the proof nothing.
+ */
+function picturesOf(
+  ink: readonly BurnLayer[],
+  written: ReadonlyMap<string, string>,
+): string[] {
+  const pictures: string[] = [];
+  for (const burn of ink) {
+    if (burn.kind !== 'signature' || !burn.imageDataUrl) continue;
+    const picture = written.get(burn.imageDataUrl);
+    if (picture && !pictures.includes(picture)) pictures.push(picture);
+  }
+  return pictures;
+}
+
+/**
  * The regions of a page written as a fresh picture (O1): the bake drew in
  * the displayed coordinates of the page, so the fills and strokes the
  * second render samples are the same geometry the bake drew, brought
@@ -186,7 +212,8 @@ export function regionsOfPicturePage(
   box: PageBox,
   rotation: number,
   crop: Rect,
-): { rects: Rect[]; strokes: Point[][]; unverifiable: string[] } {
+  written: ReadonlyMap<string, string> = new Map(),
+): { rects: Rect[]; strokes: Point[][]; pictures: string[]; unverifiable: string[] } {
   const rects: Rect[] = [];
   const strokes: Point[][] = [];
   const unverifiable: string[] = [];
@@ -199,7 +226,7 @@ export function regionsOfPicturePage(
     }
     strokes.push(...strokeLinesOf(burn, (point) => userToDisplayed(box, rotation, point), crop));
   }
-  return { rects, strokes, unverifiable };
+  return { rects, strokes, pictures: picturesOf(ink, written), unverifiable };
 }
 
 /**
@@ -210,7 +237,8 @@ export function regionsOfPicturePage(
 export function regionsOfCopiedPage(
   ink: readonly BurnLayer[],
   crop: Rect,
-): { rects: Rect[]; strokes: Point[][]; unverifiable: string[] } {
+  written: ReadonlyMap<string, string> = new Map(),
+): { rects: Rect[]; strokes: Point[][]; pictures: string[]; unverifiable: string[] } {
   const rects: Rect[] = [];
   const strokes: Point[][] = [];
   const unverifiable: string[] = [];
@@ -223,5 +251,5 @@ export function regionsOfCopiedPage(
     }
     strokes.push(...strokeLinesOf(burn, (point) => point, crop));
   }
-  return { rects, strokes, unverifiable };
+  return { rects, strokes, pictures: picturesOf(ink, written), unverifiable };
 }

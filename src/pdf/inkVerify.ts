@@ -1,5 +1,7 @@
 import type { Point, Rect } from '../core/types';
+import { decodeBase64ImageDataUrl } from '../core/imageDataUrl';
 import type { BakeRegion, BakeRequest } from './bakePlan';
+import { BLACK_INK_ALPHA_FLOOR } from './burnImage';
 import {
   BAKE_SAMPLE_STEP_PT,
   BAKE_TOLERANCE_EXACT,
@@ -24,6 +26,16 @@ export async function verifyWrittenBake(request: BakeRequest): Promise<void> {
   try {
     for (const region of request.regions) {
       throwIfAborted(request.signal);
+      for (const dataUrl of region.pictures ?? []) {
+        const picture = decodeBase64ImageDataUrl(dataUrl);
+        if (!picture) {
+          throw new PdfError(
+            'unsupported',
+            `The picture of a signature in the black-ink-only bake on page ${region.page + 1} cannot be read back.`,
+          );
+        }
+        sampleBakePicture(await rgbaOf(picture.bytes), region.page);
+      }
       const page = await viewer.getPage(region.page + 1);
       const rotation = page.rotate;
       const raster = await rasterizePage(viewer, region.page, rotation, [], { signal: request.signal });
@@ -73,6 +85,32 @@ function axisSamples(start: number, length: number): number[] {
   const samples: number[] = [];
   for (let at = BAKE_SAMPLE_STEP_PT / 2; at < length; at += BAKE_SAMPLE_STEP_PT) samples.push(start + at);
   return samples;
+}
+
+/**
+ * Reads a signature picture of the bake back: under the black ink every pixel
+ * the picture shows is black, whatever its transparency. Kept pure so the
+ * failure cases are deterministic.
+ *
+ * The picture is read from the bytes the file carries of it and not from the
+ * render of the page: a picture with transparency takes the colour of the page
+ * under it, and a render could not tell the ink of the picture from the page.
+ */
+export function sampleBakePicture(picture: RasterPixels, page: number): void {
+  for (let at = 0; at < picture.data.length; at += 4) {
+    const alpha = picture.data[at + 3] ?? 0;
+    // A pixel the picture barely shows was left as it was, and the paper the
+    // conversion made transparent kept its light colour: neither is ink.
+    if (alpha <= BLACK_INK_ALPHA_FLOOR) continue;
+    const rgb = [picture.data[at]!, picture.data[at + 1]!, picture.data[at + 2]!];
+    if (rgb.some((channel) => channel > BAKE_TOLERANCE_EXACT)) {
+      const pixel = at / 4;
+      throw new PdfError(
+        'unsupported',
+        `The picture of a signature in the black-ink-only bake on page ${page + 1} is not black: rgb(${rgb.join(', ')}) at pixel (${pixel % picture.width}, ${Math.floor(pixel / picture.width)}).`,
+      );
+    }
+  }
 }
 
 function assertChannel(

@@ -101,9 +101,11 @@ fails without the fix.
   decoded with `decode()` now, and not with the events of the image: a browser that
   cannot say when the raster is ready would keep the export waiting for it, and the
   test browser of the suite is such a browser. Every browser the studio names decodes
-  on demand (Chrome 64, Firefox 63, Safari 11.1), and the black bake is proved against
-  the written file: a browser that cannot decode the raster does not write a coloured
-  signature silently, the proof of the bake refuses the export and says so.
+  on demand (Chrome 64, Firefox 63, Safari 11.1). This batch promised that a browser
+  which cannot decode the raster would be refused by the proof of the bake; it was
+  not so — the picture was written in its colours and the proof had no place to look
+  at it (#159). The batch for #158–#160 mended it: such a picture is left out and
+  named now, and the proof reads every picture the file carries back in black.
 
 ## What the plan reflection changed
 
@@ -162,11 +164,19 @@ The gates, run on the tree this commit stands on:
 |---|---|---|
 | Typecheck | `npm run typecheck` | PASS |
 | Production build | `npm run build` | PASS |
-| Unit, PDF, UI & config proof suite | `npm test` | PASS (258 files; 2015 of 2015 tests passed, none failed) |
+| Unit, PDF, UI & config proof suite | `npm test` | PASS (258 files; 1986 of 2015 tests passed, 29 skipped as Linux-only, none failed) |
 | Zero-leak hygiene (worktree and history) | `npm run hygiene` | PASS |
 | Buyer veto E2E walk | `npm run veto` | PASS (88 of 88 checks green) |
 | Privacy probe (offline & storage) | `npm run privacy` | PASS (14 of 14 checks green) |
 | Visual proof | `npm run proof` | PASS — the pictures of the tree are the ones of this run; the batch touches no file of the interface, no style and no picture |
+
+The row of the suite was corrected in the batch for #158–#160 (#160): it read
+"2015 of 2015 tests passed", and 29 of the 2015 are the cases of the wiki publishing
+that need a Linux node (`describe.skipIf(!linux)` in `tests/config/wiki*.test.ts`) —
+they are skipped on the Windows node the batch was measured on, and they did not
+run. A second run on the same tree, on a Windows node, read 1985 passed, 1 failed
+and 29 skipped; the one failure was the proof of the book view in a real browser
+under the load of the full suite, and it was green in the run alone.
 
 ## Left open
 

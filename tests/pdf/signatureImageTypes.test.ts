@@ -2,13 +2,20 @@
  * The raster types a signature may carry, and what the export does with them
  * (#140): the vault keeps a WebP, a GIF, a BMP or an AVIF, the file knows PNG
  * and JPEG — and a signature that does not travel is named, never dropped
- * without a word.
+ * without a word. What a signature draws when its image is not in the file,
+ * and what the black ink does with its picture, stands beside it (#158, #159).
  */
 import { PDFDocument, PDFDict, PDFName } from '@cantoo/pdf-lib';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { BurnLayer } from '../../src/core/types';
+import { PdfError } from '../../src/pdf/document';
 import { exportPdf } from '../../src/pdf/export';
+import type { ExportOptions, ExportResult } from '../../src/pdf/exportTypes';
+import type { BakeRequest } from '../../src/pdf/bakePlan';
+import { fontNames } from './inkSupport';
+import { pixelProofOf } from './proofDouble';
+import { pageContent } from './support';
 
 /**
  * The XObjects of a page, however many there are.
@@ -49,6 +56,16 @@ async function aPage(): Promise<{ docId: string; document: PDFDocument }> {
   const source = await PDFDocument.create();
   source.addPage([595, 842]);
   return { docId: 'doc-1', document: source };
+}
+
+/** One page of the fixture with the given ink, exported in one go. */
+async function exportOf(burns: BurnLayer[], options: ExportOptions = {}): Promise<ExportResult> {
+  const source = await aPage();
+  return exportPdf(
+    [source],
+    [{ sourceDocId: 'doc-1', sourceIndex: 0, rotation: 0, markups: [], burns }],
+    options,
+  );
 }
 
 /** The double of a browser that draws a raster and writes it again as a PNG. */
@@ -302,5 +319,89 @@ describe('AT-T68: a signature image of a raster type the file does not know (#14
     );
 
     expect(result.losses).toContain('signatures-without-ink');
+  });
+});
+
+describe('AT-T69: the words of a signature whose image is not in the file (#158)', () => {
+  it('are drawn with a carried face when they carry a sign outside WinAnsi — never as ?', async () => {
+    // No browser: the WebP is lost, and the drawing falls through to the words.
+    const result = await exportOf([signature({ text: '张伟', imageDataUrl: WEBP_1X1 })]);
+
+    const written = await PDFDocument.load(result.bytes);
+    expect(xObjectsOf(written, 0).length).toBe(0);
+    expect(result.losses).toContain('signature-images');
+    expect(result.losses).not.toContain('signatures-without-ink');
+    // The sign is drawn by the Chinese face, not as two question marks.
+    const content = pageContent(written, 0);
+    expect(content).toContain('<00010002> Tj');
+    expect(content).not.toContain('<3F3F>');
+    expect(fontNames(written).some((name) => name.includes('NotoSansSC'))).toBe(true);
+  });
+
+  it('are neither drawn nor asked for when the image is in the file', async () => {
+    const restore = withABrowserThatDraws();
+    try {
+      const result = await exportOf([signature({ text: '张伟', imageDataUrl: WEBP_1X1 })]);
+
+      const written = await PDFDocument.load(result.bytes);
+      expect(xObjectsOf(written, 0).length).toBe(1);
+      expect(result.losses).not.toContain('signature-images');
+      // The picture draws; the words do not, and no face travels for them.
+      expect(pageContent(written, 0)).not.toContain('Tj');
+      expect(fontNames(written).some((name) => name.includes('NotoSansSC'))).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it('refuse the export by name when no carried face can draw them', async () => {
+    const refusal = await exportOf([signature({ text: '文件 龘', imageDataUrl: WEBP_1X1 })]).catch(
+      (error: unknown) => error,
+    );
+
+    expect(refusal).toBeInstanceOf(PdfError);
+    expect((refusal as PdfError).message).toContain('龘');
+  });
+});
+
+describe('AT-T70: a signature picture under the black ink (#159)', () => {
+  const verifyBake = () => vi.fn<(request: BakeRequest) => Promise<void>>(() => Promise.resolve());
+
+  it('is left out and named when it cannot be turned black, and the proof is handed no picture', async () => {
+    const verify = verifyBake();
+
+    // No browser: the picture cannot be turned black, and the file carries
+    // no picture in its colours.
+    const result = await exportOf([signature({ imageDataUrl: PNG_1X1 })], {
+      blackInkOnly: true,
+      pixelProof: { ...pixelProofOf(), verifyBake: verify },
+    });
+
+    const written = await PDFDocument.load(result.bytes);
+    expect(xObjectsOf(written, 0).length).toBe(0);
+    expect(result.losses).toContain('signature-images');
+    expect(verify).toHaveBeenCalledOnce();
+    expect(verify.mock.calls[0]![0]!.regions[0]!.pictures ?? []).toEqual([]);
+  });
+
+  it('is in the file in black, and the proof is handed the picture the file carries', async () => {
+    const restore = withABrowserThatDraws();
+    try {
+      const verify = verifyBake();
+
+      // The double writes every picture again as the PNG: what the file
+      // carries is that picture, not the WebP the layer came with.
+      const result = await exportOf([signature({ imageDataUrl: WEBP_1X1 })], {
+        blackInkOnly: true,
+        pixelProof: { ...pixelProofOf(), verifyBake: verify },
+      });
+
+      const written = await PDFDocument.load(result.bytes);
+      expect(xObjectsOf(written, 0).length).toBe(1);
+      expect(result.losses).not.toContain('signature-images');
+      expect(verify.mock.calls[0]![0]!.regions[0]!.pictures).toEqual([PNG_1X1]);
+    } finally {
+      restore();
+    }
   });
 });

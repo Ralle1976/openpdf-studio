@@ -207,6 +207,23 @@ export function drawsInk(burn: BurnLayer, images?: ReadonlyMap<string, PDFImage>
   return burn.text.trim().length > 0;
 }
 
+/**
+ * Whether a layer draws its words in the file.
+ *
+ * The export draws a signature from its image, from the dot or the circle of
+ * a quick mark, from its strokes or from its text — in that order. The words
+ * are reached when nothing before them stands: a signature whose image is not
+ * in the file draws its words. The gate of the ink asks this before it leaves
+ * the text of a layer out, so the words it asks about are the words the file
+ * draws (#158).
+ */
+export function drawsWords(burn: BurnLayer, images?: ReadonlyMap<string, PDFImage>): boolean {
+  if (burn.kind !== 'signature') return true;
+  if (burn.imageDataUrl && images?.has(burn.imageDataUrl)) return false;
+  if (burn.quickMark === 'dot' || burn.quickMark === 'circle') return false;
+  return burn.strokes.length === 0;
+}
+
 function isFinitePoint(point: Point): boolean {
   return Number.isFinite(point.x) && Number.isFinite(point.y);
 }

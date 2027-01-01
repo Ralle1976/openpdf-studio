@@ -161,6 +161,43 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **The Words of a Signature Whose Picture Is Lost Are Asked For (#158)**
+  (`src/pdf/burn.ts`, `src/pdf/unicodeGate.ts`, `src/pdf/export.ts`,
+  `tests/pdf/signatureImageTypes.test.ts`, `docs/SPEC_WALL.md` §2.6 and
+  §4.11, `AT-T69`): the export draws a signature from its image, from its
+  quick mark, from its strokes or from its words — in that order. The gate
+  of the ink left the words of every signature layer that carried an image
+  out, as if the image was in the file; where it was not, the drawing fell
+  through to the words, and a sign outside WinAnsi — `张伟` — was drawn
+  with the standard font as `?`. The gate asks the drawing's own rule now:
+  the words of a signature are asked about whenever its image is not known
+  to be in the file, and a sign no carried face draws refuses the export by
+  name. The signature images are embedded before the gate runs, so it knows
+  which pictures the file carries.
+
+- **A Signature Picture Under the Black Ink Is Black, or It Is Not in the
+  File (#159)** (`src/pdf/burnImage.ts`, `src/pdf/bakePlan.ts`,
+  `src/pdf/inkVerify.ts`, `src/pdf/export.ts`,
+  `tests/pdf/signatureImageTypes.test.ts`, `tests/pdf/blackBake.test.ts`,
+  `tests/pdf/inkVerify.test.ts`, `docs/SPEC_WALL.md` §2.6, `AT-T70`,
+  `AT-L05`): the conversion of a picture to the black ink answered the
+  coloured original on every failure path, so under black-ink-only a browser
+  that could not decode the raster wrote the coloured picture — and the
+  proof of the bake had no place to look at a picture. The conversion says
+  now whether it happened: a picture that cannot be turned black is left
+  out and named, never written in its colours. The proof of the bake reads
+  every picture the file carries of a signature back by its pixels and
+  refuses one coloured pixel by name and place.
+
+- **The Evidence Table Counts the Skipped Cases as Skipped (#160)**
+  (`docs/qa/qa-batch-issues-140-141-142-143.md`): the row of the suite read
+  "2015 of 2015 tests passed"; 29 of them are the cases of the wiki
+  publishing that need a Linux node, skipped on a Windows node without
+  running. The row names them now, and the doc says which cases and why.
+  The paragraph of that batch that promised the proof of the bake would
+  refuse a picture no browser could decode is corrected as well — it was
+  not so (#159).
+
 - **A Signature the Vault Keeps Is in the File, or the Export Says So (#140)**
   (`src/pdf/burnImage.ts`, `src/pdf/burn.ts`, `src/pdf/export.ts`,
   `src/core/exportLoss.ts`, `src/ui/words.ts`,

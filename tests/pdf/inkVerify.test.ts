@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BakeRegion } from '../../src/pdf/bakePlan';
-import { sampleBakeRegion } from '../../src/pdf/inkVerify';
+import { sampleBakePicture, sampleBakeRegion } from '../../src/pdf/inkVerify';
 
 function pixels() {
   const data = new Uint8ClampedArray(100 * 100 * 4);
@@ -71,5 +71,21 @@ describe('the second-render black-ink verification', () => {
     expect(() =>
       sampleBakeRegion(image, region({ unverifiable: ['burn-small'] }), identity),
     ).toThrow(/cannot be verified|unmeasurable/i);
+  });
+
+  it('AT-L05 reads a signature picture back and refuses one coloured pixel it shows', () => {
+    // Black ink, opaque and translucent; the paper the conversion made
+    // transparent; a pixel the picture barely shows, left as it was.
+    const picture = {
+      data: new Uint8ClampedArray([0, 0, 0, 255, 255, 255, 255, 0, 200, 30, 30, 4, 0, 0, 0, 120]),
+      width: 2,
+      height: 2,
+    };
+    expect(() => sampleBakePicture(picture, 0)).not.toThrow();
+
+    picture.data.set([0, 0, 200, 255], 8);
+    expect(() => sampleBakePicture(picture, 0)).toThrow(
+      /picture of a signature.*page 1 is not black: rgb\(0, 0, 200\) at pixel \(0, 1\)/i,
+    );
   });
 });

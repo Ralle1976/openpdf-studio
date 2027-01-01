@@ -10,11 +10,13 @@
  * it (AT-I21).
  */
 import { PDFDocument } from '@cantoo/pdf-lib';
+import type { PDFImage } from '@cantoo/pdf-lib';
 
 import { weightFor } from '../core/faces';
 import type { FaceFamily, FaceWeight } from '../core/faces';
 import { formatMeasuredDistance } from '../core/measure';
 import type { ExportPage } from '../core/types';
+import { drawsWords } from './burn';
 import { PdfError } from './document';
 import { headerFooterTextsForExport } from './drawHeaderFooter';
 import type { ExportOptions } from './export';
@@ -25,20 +27,16 @@ import type { UnicodeFont } from './unicodeFont';
 function inkTextsOf(
   pages: readonly ExportPage[],
   options: ExportOptions,
+  images: ReadonlyMap<string, PDFImage>,
 ): { text: string; weight: FaceWeight }[] {
   const texts: { text: string; weight: FaceWeight }[] = [];
   for (const entry of pages) {
     for (const burn of entry.burns) {
       if (burn.kind === 'redaction') continue;
-      // A hand-drawn, image-based, or vector quick-mark signature draws graphics, not words.
-      if (
-        burn.kind === 'signature' &&
-        (burn.strokes.length > 0 ||
-          Boolean(burn.imageDataUrl) ||
-          (burn.quickMark !== undefined && burn.quickMark !== 'date'))
-      ) {
-        continue;
-      }
+      // A signature that draws its image, its quick mark or its strokes draws
+      // graphics, not words. One whose image is not in the file draws its
+      // words, and they are asked about like every other word of the ink.
+      if (!drawsWords(burn, images)) continue;
       const weight: FaceWeight =
         burn.kind === 'signature' && (burn.quickMark === 'date' || burn.fontPreset === 'architect-sans')
           ? 'regular'
@@ -132,14 +130,17 @@ async function faceOfText(
  *
  * The gate runs before a page is written: the export embeds the faces once,
  * refuses a line no carried face can draw, and hands the faces to the
- * drawing, so every line picks the face it needs.
+ * drawing, so every line picks the face it needs. The images of the
+ * signatures are in `output` before the gate runs — a layer whose image is
+ * not among them draws its words, and the gate asks about them (#158).
  */
 export async function unicodeGate(
   output: PDFDocument,
   pages: readonly ExportPage[],
   options: ExportOptions,
+  images: ReadonlyMap<string, PDFImage>,
 ): Promise<UnicodeFont | null> {
-  const ink = inkTextsOf(pages, options);
+  const ink = inkTextsOf(pages, options, images);
   const values = Object.values(options.formValues ?? {}).flatMap((fields) =>
     Object.values(fields),
   );

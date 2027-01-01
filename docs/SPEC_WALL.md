@@ -220,7 +220,10 @@ The **ink of the workbench itself** is drawn with the standard fonts of the form
 encoding carries the Latin alphabet and a handful of its marks. Ink that reaches past
 that wall — Cyrillic, Greek — is drawn with **Noto Sans**, which the export embeds as a
 subset, so the file only carries the glyphs it really draws: a burned word, a watermark,
-a Bates prefix and the value of a field of the form are all asked. The carried faces are
+a Bates prefix and the value of a field of the form are all asked. The words of a
+signature are asked about whenever its picture is not known to be in the file: the
+export draws a signature from its image or from its words, and a picture that was lost
+does not hide the words behind it (`AT-T69`). The carried faces are
 cut to the signs the workbench promises — the Latin alphabet and its extensions,
 monotonic Greek, Cyrillic with its combining marks, and the punctuation, currency and
 letterlike signs beside them; IPA, polytonic Greek, Latin Extended Additional and the
@@ -347,8 +350,11 @@ fill — eight points inside its edge, a sample every six points — and every s
 opaque signature must be black, with the tolerance of a JPEG where the page was written as
 a JPEG picture (`AT-L03`) and nearly none where the page stayed a page. A fill that did not
 survive the crop or the edge band is refused by name and never skipped. Text, stamps and
-watermarks are made black and are not measured. Without a verifier the option refuses
-(`AT-L04`).
+watermarks are made black and are not measured. A picture of a signature is turned to
+black by its pixels, and the proof reads the picture the file carries back — every
+pixel it shows must be black (`AT-L05`); a picture that cannot be turned black is left
+out and named, and never written in its colours (`AT-T70`). Without a verifier the
+option refuses (`AT-L04`).
 
 **What the file hides.** An export counts the annotations that the flags of §2.7 keep off
 the screen — Invisible, Hidden, NoView — in the file it wrote, and the message after the
@@ -901,7 +907,11 @@ item    := number | number "-" number | "all" | "-number" | "number-"
   it is never left out without a word (`AT-T68`). A signature image of a raster type
   the file does not know — WebP, GIF, BMP, AVIF — is written again as a PNG where the
   browser can draw it. Where it cannot, the export names the loss: the image is not
-  in the file, and the layer stands without it. A signature layer that carries no ink
+  in the file, and the layer stands without it; where the layer carries words, they
+  are drawn — with a carried face where a sign asks for one, and refused by name
+  where no face carries it (`AT-T69`). Under the black ink a picture that cannot be
+  turned black is left out and named the same way, never written in its colours
+  (`AT-T70`). A signature layer that carries no ink
   at all — no image, no quick mark, no strokes and no text — is written without one,
   and the export names that too.
 
