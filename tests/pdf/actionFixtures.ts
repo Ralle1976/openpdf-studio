@@ -27,13 +27,22 @@ export function action(context: PDFContext, type: string, entries: Entries = {})
   return context.obj({ S: PDFName.of(type), ...entries });
 }
 
-function script(context: PDFContext): PDFDict {
+export function script(context: PDFContext): PDFDict {
   return action(context, 'JavaScript', { JS: PDFString.of(SCRIPT) });
 }
 
 /** A link to an address. Hex strings keep tabs and line ends as they are. */
 export function address(context: PDFContext, uri: string): PDFDict {
   return action(context, 'URI', { URI: PDFHexString.fromText(uri) });
+}
+
+/**
+ * A place on a page, written as a destination may also be written: a dictionary
+ * that names its fit in `/S` and its page in `/P`. A jump to it goes through
+ * `goTo`.
+ */
+export function place(context: PDFContext, page: PDFRef): PDFDict {
+  return context.obj({ S: PDFName.of('XYZ'), P: page, X: PDFNumber.of(0), Y: PDFNumber.of(700) });
 }
 
 /** A jump to a place on a page: a page and how it is shown. */
@@ -62,12 +71,15 @@ export function addLink(page: PDFPage, entries: Entries): void {
  *
  * Every jump leads to the first page or to the third. A jump stays in a file
  * only when the page it leads to is in it, and these tests export those pages.
+ * The jumps name their place as an array, and the two that carry a script
+ * beside them as a dictionary: both ways have to survive the export.
  */
 export async function documentWithActions(): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const { context } = doc;
   const [first, , third] = [doc.addPage(), doc.addPage(), doc.addPage()];
   const toTop = [first.ref, PDFName.of('Fit')];
+  const topAsDictionary = place(context, first.ref);
 
   first.node.set(PDFName.of('AA'), context.obj({ O: script(context), C: goTo(context, toTop) }));
 
@@ -77,7 +89,7 @@ export async function documentWithActions(): Promise<Uint8Array> {
   addLink(first, { A: address(context, 'https://example.org/invoice') });
   addLink(first, {
     A: action(context, 'GoTo', {
-      D: toTop,
+      D: topAsDictionary,
       Next: action(context, 'URI', { URI: PDFString.of('https://example.org/help'), Next: script(context) }),
     }),
   });
@@ -87,7 +99,7 @@ export async function documentWithActions(): Promise<Uint8Array> {
   addLink(first, { A: address(context, 'mailto:billing@example.org') });
   addLink(first, {
     A: address(context, 'https://example.org/help'),
-    AA: context.obj({ E: script(context), D: goTo(context, [third.ref, PDFName.of('Fit')]) }),
+    AA: context.obj({ E: script(context), D: goTo(context, place(context, third.ref)) }),
   });
 
   third.node.set(PDFName.of('AA'), context.obj({ O: script(context) }));

@@ -17,7 +17,7 @@ import type { PDFFont } from '@cantoo/pdf-lib';
 
 import { familyOf, steersInk, weightFor } from '../core/faces';
 import type { FaceFamily, FaceWeight } from '../core/faces';
-import { needsUnicodeFont, unencodable } from './unicodeFont';
+import { encodable } from './winAnsi';
 import type { CarriedFace, UnicodeFont } from './unicodeFont';
 import { shapedWidth } from './shapedInk';
 
@@ -40,6 +40,31 @@ export interface BurnFonts {
    * its face says.
    */
   unicode?: UnicodeFont;
+}
+
+/**
+ * The signs of a text the standard fonts cannot encode.
+ *
+ * The question is asked of the table of WinAnsi (`src/pdf/winAnsi.ts`), not of
+ * the engine: the engine of the tree used to throw for a sign outside the
+ * encoding and now keeps the line and writes the placeholder instead, so the
+ * gate asked of the engine would stop refusing. The table is generated from
+ * the encoding the standard fonts speak and travels with the tree, the way the
+ * faces do. It is asked before any face is loaded: whether a text needs a
+ * face at all is known without the bytes of one.
+ */
+export function unencodable(text: string): string[] {
+  const signs = new Set<string>();
+  for (const sign of new Set(text)) {
+    if (sign === '\n' || sign === '\r') continue;
+    if (!encodable(sign.codePointAt(0)!)) signs.add(sign);
+  }
+  return [...signs];
+}
+
+/** Whether a text reaches past the encoding of a standard font. */
+export function needsUnicodeFont(text: string): boolean {
+  return unencodable(text).length > 0;
 }
 
 /**

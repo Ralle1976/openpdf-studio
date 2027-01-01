@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { desktopRoom, emptyWikiRepository, HOME, run, stubTool, pathWithStubs, tree } from './wikiRepository';
+import { desktopRoom, emptyWikiRepository, HOME, run, stubTool, pathWithStubs, tree, wikiRepository } from './wikiRepository';
 
 describe('the address the manifest names', () => {
   it.each([
@@ -32,6 +32,29 @@ describe('the address the manifest names', () => {
 
     expect(verdict.status).toBe(1);
     expect(verdict.output).toContain('FAILED —');
+    expect(existsSync(join(dir, 'ran'))).toBe(false);
+  });
+
+  it('AT-H24: a password in the address is refused before git runs, and the password stands in no line', () => {
+    const dir = desktopRoom();
+    stubTool(dir, 'xdg-open', [`touch "${dir}/ran"`]);
+    // Git writes the file this variable names as soon as it runs, and inherits it from the publisher.
+    const control = join(dir, 'control.trace');
+    const trace = join(dir, 'git.trace');
+
+    // The control: a run that asks git leaves the trace behind.
+    run(tree(wikiRepository().url, { 'Home.md': HOME }), ['--check'], { GIT_TRACE2_EVENT: control });
+    expect(existsSync(control)).toBe(true);
+
+    const verdict = run(tree('https://user:hunter2@example.com/o/r', { 'Home.md': HOME }), ['--open', '--wait=0'], {
+      PATH: pathWithStubs(dir),
+      GIT_TRACE2_EVENT: trace,
+    });
+
+    expect(verdict.status).toBe(1);
+    expect(verdict.output).toContain('FAILED — docs/help-manifest.json repoUrl must be an https address without a password.');
+    expect(verdict.output).not.toContain('hunter2');
+    expect(existsSync(trace)).toBe(false);
     expect(existsSync(join(dir, 'ran'))).toBe(false);
   });
 

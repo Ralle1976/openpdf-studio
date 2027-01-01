@@ -48,6 +48,23 @@ describe('CWE-88 git option injection defense', () => {
     });
   });
 
+  it('AT-H24: a password in the address is refused by the publisher itself, before git can print it', () => {
+    const dir = room('openpdf-suite-password-');
+    const trace = join(dir, 'git.trace');
+    // Git writes this file as soon as it runs, and inherits the variable from the publisher.
+    process.env.GIT_TRACE2_EVENT = trace;
+    let result: unknown;
+    try {
+      result = publishWiki({ repository: 'https://user:hunter2@example.com/o/r', pages: new Map([['Home.md', HOME]]) });
+    } finally {
+      delete process.env.GIT_TRACE2_EVENT;
+    }
+
+    expect(result).toEqual({ status: 'failed', message: 'repository address must not carry a password' });
+    expect(JSON.stringify(result)).not.toContain('hunter2');
+    expect(existsSync(trace)).toBe(false);
+  });
+
   it('publishes to a local bare repository referenced via file:// URL', () => {
     const { repository, bare } = wikiRepository();
     const fileUrl = pathToFileURL(repository).href;

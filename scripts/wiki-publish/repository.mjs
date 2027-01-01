@@ -15,6 +15,16 @@ const NOT_FOUND = /repository not found|not appear to be a git repository|does n
 /** Control characters (ASCII C0, DEL, C1) never belong in a repository target or URL. */
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/;
 
+/** Whether an address names a user or a password before its host. */
+export function passwordInAddress(address) {
+  try {
+    const parsed = new URL(address);
+    return parsed.username !== '' || parsed.password !== '';
+  } catch {
+    return false;
+  }
+}
+
 /** Rejects leading `-` (git option injection), control characters, and unsafe Git protocols. */
 export function validateRepositoryTarget(target) {
   if (typeof target !== 'string' || CONTROL_CHARS.test(target)) return null;
@@ -33,7 +43,7 @@ export function validateRepositoryTarget(target) {
     try {
       const parsed = new URL(trimmed);
       // Git prints the address of a repository it cannot reach, and a password in it with it.
-      if (parsed.username !== '' || parsed.password !== '') return null;
+      if (passwordInAddress(trimmed)) return null;
       if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
         return /^https?:\/\/[^/?#]/i.test(trimmed) && parsed.hostname !== '' ? trimmed : null;
       }

@@ -37,7 +37,7 @@ import path from 'node:path';
 import { repositoryRoot, validateHttpUrl } from './wiki-publish/desktop.mjs';
 import { WAIT_MAX_SECONDS, WAIT_SECONDS, clock, firstPageRun } from './wiki-publish/first-page.mjs';
 import { wikiLinkFindings } from './wiki-publish/links.mjs';
-import { git, gitMessage, validateRepositoryTarget, wikiState } from './wiki-publish/repository.mjs';
+import { git, gitMessage, passwordInAddress, validateRepositoryTarget, wikiState } from './wiki-publish/repository.mjs';
 
 export { browserCommand, clipboardCommands, copyToClipboard, openInBrowser } from './wiki-publish/desktop.mjs';
 export { WAIT_MAX_SECONDS, WAIT_SECONDS, clock, waitForWiki } from './wiki-publish/first-page.mjs';
@@ -63,7 +63,12 @@ const MANAGED_PAGES = '.openpdf-pages.json';
 export function wikiAddresses(repository) {
   const target = validateRepositoryTarget(repository);
   if (target === null) {
-    throw new Error('repository must not be empty, start with "-", or contain control characters');
+    // A run that reads the result says why the address was refused, and never the address itself.
+    throw new Error(
+      typeof repository === 'string' && passwordInAddress(repository.trim())
+        ? 'repository address must not carry a password'
+        : 'repository must not be empty, start with "-", or contain control characters',
+    );
   }
   const base = target.replace(/\/+$/, '').replace(/\.git$/, '');
   if (base === '' || base.startsWith('-')) {
