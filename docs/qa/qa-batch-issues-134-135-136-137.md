@@ -8,8 +8,15 @@ chunk that carried fonts — and no fix touches a route of another.
 The batch was applied a second time, on `eece4c1` — the `main` of the day — as a three-way
 merge: `CHANGELOG.md`, `docs/ACCEPTANCE_TESTS.md` and `docs/SPEC_WALL.md` had moved on, and
 both sides are kept. Three things of the tree the batch was written on were not right and are
-mended here; they stand under *What the application to `main` corrected*. The evidence below
-is taken on the tree this commit stands on.
+mended here; they stand under *What the application to `main` corrected*.
+
+That application is commit `0b1a6ed` (PR #139). It was then audited by another hand, on top of
+it and against the four issues: every claim of this note was run again, every fix was mutated,
+and the side effects of each fix were asked in the whole export. The audit found one thing the
+batch must not ship without — a jump that stays in the export carried a copy of the page it
+names, with the words a redaction had taken off that page — and two smaller ones. They stand
+under *What the audit found and changed*. The evidence below is taken on the tree this commit
+stands on.
 
 ## What was wrong
 
@@ -108,10 +115,80 @@ Three things of the tree the batch was written on were not right. They are mende
   is an absolute path, and the line asked for `./fonts/`. The chunk of the faces is the one
   the `import()` makes; the line is gone.
 
+## What the audit found and changed
+
+### A jump carried a copy of the page it names (found through #136)
+
+The fix of #136 lets a jump with a dictionary as its destination stay. Asked what a jump that
+stays brings into the file, the export answered: a second copy of the page it names.
+
+- **Cause.** A jump names its page by reference, and the copier of the engine copies what a
+  copied page names. For every link, chain of jumps or trigger that jumps within the document
+  the export wrote a copy of the named page outside the pages of the file, as the page stood
+  in its document — the jump led to that copy, which no reader shows as a page, and the sweep
+  kept it because the jump pointed at it. `dropPagePointers` had closed the same door for the
+  `/P` of an annotation (AT-X20); the destination of a jump was the door beside it.
+- **What it meant.** Measured on an unchanged `main` at `eece4c1` for a destination written as
+  an array, for the `/Dest` of a link, for a jump behind a chain and for the jump of a trigger
+  of the page, and on `0b1a6ed` for the dictionary form the fix of #136 let through — `main`
+  dropped that jump whole, so the fix opened the door for one more form and did not make it:
+  (1) an export of page 1 alone carried the text of page 2 when a link of page 1 jumped there,
+  and (2) an export of both pages with a redaction over the words of page 2 still carried those
+  words, in the copy behind the link of page 1 — the text of a redacted page was readable out
+  of the file. A link to the page it stands on kept the words of that same page. The first
+  case was named after the download for the array form and for the `/Dest` of a link only;
+  the second was named nowhere.
+- **Fix.** `src/pdf/sweep.ts`: `leadToPagesOfFile` walks the file once from its root, when
+  every page is written. A reference to a page that is not a page of the file is led to the
+  sheet the export wrote of that page, and taken out when the file carries none — whatever
+  holds it: an array, a dictionary, a chain, a trigger. Nothing points at the copy then, and
+  the sweep that already ran takes it with everything it held. `src/pdf/copyPage.ts` names the
+  copy the copier made of a page (`standIn`); `src/pdf/export.ts` pairs it with the sheet of
+  the same slot — the first one of a page the rail holds twice — and adds `links-to-pages` to
+  the losses when a reference led nowhere, so the dictionary form, a jump behind a chain and a
+  jump of a trigger are named as the array form was.
+- **What it does not do.** A page whose words were cut — by a redaction or by an edit of its
+  text — is written from a copy of its own, and a jump on that page named its target before
+  the cut: such a jump is written without its target and named. It led nowhere before either.
+  `standIn` reads the map the copier of the engine keeps to itself; the cases of AT-X106 that
+  ask for a led jump fail when an engine stops keeping it, and no case of the safety depends on
+  it — a copy that cannot be paired is taken out.
+- **Tests.** `tests/pdf/jumpPages.test.ts`, AT-X106, twelve cases: five ways a file writes a
+  jump, each exported without the named page and with that page under a redaction; a page the
+  rail holds twice; a link to the page it stands on. Each asks the words in every content of
+  the file, counts the page objects of the table and reads what the jump names.
+  `scripts/buyer-veto/redaction.mjs` carries the same question through the built bundle in a
+  browser: the report of the walk has a link from its second page back to the cover.
+- **Side effect worth naming.** A document whose pages link to each other was written with a
+  second copy of every page a link names. Those copies are gone, so such an export is smaller.
+
+### The destination of a jump is asked as a destination (#136)
+
+The fix left the `/D` of a `/GoTo` out of the search for a script altogether. A `/JavaScript`
+or a `/Launch` written *where the destination stands* then stayed in the file — a reader does
+not run what stands under `/D`, but AT-X14 promises that the export carries none, and before
+#120 such a jump was dropped. `isDestination` in `src/pdf/actions.ts` asks the dictionary as a
+place: it carries no `/JS`, and what it names under `/S` — when it names anything — is one of
+the eight fits. A dictionary that only holds the array (`/D [ … ]`, the way the place of a name
+is written) is a place too. The rule of #120 for actions is untouched.
+
+### The chunk of the faces that does not arrive has a case (#137)
+
+A chunk that is asked for late can fail to arrive: the line went away, or the site was built
+anew under an open tab. `unicodeGate.ts` answered that with a word already, and nothing asked
+it. `tests/pdf/facesLate.test.ts` lets the module of the faces fail to load: an export of a
+foreign alphabet refuses with `unsupported` and the word, and an export of Latin ink is
+written — the second half is the sentence of AT-U157 that no case held, *an export whose ink
+stays inside the standard fonts never asks for the chunk*. The wall (§2.6) and AT-X69 name the
+case. In a browser, with the request of the chunk refused: the banner shows *The fonts of the
+export did not arrive. Loading the page anew mends it.* at 1440, 820, 393 and 852 px wide,
+inside the window, on top, with a close button of 44 × 44 px; once the chunk can be fetched
+again the next export is written without a reload (Chromium).
+
 ## Evidence
 
-Every new test fails without its fix and passes with it. The runs are on the tree this
-commit stands on; the numbers of the bundle and of the first screen are measured on this node:
+Every new test fails without its fix and passes with it. The four runs that follow are those
+of the batch, on `0b1a6ed` and on the machine it was written on:
 
 - **#136**: with the `/D` of a jump read again as an action, 3 tests of `tests/pdf/actions.test.ts`
   fail — the new case, AT-X14 and AT-X15, since the fixture carries the dictionary form now. With
@@ -128,8 +205,25 @@ commit stands on; the numbers of the bundle and of the first screen are measured
 - **#137**: with the module of the faces imported statically again, AT-U157 fails (`expected true
   to be false`: the chunk that carries the faces is the entry) and passes on this tree.
 
-The bundle, built on this node, gzip as zlib measures it — before on `main` at `eece4c1`, after
-on this tree:
+The audit ran the mutations again on a second machine (Windows) and added its own:
+
+- **#134**: the refusal deleted from `repository.mjs` alone — the in-process AT-H24 case fails;
+  from `desktop.mjs` alone — the AT-H24 case on the line and the case of `browserCommand` fail.
+- **#135**: the rule deleted — the same 3 of 6 fail.
+- **#136**: the destination read as an action again — 4 of the 8 cases of
+  `tests/pdf/actions.test.ts` fail; the destination left out of the search altogether, as
+  `0b1a6ed` had it — the case of a script written where the destination stands fails.
+- **#137**: the early return of the gate deleted — the Latin export of `facesLate.test.ts` asks
+  for the chunk and fails; the word deleted — the refusal is no `PdfError` and the case fails.
+- **The copy behind a jump**: `leadToPagesOfFile` not called — 12 of the 12 cases of
+  `tests/pdf/jumpPages.test.ts` fail, and the walk of the buyer veto fails with *a content of
+  the file still draws "QUARTERLY REPORT"*; the pairing with the written sheets left empty — the
+  6 cases that ask for a led jump fail.
+
+The bundle of the batch, built on the machine it was written on, gzip as zlib measures it —
+before on `main` at `eece4c1`, after on `0b1a6ed`. With the changes of the audit the build
+reports 971.87 kB and 298.25 kB for the entry on the second machine, and 1 849.77 kB and
+1 391.80 kB for the chunk of the faces:
 
 | chunk | before | after |
 |---|---|---|
@@ -138,7 +232,7 @@ on this tree:
 | `pdf-lib-*.js` | 938.52 kB / 399.00 kB | unchanged |
 | `pdfjs-*.js` | 443.07 kB / 132.14 kB | unchanged |
 
-The first screen, measured on both builds of this node: Chromium headless, a phone of 393 × 851,
+The first screen, measured on both of those builds: Chromium headless, a phone of 393 × 851,
 cache off, throttled to 1.6 Mbit/s, 150 ms and CPU ×4, three runs each, the median named.
 
 | | before | after |
@@ -146,25 +240,40 @@ cache off, throttled to 1.6 Mbit/s, 150 ms and CPU ×4, three runs each, the med
 | first screen usable (the empty state present) | 12 481 ms (12 339 / 12 525 / 12 481) | 5 512 ms (5 452 / 5 512 / 5 536) |
 | transferred before any document is opened (gzip) | 2 265.8 kB | 873.7 kB |
 
+Measured again by the audit on a slower machine, with the same profile, `main` at `eece4c1`
+against this tree: 15 510 ms (15 965 / 15 510 / 12 971) before and 8 404 ms (8 404 / 8 433 /
+8 254) after; 2 314.7 kB and 922.1 kB transferred. No request for the chunk of the faces at the
+load, none by an export of Latin ink. The seconds are those of the machine; the ratio holds.
+
+The gates, run on the tree this commit stands on, on the second machine (Windows). The 29
+cases that need a Linux node are skipped there; the run of the CI on the pushed commit is the
+one that holds them.
+
 | Gate | Command | Result |
 |---|---|---|
 | Typecheck | `npm run typecheck` | PASS |
 | Production build | `npm run build` | PASS |
-| Unit, PDF, UI & config proof suite | `npm test` | PASS (254 files, 1972 tests, none skipped) |
+| Unit, PDF, UI & config proof suite | `npm test` | PASS (256 files; 1957 of 1986 tests passed, 29 skipped as Linux-only, none failed) |
 | Zero-leak hygiene (worktree and history) | `npm run hygiene` | PASS |
-| Buyer veto E2E walk | `npm run veto` | PASS (87 of 87 checks green, among them *the faces of the export come out of the bundle, and not from the network*, *the watermark of a foreign alphabet is drawn* and *the sign no font carries refuses the export and names itself*) |
+| Buyer veto E2E walk | `npm run veto` | PASS (88 of 88 checks green, among them *a link to the redacted page keeps no copy of its words, and leads to the page of the file*, *the faces of the export come out of the bundle, and not from the network* and *the sign no font carries refuses the export and names itself*) |
 | Privacy probe (offline & storage) | `npm run privacy` | PASS (14 of 14 checks green) |
 | Docs & video drift | `npm run docs:check-drift` | OK for the docs and the six videos |
-| Visual proof | `npm run proof` | Not run on this node: the baselines of the pictures were recorded on another machine. The batch touches no file of the interface, no style and no picture. |
+| Visual proof | `npm run proof` | Ends with the code 1 on this machine, and is no proof here: all 23 pictures differ from those of the tree, by the same count of pixels on `0b1a6ed` unchanged and on this tree (six of them by 23 426 px each). The pictures of the tree were recorded on another machine; none was renewed. The batch touches no file of the interface, no style and no picture. |
 
 ## Left open
 
-- A jump that survives the export names a page that is not the page of the page tree:
-  `copyPDFPage` clones the leaf of a page for every copy, so the `/P` of a destination on one
-  exported page points at a clone that stands nowhere. This is so for the array form as well and
-  predates the batch; whether a reader follows such a jump was not measured.
-- `src/pdf/exportLoss.ts` reads a destination as an array only: a jump to a page that is not
-  exported, written as a dictionary, is not named in the report of the losses.
+- A jump on a page whose words were cut — by a redaction or by an edit of its text — is written
+  without its target and named in the report of the losses. Leading it to the sheet of the file
+  needs the copy the cut makes to be paired as the copy of the export is.
+- `standIn` in `src/pdf/copyPage.ts` reads a map the copier of the engine keeps to itself. The
+  safety does not rest on it; the led jump does, and AT-X106 fails when the map goes away.
+- The five faces travel as one chunk: the first export of a foreign alphabet fetches all five,
+  1 392 kB gzip, whichever of them the ink needs. A chunk per face is a decision of its own.
+- The rule of #135 sees a password before a host. A bare `token=` assignment without an address
+  around it is the matter of other rules and was not widened here.
+- `tests/config/bookViewProof.test.ts` (AT-Y10) compares two renderings of a browser and failed
+  once in a run of the whole suite on a loaded Windows machine (43 px apart); alone it passed
+  twice, and it passed in the run named in the table. It is untouched by the batch.
 - `README.md` and `docs/RELEASE_CHECKLIST.md` name Chrome 80 and Firefox 113 for the unpacker of
   the faces, `docs/SPEC_WALL.md` §8 names Chrome 97 and Firefox 102.
 - `vite.config.ts` and `tests/config/engineSplit.test.ts` name `docs/QA_GATE.md`, which the tree

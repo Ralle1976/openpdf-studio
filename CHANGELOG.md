@@ -136,7 +136,11 @@ cut on a tree that holds them.
   on a line of 1.6 Mbit/s and 150 ms the first screen went from 12.5 s to
   5.5 s (§2.6 of the wall). The budget is a test: the entry chunk stays under
   340 kB gzipped, carries no face and asks for the chunk of the faces, and
-  the bundle a test builds is built the way the workbench ships.
+  the bundle a test builds is built the way the workbench ships. A chunk that
+  does not arrive when the export asks for it — the line went away, the site
+  was built anew under an open tab — refuses the export with a word that
+  names what mends it, and ink inside the standard fonts never asks for the
+  chunk (`tests/pdf/facesLate.test.ts`, `AT-X69`).
 
 - **The words of the later tools in a table of their own**
   (`src/ui/germanWordsTools.ts`, `tests/ui/wordTables.ts`): the German words
@@ -157,16 +161,40 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **A Jump Leads to the Page the File Carries, and No Copy of a Page Travels
+  Behind It (#136)** (`src/pdf/sweep.ts`, `src/pdf/copyPage.ts`,
+  `src/pdf/export.ts`, `tests/pdf/jumpPages.test.ts`, `docs/SPEC_WALL.md` §4.11,
+  `AT-X106`): a jump names the page it leads to, and the engine copies what a
+  copied page names. Behind the destination of every link that jumps within
+  the document the export wrote a second copy of the page it named, outside
+  the pages of the file and as the page stood in its document: a page that
+  was not exported travelled with its text behind a link of an exported page,
+  and the words a redaction had cut off a page stayed readable in the copy a
+  link of another page — or of the page itself — kept of it. The jump itself
+  led to that copy and to no page a reader shows. The export now leads every
+  reference to a page to the sheet it wrote of it — under a link, behind a
+  chain of jumps, under a trigger of the page, whether the destination is an
+  array or a dictionary — and takes out a reference to a page the file does
+  not carry, so the sweep takes the copy with everything it held. A jump that
+  lost its page is written without its target and named after the download
+  (*A link on an exported page is written without its target*), for every
+  form of a destination and not only for the array a link holds itself. A
+  jump on a page whose words were cut named the page before the cut and is
+  written without its target as well. The finding came out of the audit of
+  the fix below: a jump with a dictionary as its destination, once it stays,
+  would have carried the copy too.
+
 - **A Jump Whose Place Is a Dictionary Stays in the Export (#136)**
   (`src/pdf/actions.ts`, `tests/pdf/actionFixtures.ts`, `tests/pdf/actions.test.ts`,
   `AT-X14`): since #120 the export dropped a `/GoTo` whose destination is
   written as a dictionary — `/S /XYZ /P …`, the form PDF 1.1 defined —
   because its `/S` names a fit and not an action, and the destination read as
   a script; the same jump written as an array stayed. The destination of a
-  jump is now left out of the search for a script, the way `/Next` is
-  followed, and a program or a script hidden beside the destination still
-  goes with the whole action. The fixture of the actions carries both forms
-  of a destination.
+  jump is now asked as a destination and not as an action: a dictionary that
+  names a fit under `/S`, or none, is a place, and a program or a script
+  hidden beside the destination — or written where the destination stands —
+  still goes with the whole action. The fixture of the actions carries both
+  forms of a destination.
 
 - **The Refusal of a Password in the Address Is Pinned (#134)**
   (`scripts/wiki-publish.mjs`, `scripts/wiki-publish/repository.mjs`,

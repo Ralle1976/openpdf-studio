@@ -21,7 +21,7 @@ import {
   place,
   script,
 } from './actionFixtures';
-import { scriptActions, snapshot } from './objectModel';
+import { decodedFile, scriptActions, snapshot } from './objectModel';
 import { annotationText, annotations, exportPage, loadDocument } from './support';
 
 async function exportFirst(document: Uint8Array): Promise<Uint8Array> {
@@ -208,6 +208,29 @@ describe('the actions of a page', () => {
     // A program or a script beside the place is not part of the destination: the whole action goes.
     for (const link of [besideLaunch, besideScript, withScript]) expect(link?.has(PDFName.of('A'))).toBe(false);
     expect(scriptActions(exported)).toEqual([]);
+  });
+
+  it('Issue #136: AT-X14 a program or a script written where the place of a jump stands goes with the jump', async () => {
+    const doc = await PDFDocument.create();
+    const [first, second] = [doc.addPage(), doc.addPage()];
+    const { context } = doc;
+
+    // What stands under `/D` is asked as a place: an action there is none, and a script beside the fit is one.
+    addLink(first, { A: goTo(context, script(context)) });
+    addLink(first, { A: goTo(context, action(context, 'Launch', { F: PDFString.of('invoice.exe') })) });
+    addLink(first, { A: goTo(context, context.obj({ S: PDFName.of('XYZ'), P: second.ref, JS: PDFString.of('app.alert(1)') })) });
+    // The place of a name is written as a dictionary that holds the array, without a fit of its own.
+    addLink(first, { A: goTo(context, context.obj({ D: [second.ref, PDFName.of('Fit')] })) });
+
+    const source = await loadPdf(await doc.save());
+    const { bytes } = await exportPdf([{ docId: 'a', document: source }], [exportPage('a', 0), exportPage('a', 1)]);
+    const exported = await loadDocument(bytes);
+    const [asScript, asProgram, withScript, held] = annotations(exported, 0);
+
+    for (const link of [asScript, asProgram, withScript]) expect(link?.has(PDFName.of('A'))).toBe(false);
+    expect(held?.has(PDFName.of('A'))).toBe(true);
+    expect(scriptActions(exported)).toEqual([]);
+    expect(decodedFile(bytes)).not.toContain('app.alert');
   });
 
   it('Issue #77: strips every unsafe action subtype, not just /Launch and /JavaScript', async () => {

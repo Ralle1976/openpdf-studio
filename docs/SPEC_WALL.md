@@ -276,9 +276,10 @@ the chunk at its load, and the browser unpacks a face when the export first asks
 packed, and from 2.82 MB to 0.97 MB — from 1.69 MB to 0.30 MB gzipped — when they moved
 into their own chunk: on a phone on a line of 1.6 Mbit/s with a processor four times slower,
 the first screen went from 12.5 s to 5.5 s (`AT-U157`). No request leaves the tab
-(`AT-U06`). A browser without the unpacker, or a face that arrived damaged, refuses the
-export with a word about what mends it — a file written without its face would draw a
-hole where a word stood (`AT-X68`, `AT-X69`). The browsers that can unpack are named in
+(`AT-U06`). A browser without the unpacker, a face that arrived damaged, or a chunk of the
+faces that did not arrive — the line went away, or the site was built anew while the tab
+stood open — refuses the export with a word about what mends it: a file written without
+its face would draw a hole where a word stood (`AT-X68`, `AT-X69`). The browsers that can unpack are named in
 §8.
 
 A line of ink is drawn with **one** face: the standard font of the weight, when it
@@ -866,6 +867,12 @@ item    := number | number "-" number | "all" | "-number" | "number-"
   annotations of the page, not in the triggers of the page, not in the fields its widgets
   belong to. What stays is what a link is for: opening an address, jumping to a page. The
   document the user has open is read, never written.
+- A jump names the page it leads to, and a page that is named is not a page that is
+  carried: the export leads every jump to the page **the file carries** — the written
+  sheet, with its redactions and its edits — and keeps no second copy of a page behind a
+  destination. A jump to a page that is not in the file is written without its target,
+  and the export says so (`AT-X106`); so is a jump on a page whose words were cut, which
+  named the page before the cut.
 - A place that is not a number is not a place. A markup whose rectangle or whose quads
   carry `NaN` or `Infinity` is written without an annotation, and a burned layer whose
   numbers are not all numbers is left out; the other layers of the page are burned all the
