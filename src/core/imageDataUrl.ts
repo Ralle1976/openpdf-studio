@@ -11,6 +11,15 @@ export interface DecodedRasterImage {
   bytes: Uint8Array;
 }
 
+/**
+ * The longest side a raster of a signature is drawn at, in pixels. The upload
+ * of an image scales down to it, and so does the export when it writes a
+ * raster again as a PNG: a small file can carry many pixels, and every one of
+ * them costs four bytes on a canvas — or in the engine, which decodes a PNG
+ * of the file on its own.
+ */
+export const MAX_SIGNATURE_RASTER_DIM = 1200;
+
 const DATA_URL_RE = /^data:image\/(png|jpe?g);base64,([A-Za-z0-9+/]+={0,2})$/i;
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
 const PNG_BIT_DEPTHS = new Set([1, 2, 4, 8, 16]);
@@ -44,6 +53,29 @@ export function decodeBase64ImageDataUrl(dataUrl: string): DecodedRasterImage | 
   } catch {
     return null;
   }
+}
+
+/**
+ * The size a PNG names in its header, or null where the bytes do not start as
+ * a PNG. Read before a pixel is: the engine decodes a PNG on its own, so a
+ * size past the budget is known in time to write the image again.
+ */
+export function pngSizeOf(bytes: Uint8Array): { width: number; height: number } | null {
+  if (bytes.length < 24) return null;
+  for (let i = 0; i < PNG_SIGNATURE.length; i += 1) {
+    if (bytes[i] !== PNG_SIGNATURE[i]) return null;
+  }
+  const isIhdr =
+    readUint32BE(bytes, 8) === 13 &&
+    bytes[12] === 0x49 &&
+    bytes[13] === 0x48 &&
+    bytes[14] === 0x44 &&
+    bytes[15] === 0x52;
+  if (!isIhdr) return null;
+  const width = readUint32BE(bytes, 16);
+  const height = readUint32BE(bytes, 20);
+  if (width === 0 || height === 0) return null;
+  return { width, height };
 }
 
 /**

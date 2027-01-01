@@ -74,8 +74,10 @@ carry, and nothing says so.
 ## What the review of the batch found and changed
 
 The batch was reviewed against its own claims before it was committed. The review found
-four defects and two notes; all four defects are mended here, each with a case that
-fails without the fix.
+four defects and two notes; all four defects are mended here. Three of them are held by
+a case that fails without the fix. The entry of the tab order was not: that case came
+with the batch of #154 to #156 (`tests/core/keptBoundary.test.ts`, the report of which
+is `qa-batch-issues-154-155-156.md`).
 
 - **The colour of the export settings was read with a weaker rule** (`src/core/keptExport.ts`).
   The parsers of the numbering, of the watermark and of the header and the footer moved

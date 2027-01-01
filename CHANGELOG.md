@@ -213,6 +213,45 @@ cut on a tree that holds them.
   kept record and was `Untitled` in the file. Both readers use the word of
   `src/core/outline.ts` the same way now.
 
+- **A Stroke Counts Only When It Carries a Point (#154)** (`src/core/burn.ts`,
+  `src/pdf/burn.ts`, `src/pdf/unicodeGate.ts`, `src/ui/BurnShape.tsx`,
+  `src/core/burnTransform.ts`, `tests/pdf/signatureInk.test.ts`,
+  `tests/ui/burnShapeInk.test.tsx`, `docs/SPEC_WALL.md` §4.11, `AT-T69`): a
+  signature layer whose strokes were empty lines — `strokes: [[]]` — counted
+  as a layer with ink. The sheet drew no path and the export wrote none, but
+  the report of the losses named nothing, and the text of the layer was not
+  drawn. One predicate says whether a layer carries ink, and every place that
+  asks uses it: the sheet, the export, the gate of the alphabets and the
+  resize of a layer.
+
+- **A Raster the Export Writes Again Stays Inside the Budget (#155)**
+  (`src/pdf/burnImage.ts`, `src/pdf/canvasPng.ts`, `src/core/imageDataUrl.ts`,
+  `src/ui/signatureImageClean.ts`, `tests/pdf/signatureImageBudget.test.ts`,
+  `docs/SPEC_WALL.md` §4.11, `AT-T70`): the export drew a WebP, a GIF, a BMP or
+  an AVIF into a canvas of the size of the raster and handed the PNG of it on,
+  however long it was — measured in a headless browser for the issue, 45.6 MB
+  and 1.1 s for a noisy raster of 4096 to a side, and 1.07 GB for one of
+  16 383. The raster is drawn inside the budget of the upload now — no side
+  longer than 1 200 pixels — and its PNG is held to the cap of the vault, as
+  the upload holds it. A PNG of the file past that budget took the other way,
+  straight into the engine, which decodes a PNG pixel by pixel: 6.4 s and
+  2.9 GB for one of 16 383 to a side, from a file of 783 KB. Its size is read
+  from the header before a pixel is, and it is written again inside the
+  budget too.
+
+- **Thirteen Loss Paths Without a Case (#156)**
+  (`tests/core/keptBoundary.test.ts`, `tests/state/sessionFileDropped.test.tsx`,
+  `tests/pdf/signatureInk.test.ts`, `tests/pdf/signatureImageTypes.test.ts`,
+  `docs/ACCEPTANCE_TESTS.md`, `AT-T71`): thirteen changes of the batch of #140
+  to #143 could be taken back without a case turning red — the entry of the
+  tab order, the three places that carry a loss into the notice, the notice
+  that stands for a loss alone, the dot and the circle of a quick mark, a text
+  of blanks, an image the engine refuses, and five more. Each has its case
+  now, and one walk opens a session file whose record dropped ink: the word
+  reaches the notice, and the export names the layer. The QA report of the
+  earlier batch said the entry of the tab order was held by a case; it was
+  not, and the report says so now.
+
 - **A Jump Leads to the Page the File Carries, and No Copy of a Page Travels
   Behind It (#136)** (`src/pdf/sweep.ts`, `src/pdf/copyPage.ts`,
   `src/pdf/export.ts`, `tests/pdf/jumpPages.test.ts`, `docs/SPEC_WALL.md` §4.11,

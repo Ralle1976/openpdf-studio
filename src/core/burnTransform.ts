@@ -4,6 +4,7 @@
  * Framework-free and side-effect free so interactive stamp manipulation can be
  * unit-tested without a DOM or PDF engine.
  */
+import { strokesCarryInk } from './burn';
 import { displayedRect, displayedRectToUser, displayedSize, displayedToUser } from './frame';
 import type { PageBox } from './frame';
 import type { BurnLayer, Point, Rect } from './types';
@@ -241,7 +242,7 @@ export function resizeBurnLayer(
   const scalesFont =
     layer.kind === 'text' ||
     layer.quickMark === 'date' ||
-    (layer.kind === 'signature' && layer.strokes.length === 0 && !layer.imageDataUrl);
+    (layer.kind === 'signature' && !strokesCarryInk(layer.strokes) && !layer.imageDataUrl);
   const nextFontSize = scalesFont
     ? Math.max(6, Math.min(144, Math.round(layer.fontSize * scaleH * 10) / 10))
     : layer.fontSize;

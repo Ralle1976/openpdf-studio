@@ -8,10 +8,11 @@ import type { PDFDocument, PDFImage, PDFPage } from '@cantoo/pdf-lib';
 
 import { displayedToUser } from '../core/frame';
 import type { PageBox } from '../core/frame';
-import { decodeBase64ImageDataUrl } from '../core/imageDataUrl';
+import { decodeBase64ImageDataUrl, MAX_SIGNATURE_RASTER_DIM, pngSizeOf } from '../core/imageDataUrl';
 import { EMBEDDABLE_IMAGE_DATA_URL, RASTER_IMAGE_DATA_URL } from '../core/keptParse';
 import type { BurnLayer } from '../core/types';
 import type { BurnSpace } from './burn';
+import { boundedPngDataUrl } from './canvasPng';
 import type { BurnFonts } from './faces';
 
 export interface ParsedImageDataUrl {
@@ -38,8 +39,14 @@ export function isConvertibleRaster(dataUrl: string): boolean {
   return RASTER_IMAGE_DATA_URL.test(dataUrl) && !EMBEDDABLE_IMAGE_DATA_URL.test(dataUrl);
 }
 
+/** Whether a PNG is past the budget of a signature raster, read from its header alone. */
+function pastTheBudget(bytes: Uint8Array): boolean {
+  const size = pngSizeOf(bytes);
+  return size !== null && Math.max(size.width, size.height) > MAX_SIGNATURE_RASTER_DIM;
+}
+
 /**
- * Draws a raster into a canvas of its own size and hands the PNG of it back.
+ * Draws a raster inside the budget of the upload and hands the PNG of it back.
  *
  * The data URL stands as it is when the browser cannot draw it: no canvas, no
  * image, or a type the browser does not know. A canvas that refuses to give
@@ -78,20 +85,27 @@ async function drawnAsPng(
     return dataUrl;
   }
 
+  // A small file can carry many pixels, and a canvas costs four bytes a pixel:
+  // the raster is drawn no larger than the upload would have kept it.
+  const scale = Math.min(1, MAX_SIGNATURE_RASTER_DIM / Math.max(w, h));
+  const width = Math.max(1, Math.round(w * scale));
+  const height = Math.max(1, Math.round(h * scale));
+
   try {
-    canvas.width = w;
-    canvas.height = h;
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(img, 0, 0, w, h);
-    paint(ctx, w, h);
-    return canvas.toDataURL('image/png');
+    canvas.width = width;
+    canvas.height = height;
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+    paint(ctx, width, height);
+    return boundedPngDataUrl(canvas) ?? dataUrl;
   } catch {
     return dataUrl;
   }
 }
 
 /**
- * Writes a raster the export cannot embed as it is again as a PNG.
+ * Writes a raster the export does not embed as it is again as a PNG: a type
+ * the file does not know, or a PNG past the budget of a signature raster.
  *
  * The data URL stands as it is when the browser cannot draw it; the export
  * names the image then, and the layer stands without it.
@@ -157,12 +171,14 @@ export async function embedBurnImages(
     const sourceUrl = options.blackInkOnly
       ? await convertImageToBlackInk(burn.imageDataUrl)
       : burn.imageDataUrl;
-    let parsed = parseImageDataUrl(sourceUrl);
-    if (!parsed && isConvertibleRaster(sourceUrl)) {
-      // The vault keeps a signature of any raster type; the file knows PNG and
-      // JPEG. The browser draws the others, so they are written again as a PNG.
-      parsed = parseImageDataUrl(await convertImageToPng(sourceUrl));
-    }
+    const asIs = parseImageDataUrl(sourceUrl);
+    // The vault keeps a signature of any raster type; the file knows PNG and
+    // JPEG. The browser draws the others, so they are written again as a PNG.
+    // So is a PNG past the budget: the engine decodes it on its own, pixel by
+    // pixel. A JPEG it copies without a look into it: that stands as it is.
+    const drawnAgain =
+      isConvertibleRaster(sourceUrl) || (asIs?.format === 'png' && pastTheBudget(asIs.bytes));
+    const parsed = drawnAgain ? parseImageDataUrl(await convertImageToPng(sourceUrl)) : asIs;
     if (!parsed) {
       options.lost?.add(burn.imageDataUrl);
       continue;

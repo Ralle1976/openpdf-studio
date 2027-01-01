@@ -536,7 +536,11 @@ does not cost the work. It is a record of version 1:
 - What the boundary could not keep is **named** (`AT-T65`): the notice over the
   page says what did not come back — the ink of a layer, the image of a layer or
   a text — so that a layer the list of the page names and the page does not draw
-  is told apart from one that came back whole.
+  is told apart from one that came back whole. Every path of the boundary that
+  leaves something out says so (`AT-T71`): a form value, an entry of the tab
+  order, a placed field, a path, an image past its cap. The word travels with
+  the record, from the slot of the browser and from a session file (§2.17)
+  alike, and a notice that names nothing but such a loss stands.
 
 ### 2.14 The switch of the keeping (v0.6)
 
@@ -655,6 +659,9 @@ of the documents, concatenated, in the order the header names them.
   panels, the armed tool, the merge queue, the search, a signature that waits to be
   placed, the password of the export (§4.22) and the password that opens a sealed file
   of the record — the record of §2.13 holds none.
+- A record of the file that lost something on its way in is named (`AT-T71`): the
+  word of §2.13 travels with the opening of the file into the notice of the session,
+  as it does from the slot of the browser.
 
 ## 3. Commands, shortcuts and state transitions
 
@@ -901,9 +908,17 @@ item    := number | number "-" number | "all" | "-number" | "number-"
   it is never left out without a word (`AT-T68`). A signature image of a raster type
   the file does not know — WebP, GIF, BMP, AVIF — is written again as a PNG where the
   browser can draw it. Where it cannot, the export names the loss: the image is not
-  in the file, and the layer stands without it. A signature layer that carries no ink
-  at all — no image, no quick mark, no strokes and no text — is written without one,
-  and the export names that too.
+  in the file, and the layer stands without it. A raster is drawn again inside the
+  budget of the upload — no side longer than 1 200 pixels (`AT-T70`) — and its PNG is
+  held to the cap of the vault (§2.13); a PNG that stays over the cap is not handed
+  out, and the export names the image. A PNG of the file past that budget is written
+  again the same way before the engine reads a pixel of it, for the engine decodes a
+  PNG on its own; a JPEG it copies without a look into it, and that stands as it is.
+  A signature layer that carries no ink at all — no image, no quick mark, no strokes
+  and no text that is not all blanks — is written without one, and the export names
+  that too (`AT-T69`). A stroke counts only when it carries a point: a layer whose
+  strokes are empty lines is a layer without strokes, on the sheet and in the file,
+  and its text is drawn as theirs is.
 
 ### 4.12 Multiple documents
 

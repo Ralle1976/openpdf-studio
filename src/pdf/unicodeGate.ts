@@ -11,6 +11,7 @@
  */
 import { PDFDocument } from '@cantoo/pdf-lib';
 
+import { strokesCarryInk } from '../core/burn';
 import { weightFor } from '../core/faces';
 import type { FaceFamily, FaceWeight } from '../core/faces';
 import { formatMeasuredDistance } from '../core/measure';
@@ -33,7 +34,7 @@ function inkTextsOf(
       // A hand-drawn, image-based, or vector quick-mark signature draws graphics, not words.
       if (
         burn.kind === 'signature' &&
-        (burn.strokes.length > 0 ||
+        (strokesCarryInk(burn.strokes) ||
           Boolean(burn.imageDataUrl) ||
           (burn.quickMark !== undefined && burn.quickMark !== 'date'))
       ) {

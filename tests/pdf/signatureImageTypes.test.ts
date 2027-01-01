@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { BurnLayer } from '../../src/core/types';
 import { exportPdf } from '../../src/pdf/export';
+import { exportPage } from './support';
 
 /**
  * The XObjects of a page, however many there are.
@@ -302,5 +303,22 @@ describe('AT-T68: a signature image of a raster type the file does not know (#14
     );
 
     expect(result.losses).toContain('signatures-without-ink');
+  });
+});
+
+describe('an image the engine refuses (#156)', () => {
+  it('is named in the report, and the file is written without it', async () => {
+    // The header of a PNG and nothing after it: the engine cannot decode it.
+    const source = await aPage();
+
+    const result = await exportPdf(
+      [source],
+      [exportPage('doc-1', 0, 0, [], [signature({ imageDataUrl: 'data:image/png;base64,iVBORw0KGgo=' })])],
+    );
+
+    const written = await PDFDocument.load(result.bytes);
+    expect(written.getPageCount()).toBe(1);
+    expect(xObjectsOf(written, 0)).toEqual([]);
+    expect(result.losses).toContain('signature-images');
   });
 });

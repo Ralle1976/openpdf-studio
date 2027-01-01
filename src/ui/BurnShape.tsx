@@ -1,6 +1,6 @@
 import type { PageViewport } from 'pdfjs-dist';
 
-import { burnLines, lineHeight, textAnchor } from '../core/burn';
+import { burnLines, lineHeight, strokesCarryInk, textAnchor } from '../core/burn';
 import { displayedRect } from '../core/frame';
 import type { PageBox } from '../core/frame';
 import { getTypePreset } from '../core/signatureVault';
@@ -84,7 +84,7 @@ export function BurnShape({ layer, box, rotation, scale, selected, viewport }: B
       );
     }
 
-    if (layer.strokes.length > 0) {
+    if (strokesCarryInk(layer.strokes)) {
       const path = layer.strokes
         .map((stroke) =>
           stroke

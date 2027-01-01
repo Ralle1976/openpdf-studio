@@ -108,6 +108,17 @@ export function strokeBounds(strokes: readonly Point[][]): Rect {
   };
 }
 
+/**
+ * Whether a set of strokes draws anything at all.
+ *
+ * A stroke counts only when it carries a point. A record can come with strokes
+ * that are empty lines (`[[]]`), and those draw nothing — not on the sheet and
+ * not in a file — so every place that asks whether a layer has ink asks here.
+ */
+export function strokesCarryInk(strokes: readonly Point[][]): boolean {
+  return strokes.some((stroke) => stroke.length > 0);
+}
+
 export interface BurnDraft {
   kind: BurnKind;
   /** The crop box of the page, in user space. */

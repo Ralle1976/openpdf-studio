@@ -13,7 +13,14 @@
 import { degrees, rgb } from '@cantoo/pdf-lib';
 import type { PDFFont, PDFImage, PDFPage } from '@cantoo/pdf-lib';
 
-import { burnLines, centredBaseline, lineHeight, textAnchor, textUp } from '../core/burn';
+import {
+  burnLines,
+  centredBaseline,
+  lineHeight,
+  strokesCarryInk,
+  textAnchor,
+  textUp,
+} from '../core/burn';
 import { clampOpacity, parseHexColor } from '../core/color';
 import type { FaceWeight } from '../core/faces';
 import { displayedRect, displayedToUser, foldAngle, userToDisplayed } from '../core/frame';
@@ -153,7 +160,7 @@ export function drawBurns(
             borderWidth: Math.max(0.8, Math.min(8, burn.strokeWidth ?? 2)),
             borderOpacity: burn.opacity,
           });
-        } else if (burn.strokes.length > 0) {
+        } else if (strokesCarryInk(burn.strokes)) {
           if (burn.strokeWidth !== undefined || burn.opacity < 1) {
             drawStyledStrokes(page, burn.strokes, fromUser, burn.color, burn.strokeWidth ?? 1.4, burn.opacity);
           } else {
@@ -194,16 +201,16 @@ export function drawBurns(
  *
  * The export draws a signature from its image, from the dot or the circle of a
  * quick mark, from its strokes or from its text — in that order, and it leaves
- * a layer out whose numbers are not all numbers. A layer that carries none of
- * them stands in the workbench and draws nothing in the file, and the export
- * names it.
+ * a layer out whose numbers are not all numbers. A stroke counts only when it
+ * carries a point. A layer that carries none of them stands in the workbench
+ * and draws nothing in the file, and the export names it.
  */
 export function drawsInk(burn: BurnLayer, images?: ReadonlyMap<string, PDFImage>): boolean {
   if (burn.kind !== 'signature') return true;
   if (!isFiniteBurn(burn)) return false;
   if (burn.imageDataUrl && images?.has(burn.imageDataUrl)) return true;
   if (burn.quickMark === 'dot' || burn.quickMark === 'circle') return true;
-  if (burn.strokes.length > 0) return true;
+  if (strokesCarryInk(burn.strokes)) return true;
   return burn.text.trim().length > 0;
 }
 

@@ -5,7 +5,7 @@
  * Delegates all pixel math and bounding-box trimming to `src/core/signatureVault.ts`
  * and converts cleanly to transparent high-DPI PNG data URLs.
  */
-import { MAX_IMAGE_DATA_URL_LENGTH } from '../core/keptRecord';
+import { MAX_SIGNATURE_RASTER_DIM } from '../core/imageDataUrl';
 import {
   cleanPaperBackground,
   computeStrokeWidths,
@@ -20,9 +20,9 @@ import type {
   StrokePoint,
 } from '../core/signatureVault';
 import type { Point } from '../core/types';
+import { boundedPngDataUrl, createCanvas } from '../pdf/canvasPng';
 
 export const MAX_SIGNATURE_IMAGE_BYTES = 10 * 1024 * 1024;
-export const MAX_SIGNATURE_RASTER_DIM = 1200;
 
 export type SignatureImageErrorCode =
   | 'unsupported-type'
@@ -62,32 +62,6 @@ export function isSupportedSignatureImageFile(file: Pick<File, 'type' | 'name'>)
   return /\.(png|jpe?g|webp|svg)$/i.test(file.name);
 }
 
-function createCanvas(width: number, height: number): HTMLCanvasElement | null {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(width));
-  canvas.height = Math.max(1, Math.round(height));
-  return canvas;
-}
-
-function canvasToBoundedPngDataUrl(canvas: HTMLCanvasElement): string | null {
-  if (typeof canvas.toDataURL !== 'function') return null;
-  let current = canvas;
-  let dataUrl = current.toDataURL('image/png');
-  for (let step = 0; step < 4 && dataUrl.length > MAX_IMAGE_DATA_URL_LENGTH; step += 1) {
-    const nextW = Math.max(1, Math.round(current.width * 0.75));
-    const nextH = Math.max(1, Math.round(current.height * 0.75));
-    if (nextW === current.width && nextH === current.height) break;
-    const scaled = createCanvas(nextW, nextH);
-    const sctx = scaled?.getContext('2d');
-    if (!scaled || !sctx || typeof sctx.drawImage !== 'function') break;
-    sctx.drawImage(current, 0, 0, nextW, nextH);
-    current = scaled;
-    dataUrl = current.toDataURL('image/png');
-  }
-  return dataUrl.length <= MAX_IMAGE_DATA_URL_LENGTH ? dataUrl : null;
-}
-
 function putRgbaToDataUrl(rgba: Uint8ClampedArray, width: number, height: number): string | null {
   const out = createCanvas(width, height);
   if (!out) return null;
@@ -98,7 +72,7 @@ function putRgbaToDataUrl(rgba: Uint8ClampedArray, width: number, height: number
   const imageData = ctx.createImageData(width, height);
   imageData.data.set(rgba);
   ctx.putImageData(imageData, 0, 0);
-  return canvasToBoundedPngDataUrl(out);
+  return boundedPngDataUrl(out);
 }
 
 /**
@@ -338,7 +312,7 @@ export function rasterizeStrokesToPng(
     }
   }
 
-  const fallbackUrl = canvasToBoundedPngDataUrl(canvas);
+  const fallbackUrl = boundedPngDataUrl(canvas);
   if (!fallbackUrl) return null;
   return {
     dataUrl: fallbackUrl,
@@ -407,7 +381,7 @@ export function rasterizeTypedSignatureToPng(
     }
   }
 
-  const fallbackUrl = canvasToBoundedPngDataUrl(canvas);
+  const fallbackUrl = boundedPngDataUrl(canvas);
   if (!fallbackUrl) return null;
   return {
     dataUrl: fallbackUrl,

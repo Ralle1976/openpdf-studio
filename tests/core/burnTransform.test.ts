@@ -109,6 +109,20 @@ describe('burnTransform', () => {
     expect(rotated.rect.height).toBeGreaterThan(0);
   });
 
+  it('scales the font of a signature layer whose strokes are empty lines, as one without strokes (#154)', () => {
+    const typed = sigLayer({
+      strokes: [[]],
+      text: 'A. Signer',
+      fontSize: 20,
+      aspectRatio: 3,
+      rect: { x: 100, y: 200, width: 180, height: 60 },
+    });
+
+    const grown = resizeBurnLayer(typed, 'ne', { x: 90, y: 0 }, A4, 0, true);
+
+    expect(grown.fontSize).toBeCloseTo(30, 1);
+  });
+
   it('scales strokes cleanly even on degenerate zero-width source rects', () => {
     const scaled = scaleStrokesToRect(
       [[{ x: 10, y: 20 }]],

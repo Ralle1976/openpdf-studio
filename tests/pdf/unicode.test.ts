@@ -27,6 +27,13 @@ describe('the words a foreign alphabet writes', () => {
     expect(carriesGlyphFile(await PDFDocument.load(bytes))).toBe(true);
   });
 
+  it('AT-T69 asks for the words of a signature layer whose strokes are empty lines', async () => {
+    // The layer draws its text in the file, so its words are gated like any text.
+    const bytes = await burned('Привет', { kind: 'signature', strokes: [[]] });
+    expect(await spokenText(bytes)).toContain('Привет');
+    expect(carriesGlyphFile(await PDFDocument.load(bytes))).toBe(true);
+  });
+
   it('AT-X38 refuses a sign no carried face has, and names the sign', async () => {
     const refusal = await burned('Готово ✓').catch((error: unknown) => error);
     expect(refusal).toBeInstanceOf(PdfError);
