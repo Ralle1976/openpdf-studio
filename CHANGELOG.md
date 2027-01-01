@@ -161,6 +161,14 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **The Proof of the Book View Reads the Same Size in Every Run**
+  (`scripts/book-view-proof.mjs`): the document of pages in two shapes was made
+  with the date of the clock in its metadata, so its size wandered by a few
+  bytes from one run to the next. The status bar names the size rounded to a
+  tenth: at 1849 bytes it read `1.8 KB`, at 1850 it read `1.9 KB`, and the
+  picture of one run differed from the picture of the next in one digit. The
+  document carries a fixed date now, as the sample document does.
+
 - **A Signature the Vault Keeps Is in the File, or the Export Says So (#140)**
   (`src/pdf/burnImage.ts`, `src/pdf/burn.ts`, `src/pdf/export.ts`,
   `src/core/exportLoss.ts`, `src/ui/words.ts`,

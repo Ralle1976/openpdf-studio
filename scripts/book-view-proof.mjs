@@ -81,6 +81,10 @@ async function mixedDocument() {
     const page = doc.addPage([width, height]);
     page.drawText(`Page ${at + 1}`, { x: 64, y: height - 104, size: 24, font: sans });
   });
+  // The date of the file is part of its bytes, and the status bar names the
+  // size: a file of the clock reads 1.8 KB in one run and 1.9 KB in the next.
+  doc.setCreationDate(new Date('2026-01-01T00:00:00.000Z'));
+  doc.setModificationDate(new Date('2026-01-01T00:00:00.000Z'));
   return Buffer.from(await doc.save());
 }
 
