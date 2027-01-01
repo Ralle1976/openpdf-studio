@@ -128,7 +128,7 @@ describe('the browser of the machine', () => {
     expect(browserCommand('https://github.com/o/r/wiki/_new', platform)).toEqual({ command, args });
   });
 
-  it.each(['file:///etc/passwd', 'javascript:alert(1)', '-flag', 'https://github.com/o/r\ncalc'])(
+  it.each(['file:///etc/passwd', 'javascript:alert(1)', '-flag', 'https://github.com/o/r\ncalc', 'https://user:hunter2@example.com/o/r'])(
     'rejects invalid URL %s in browserCommand',
     (badUrl) => {
       expect(() => browserCommand(badUrl, 'win32')).toThrow();

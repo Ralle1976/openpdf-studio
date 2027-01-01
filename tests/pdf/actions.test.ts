@@ -10,8 +10,18 @@ import { describe, expect, it } from 'vitest';
 
 import { loadPdf } from '../../src/pdf/document';
 import { exportPdf } from '../../src/pdf/export';
-import { addLink, action, address, documentWithActions, documentWithFieldActions, documentWithOddActions } from './actionFixtures';
-import { scriptActions, snapshot } from './objectModel';
+import {
+  action,
+  addLink,
+  address,
+  documentWithActions,
+  documentWithFieldActions,
+  documentWithOddActions,
+  goTo,
+  place,
+  script,
+} from './actionFixtures';
+import { decodedFile, scriptActions, snapshot } from './objectModel';
 import { annotationText, annotations, exportPage, loadDocument } from './support';
 
 async function exportFirst(document: Uint8Array): Promise<Uint8Array> {
@@ -170,6 +180,57 @@ describe('the actions of a page', () => {
     expect(annotationText(http!.lookup(PDFName.of('A'), PDFDict), 'URI')).toBe('http://example.org/public');
     expect(annotationText(mailto!.lookup(PDFName.of('A'), PDFDict), 'URI')).toBe('mailto:billing@example.org');
     expect(annotationText(ftp!.lookup(PDFName.of('A'), PDFDict), 'URI')).toBe('ftp://files.example.org/spec.pdf');
+  });
+
+  it('Issue #136: AT-X14 keeps a jump whose place is a dictionary, and the scripts hidden beside the place go', async () => {
+    const doc = await PDFDocument.create();
+    const [first, second] = [doc.addPage(), doc.addPage()];
+    const { context } = doc;
+    const toSecond = () => place(context, second.ref);
+
+    addLink(first, { A: goTo(context, toSecond()) });
+    addLink(first, { A: goTo(context, [second.ref, PDFName.of('XYZ'), PDFNumber.of(0), PDFNumber.of(700), PDFNumber.of(0)]) });
+    addLink(first, { A: action(context, 'GoTo', { D: toSecond(), O: action(context, 'Launch', { F: PDFString.of('invoice.exe') }) }) });
+    addLink(first, { A: action(context, 'GoTo', { D: toSecond(), O: script(context) }) });
+    addLink(first, { A: action(context, 'GoTo', { D: toSecond(), JS: PDFString.of('app.alert(1)') }) });
+
+    const source = await loadPdf(await doc.save());
+    const { bytes } = await exportPdf([{ docId: 'a', document: source }], [exportPage('a', 0), exportPage('a', 1)]);
+    const exported = await loadDocument(bytes);
+    const [asDictionary, asArray, besideLaunch, besideScript, withScript] = annotations(exported, 0);
+
+    // Both jumps stay, and the dictionary keeps what it named: its fit and its page.
+    for (const link of [asDictionary, asArray]) expect(link?.has(PDFName.of('A'))).toBe(true);
+    const destination = asDictionary?.lookup(PDFName.of('A'), PDFDict).lookup(PDFName.of('D'), PDFDict)!;
+    expect(destination.lookup(PDFName.of('S'), PDFName).asString()).toBe('/XYZ');
+    expect(destination.get(PDFName.of('P'))).toBeInstanceOf(PDFRef);
+
+    // A program or a script beside the place is not part of the destination: the whole action goes.
+    for (const link of [besideLaunch, besideScript, withScript]) expect(link?.has(PDFName.of('A'))).toBe(false);
+    expect(scriptActions(exported)).toEqual([]);
+  });
+
+  it('Issue #136: AT-X14 a program or a script written where the place of a jump stands goes with the jump', async () => {
+    const doc = await PDFDocument.create();
+    const [first, second] = [doc.addPage(), doc.addPage()];
+    const { context } = doc;
+
+    // What stands under `/D` is asked as a place: an action there is none, and a script beside the fit is one.
+    addLink(first, { A: goTo(context, script(context)) });
+    addLink(first, { A: goTo(context, action(context, 'Launch', { F: PDFString.of('invoice.exe') })) });
+    addLink(first, { A: goTo(context, context.obj({ S: PDFName.of('XYZ'), P: second.ref, JS: PDFString.of('app.alert(1)') })) });
+    // The place of a name is written as a dictionary that holds the array, without a fit of its own.
+    addLink(first, { A: goTo(context, context.obj({ D: [second.ref, PDFName.of('Fit')] })) });
+
+    const source = await loadPdf(await doc.save());
+    const { bytes } = await exportPdf([{ docId: 'a', document: source }], [exportPage('a', 0), exportPage('a', 1)]);
+    const exported = await loadDocument(bytes);
+    const [asScript, asProgram, withScript, held] = annotations(exported, 0);
+
+    for (const link of [asScript, asProgram, withScript]) expect(link?.has(PDFName.of('A'))).toBe(false);
+    expect(held?.has(PDFName.of('A'))).toBe(true);
+    expect(scriptActions(exported)).toEqual([]);
+    expect(decodedFile(bytes)).not.toContain('app.alert');
   });
 
   it('Issue #77: strips every unsafe action subtype, not just /Launch and /JavaScript', async () => {

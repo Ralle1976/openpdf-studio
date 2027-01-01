@@ -97,8 +97,9 @@ repository with the first page.
 ## The hygiene gate
 
 The gate blocks a commit that carries an absolute local path, a private or LAN
-address, a secret, a key file or an AI attribution trace. It scans the worktree
-and the whole history.
+address, a secret, a password inside an address (a user and a password before
+the host, as in `https://user:password@example.com`), a key file or an AI
+attribution trace. It scans the worktree and the whole history.
 
 ```bash
 node scripts/zero-leak-guard.mjs --worktree --history   # what CI runs

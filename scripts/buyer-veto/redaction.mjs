@@ -10,8 +10,14 @@
  * The page itself keeps the words that stand beside the box: the redaction
  * takes the covered words out of the page and leaves the rest of the page
  * alone.
+ *
+ * The report of the walk carries what a table of contents writes: a link on
+ * its second page that leads back to the cover. A link names the page it
+ * leads to, and a copy of that page behind the link would keep the words the
+ * box took off the cover — so the file is asked for the words in every
+ * content it carries, and not only in its pages.
  */
-import { PDFDocument, PDFName } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 
 import { bytesOf, downloadFrom, textsOf } from './harness.mjs';
 import { openWith } from './ink.mjs';
@@ -36,13 +42,50 @@ const SHEET = { width: 595, height: 842 };
  */
 const BOX = { x: 52, y: 628, width: 340, height: 52 };
 
+/** The report with a link on its second page that leads back to the cover. */
+async function withLinkToCover(sample) {
+  const doc = await PDFDocument.load(sample, { updateMetadata: false });
+  const [cover, second] = doc.getPages();
+  second.node.addAnnot(
+    doc.context.register(
+      doc.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [64, 40, 220, 60], Dest: [cover.ref, 'Fit'] }),
+    ),
+  );
+  return Buffer.from(await doc.save());
+}
+
+/** Whether a word is drawn in any content of a file, in its pages or outside them. */
+function drawnAnywhere(doc, word) {
+  // pdf-lib writes text as hexadecimal digits; another producer may write it plain.
+  const hex = Buffer.from(word, 'latin1').toString('hex').toUpperCase();
+  for (const [, object] of doc.context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFRawStream)) continue;
+    let content;
+    try {
+      content = Buffer.from(decodePDFRawStream(object).decode()).toString('latin1');
+    } catch {
+      continue;
+    }
+    if (content.includes(word) || content.toUpperCase().includes(hex)) return true;
+  }
+  return false;
+}
+
+/** The page objects in the table of a file, the ones outside its pages included. */
+function pageObjects(doc) {
+  return doc.context
+    .enumerateIndirectObjects()
+    .filter(([, object]) => object instanceof PDFDict && object.get(PDFName.of('Type')) === PDFName.of('Page'));
+}
+
 /**
  * The redaction flow of the walk.
  */
 export async function redaction(report, { browser, base, sample }) {
   const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 } });
   try {
-    const page = await openWith(context, base, 'report.pdf', sample);
+    const linked = await withLinkToCover(sample);
+    const page = await openWith(context, base, 'report.pdf', linked);
     let written;
 
     await report.check('the redaction tool takes the drag of a hand', async () => {
@@ -74,6 +117,26 @@ export async function redaction(report, { browser, base, sample }) {
       // under the box are not in it any more.
       if (texts[0]?.includes(COVERED)) {
         throw new Error(`the cover still carries the words "${COVERED}".`);
+      }
+    });
+
+    await report.check('a link to the redacted page keeps no copy of its words, and leads to the page of the file', async () => {
+      if (!written) throw new Error('the file was not written.');
+      // The detector is awake: it finds the title in the file the walk opened.
+      if (!drawnAnywhere(await PDFDocument.load(linked, { updateMetadata: false }), COVERED)) {
+        throw new Error('the search does not find the title in the file it was written into.');
+      }
+      const doc = await PDFDocument.load(written, { updateMetadata: false });
+      if (drawnAnywhere(doc, COVERED)) {
+        throw new Error(`a content of the file still draws "${COVERED}".`);
+      }
+      if (pageObjects(doc).length !== doc.getPageCount()) {
+        throw new Error(`the file carries ${pageObjects(doc).length} page objects for ${doc.getPageCount()} pages.`);
+      }
+      const links = doc.getPage(1).node.Annots()?.asArray().map((ref) => doc.context.lookup(ref)) ?? [];
+      const destination = links.map((link) => link?.lookup?.(PDFName.of('Dest'))).find((dest) => dest instanceof PDFArray);
+      if (destination?.get(0) !== doc.getPage(0).ref) {
+        throw new Error('the link of the second page does not lead to the cover of the file.');
       }
     });
 

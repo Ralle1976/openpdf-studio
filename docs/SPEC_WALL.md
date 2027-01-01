@@ -269,13 +269,17 @@ the reader to draw it. Under flattening the workbench draws the line itself, sha
 where the widget stood (§4.13, `AT-X62`).
 
 The carried faces are the better part of what the workbench ships, and a font gzips to a
-little over half of itself. So they travel **gzipped inside the bundle**: the build packs
-every face into the bundle as a data URL of its gzipped bytes, and the browser unpacks a
-face when the export first asks for it (`src/pdf/packed.ts`). The entry bundle went from
-3.72 MB to 2.31 MB, and from 1.81 MB to 1.53 MB gzipped. No request leaves the tab
-(`AT-U06`). A browser without the unpacker, or a face that arrived damaged, refuses the
-export with a word about what mends it — a file written without its face would draw a
-hole where a word stood (`AT-X68`, `AT-X69`). The browsers that can unpack are named in
+little over half of itself. So they travel **gzipped, in a chunk of their own**: the build
+packs every face into that chunk as a data URL of its gzipped bytes, the page does not name
+the chunk at its load, and the browser unpacks a face when the export first asks for it
+(`src/pdf/packed.ts`). The entry bundle went from 3.72 MB to 2.31 MB when the faces were
+packed, and from 2.82 MB to 0.97 MB — from 1.69 MB to 0.30 MB gzipped — when they moved
+into their own chunk: on a phone on a line of 1.6 Mbit/s with a processor four times slower,
+the first screen went from 12.5 s to 5.5 s (`AT-U157`). No request leaves the tab
+(`AT-U06`). A browser without the unpacker, a face that arrived damaged, or a chunk of the
+faces that did not arrive — the line went away, or the site was built anew while the tab
+stood open — refuses the export with a word about what mends it: a file written without
+its face would draw a hole where a word stood (`AT-X68`, `AT-X69`). The browsers that can unpack are named in
 §8.
 
 A line of ink is drawn with **one** face: the standard font of the weight, when it
@@ -863,6 +867,12 @@ item    := number | number "-" number | "all" | "-number" | "number-"
   annotations of the page, not in the triggers of the page, not in the fields its widgets
   belong to. What stays is what a link is for: opening an address, jumping to a page. The
   document the user has open is read, never written.
+- A jump names the page it leads to, and a page that is named is not a page that is
+  carried: the export leads every jump to the page **the file carries** — the written
+  sheet, with its redactions and its edits — and keeps no second copy of a page behind a
+  destination. A jump to a page that is not in the file is written without its target,
+  and the export says so (`AT-X106`); so is a jump on a page whose words were cut, which
+  named the page before the cut.
 - A place that is not a number is not a place. A markup whose rectangle or whose quads
   carry `NaN` or `Infinity` is written without an annotation, and a burned layer whose
   numbers are not all numbers is left out; the other layers of the page are burned all the
@@ -1356,13 +1366,15 @@ waits for the password, and the question stands where a sealed file asks already
 
 - No network request leaves the origin of the page after the bundle is loaded. No
   telemetry, no fonts from a CDN, no remote API. The workbench asks its own origin
-  for two kinds of work and for nothing else: the worker of the reader when the
-  first document opens, and — when a proof of a picture runs — the worker of the
-  crops, the worker of the engine, one core and the language data of its two
-  tongues (`docs/ACCEPTANCE_TESTS.md` AT-U06, AT-V05; amended by wave 19). The
-  faces of the export travel gzipped inside the bundle (§2.6), which takes the
-  unpacker of the platform: Chrome 97, Firefox 102 or Safari 16.4 and newer. An
-  older browser refuses the export with a word about it.
+  for three kinds of work and for nothing else: the worker of the reader when
+  the first document opens, the chunk of the packed faces when an export first
+  draws a sign outside the standard fonts, and — when a proof of a picture
+  runs — the worker of the crops, the worker of the engine, one core and the
+  language data of its two tongues (`docs/ACCEPTANCE_TESTS.md` AT-U06, AT-V05;
+  amended by wave 19). The faces of the export travel gzipped in a chunk of
+  their own (§2.6), which takes the unpacker of the platform: Chrome 97,
+  Firefox 102 or Safari 16.4 and newer. An older browser refuses the export
+  with a word about it.
 - Work that is not exported is kept in the browser profile and brought back after a
   reload (§4.19), unless the user turned the keeping off (§4.20); the rest of the
   state lives in memory, the switch of the keeping in the local storage of the origin.

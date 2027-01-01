@@ -29,9 +29,8 @@ import type {
 
 import { fieldTextLayout } from '../core/fieldLines';
 import { BLACK_INK, inkNumbers, inkOfAppearance } from '../core/fieldInk';
-import { carriedFor } from './faces';
+import { carriedFor, needsUnicodeFont } from './faces';
 import type { BurnFonts } from './faces';
-import { needsUnicodeFont } from './unicodeFont';
 
 /** A box of a widget, in the points of its page. */
 type Box = ReturnType<PDFWidgetAnnotation['getRectangle']>;

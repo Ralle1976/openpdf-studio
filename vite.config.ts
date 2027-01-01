@@ -143,12 +143,16 @@ export default defineConfig({
          *
          * The workbench changes with every release and the engines rarely do,
          * so a browser that has seen one version keeps the engines for the
-         * next. All imports stay static on purpose: the page names every chunk
-         * at its load, and nothing is asked for when the first document opens
+         * next. The engines are imported statically on purpose: the page names
+         * their chunks at its load, and nothing is asked for when the first document opens
          * (the decision of the second wave in `docs/QA_GATE.md`; `AT-U06`
          * promises no request to a host outside the origin since wave 19).
          * See the test in `tests/config/engineSplit.test.ts` that guards both
-         * halves.
+         * halves. The packed faces are the one thing asked for late: they
+         * travel in a chunk of their own that the first export needing a face
+         * asks for (`src/pdf/unicodeGate.ts`, `AT-U157`). The face chunk is
+         * separate from the entry chunk so the first screen does not wait for
+         * faces that the document may never need.
          */
         manualChunks(id) {
           if (id.includes('node_modules/pdfjs-dist')) return 'pdfjs';

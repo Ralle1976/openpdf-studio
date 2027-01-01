@@ -9,11 +9,14 @@
  * alphabet whose letters join — each of them as a *subset*, so a file only
  * carries the glyphs it really draws.
  *
- * The bytes of the faces travel inside the bundle itself, gzipped, because
- * `AT-U06` promises that the app makes no request to a host outside its own
- * origin after the initial load — a font fetched from a CDN on demand would
- * be exactly such a request. The browser unpacks them (`src/pdf/packed.ts`). A
- * sign neither the standard fonts nor
+ * The bytes of the faces travel with the bundle, gzipped, because `AT-U06`
+ * promises that the app makes no request to a host outside its own origin
+ * after the initial load — a font fetched from a CDN on demand would be
+ * exactly such a request. They travel in a chunk of their own, which the page
+ * does not name at its load: only an export that draws a sign outside the
+ * standard fonts asks for it (`src/pdf/unicodeGate.ts`), so the first screen
+ * does not wait for the faces (`AT-U157`). The browser unpacks them
+ * (`src/pdf/packed.ts`). A sign neither the standard fonts nor
  * these faces carry refuses the export with the sign named: a file that
  * silently draws an empty box where a word was written would lie about what it
  * carries.
@@ -33,7 +36,6 @@ import notoSansItalicPacked from './fonts/NotoSans-Italic.ttf?gzip';
 import notoSansScPacked from './fonts/NotoSansSC-Regular.ttf?gzip';
 import { unpack } from './packed';
 import { Shaper } from './shaped';
-import { encodable } from './winAnsi';
 
 /** A face of the workbench: where it comes from and what it is. */
 interface FaceSource {
@@ -52,14 +54,7 @@ interface FaceSource {
   url: string;
 }
 
-/**
- * The faces the workbench carries.
- *
- * The Latin alphabet carries three faces, so a stamp keeps its weight and a
- * typed signature keeps its slant. The Chinese and the Arabic carry one: a
- * face of a weight it does not have yields to the word, never the word to a
- * hole.
- */
+/** The faces the workbench carries. */
 const FACE_SOURCES: readonly FaceSource[] = [
   { family: 'latin', weight: 'regular', name: 'NotoSans-Regular', url: notoSansPacked },
   { family: 'latin', weight: 'bold', name: 'NotoSans-Bold', url: notoSansBoldPacked },
@@ -92,8 +87,7 @@ function faceSigns(url: string): Promise<Set<number>> {
   return signs;
 }
 
-/**
- * The single face of a buffer of the workbench.
+/** The single face of a buffer of the workbench.
  *
  * The shaper asks the shaper of the alphabet whose letters join for the face
  * by its own name; the rest of the tree asks the bytes directly. A collection
@@ -133,8 +127,7 @@ export interface UnicodeFont {
   firstMiss(face: CarriedFace, text: string): string | null;
 }
 
-/**
- * Embeds the faces an export needs, as subsets of the glyphs its text really
+/** Embeds the faces an export needs, as subsets of the glyphs its text really
  * draws.
  *
  * Only the faces that were asked for are embedded: a file that draws Latin
@@ -183,8 +176,7 @@ export async function embedUnicodeFont(
   };
 }
 
-/**
- * The first sign of a text a face does not carry.
+/** The first sign of a text a face does not carry.
  *
  * The question is asked of the face itself, the way the export will ask it
  * when it draws — so the answer can never drift away from the signs the
@@ -199,32 +191,7 @@ function firstMiss(face: CarriedFace, text: string): string | null {
   return null;
 }
 
-/**
- * The signs of a text the standard fonts cannot encode.
- *
- * The question is asked of the table of WinAnsi (`src/pdf/winAnsi.ts`), not of
- * the engine: the engine of the tree used to throw for a sign outside the
- * encoding and now keeps the line and writes the placeholder instead, so the
- * gate asked of the engine would stop refusing. The table is generated from
- * the encoding the standard fonts speak and travels with the tree, the way the
- * faces do.
- */
-export function unencodable(text: string): string[] {
-  const signs = new Set<string>();
-  for (const sign of new Set(text)) {
-    if (sign === '\n' || sign === '\r') continue;
-    if (!encodable(sign.codePointAt(0)!)) signs.add(sign);
-  }
-  return [...signs];
-}
-
-/** Whether a text reaches past the encoding of a standard font. */
-export function needsUnicodeFont(text: string): boolean {
-  return unencodable(text).length > 0;
-}
-
-/**
- * The first sign of a text a face of an alphabet does not carry, or null when
+/** The first sign of a text a face of an alphabet does not carry, or null when
  * the face carries every sign.
  *
  * The question is asked before the face is embedded, so the gate can name the

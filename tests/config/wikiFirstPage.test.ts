@@ -265,6 +265,7 @@ describe('the clipboard of the machine', () => {
       ['control char newline', 'https://github.com/o/r\ncalc.exe'],
       ['control char tab', 'https://github.com/o/r\t/wiki'],
       ['local path', '/tmp/project/wiki/_new'],
+      ['a password in the address', 'https://user:hunter2@example.com/o/r'],
     ])('refuses %s in openInBrowser without spawning a process', (_label, badUrl) => {
       const dir = desktopRoom();
       stubTool(dir, 'xdg-open', [`touch "${dir}/ran"`]);

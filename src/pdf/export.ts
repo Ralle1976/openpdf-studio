@@ -8,6 +8,7 @@
  */
 
 import { PDFDocument, PDFImage, PDFPage, StandardFonts, degrees } from '@cantoo/pdf-lib';
+import type { PDFRef } from '@cantoo/pdf-lib';
 
 import type { ExportPage } from '../core/types';
 import { attachAnnotations, buildAnnotation, uniqueName } from './annotation';
@@ -50,7 +51,7 @@ import { redactPage, cutPageText } from './redactPage';
 import type { CutPage } from './redactPage';
 import { cutRedactedText } from './redact';
 import { drawTextEdits, embedEditFonts } from './textEdits';
-import { sweepUnreachable } from './sweep';
+import { leadToPagesOfFile, sweepUnreachable } from './sweep';
 import { pruneUnusedResources } from './pruneResources';
 import { dedupeIdenticalStreams } from './dedupeStreams';
 import { sanitizeDocument } from './sanitize';
@@ -607,6 +608,19 @@ export async function exportPdf(
   await maybeYield();
   const streamsDeduped = optimize ? dedupeIdenticalStreams(output) : 0;
 
+  // A jump names the page it leads to, and behind it stands a second copy of
+  // that page as it was in its document. The jump is led to the page the file
+  // carries, or to none - and the copy goes with the sweep below.
+  const pageOf = new Map<PDFRef, PDFRef>();
+  output.getPages().forEach((sheet, slot) => {
+    const entry = written[slot];
+    const source = entry && byDocId.get(entry.sourceDocId);
+    const standIn = source && copyOf.standIn(source.document, entry.sourceIndex);
+    // A page the rail holds twice is led to by its first sheet.
+    if (standIn && !pageOf.has(standIn)) pageOf.set(standIn, sheet.ref);
+  });
+  const lostJumps = leadToPagesOfFile(output, pageOf);
+
   // What the export copies and does not use is taken out of the file: the text
   // of a page that was not exported must not be readable out of it.
   await maybeYield();
@@ -687,6 +701,7 @@ export async function exportPdf(
 
   const losses = orderLosses([
     ...exportLosses(sources, written),
+    ...(lostJumps > 0 ? ['links-to-pages' as const] : []),
     ...(fieldsUnderRedactions ? ['fields-under-redactions' as const] : []),
     ...(keptFields.length > 0 ? ['fields-not-flattened' as const] : []),
   ]);
