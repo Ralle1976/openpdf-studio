@@ -23,11 +23,11 @@
  * The user can also ask for everything to be thrown away at once: the switch
  * is thrown and what the slot holds is discarded, whatever the switch said.
  */
-import type { KeptSession, KeepStatus } from '../core/keep';
+import type { KeptDrop, KeptSession, KeepStatus } from '../core/keep';
 import { parseKeptSession } from '../core/keptRecord';
 import { clearExportCounts } from './exportCounter';
 import { needsLeaveGuard, sameSignature, unsavedDocuments, waitingKept, workSignature } from './keepRecord';
-import { bringBackRecord } from './keepRestore';
+import { bringBackRecord, recordOfSlot } from './keepRestore';
 import { KEEP_SETTING_KEY } from './keepSetting';
 import type { KeepSetting } from './keepSetting';
 import type { KeepSlot } from './keepStore';
@@ -390,13 +390,13 @@ export class Keeper {
       }
     }
 
-    const record = stored === null ? null : parseKeptSession(stored);
+    const { record, dropped } = recordOfSlot(stored);
     if (stored !== null && !record) {
       this.freeze();
       return;
     }
     if (record) {
-      await this.bringBack(record, generation);
+      await this.bringBack(record, dropped, generation);
       return;
     }
     this.ready = true;
@@ -427,7 +427,7 @@ export class Keeper {
     if (this.ready && this.writer.behind(this.state)) this.writer.touch();
   }
 
-  private async bringBack(record: KeptSession, generation: number): Promise<void> {
+  private async bringBack(record: KeptSession, dropped: KeptDrop[], generation: number): Promise<void> {
     this.publish('restoring');
     const alive = () => generation === this.generation;
     const brought = await bringBackRecord(record, this.slot, this.hooks.open, alive, true);
@@ -450,6 +450,7 @@ export class Keeper {
       settings: record.export,
       lost: brought.lost,
       sealed: brought.sealed,
+      dropped,
     });
     // Work that waits for its password holds the slot: the sync writes it into the record.
     if (brought.docs.length === 0 && brought.sealed.length === 0) this.settle();

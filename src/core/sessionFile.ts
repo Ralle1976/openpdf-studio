@@ -8,8 +8,8 @@
  * JSON, and the bytes of the documents behind the header, in the order the
  * header names them.
  */
-import type { KeptSession } from './keep';
-import { parseKeptSession } from './keptRecord';
+import type { KeptDrop, KeptSession } from './keep';
+import { readKeptSession } from './keptRecord';
 
 /** The word a session file starts with. */
 export const SESSION_MAGIC = 'OPDFSESS';
@@ -55,6 +55,8 @@ export interface SessionFile {
   record: KeptSession;
   /** The file of each key the record's documents name. */
   files: Map<string, Uint8Array>;
+  /** What the boundary of the record could not keep (§2.13). */
+  dropped: KeptDrop[];
 }
 
 /** One file of the envelope, as the header names it. */
@@ -139,7 +141,8 @@ export function readSessionFile(bytes: Uint8Array): SessionFile {
     throw new SessionFileError('header');
   }
 
-  const record = parseKeptSession((header as { record?: unknown }).record);
+  const read = readKeptSession((header as { record?: unknown }).record);
+  const record = read.session;
   if (!record) throw new SessionFileError('record');
 
   const listed = (header as { files?: unknown }).files;
@@ -176,5 +179,5 @@ export function readSessionFile(bytes: Uint8Array): SessionFile {
     files.set(key, bytes.subarray(at, at + length));
     at += length;
   }
-  return { record, files };
+  return { record, files, dropped: read.dropped };
 }

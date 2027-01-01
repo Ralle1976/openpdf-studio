@@ -83,12 +83,25 @@ export interface KeepState {
   unkept: string[];
 }
 
+/**
+ * What the boundary of a record could not keep (§2.13).
+ *
+ * A value past its cap costs that value and never the record. The user is told
+ * what did not come back: the ink of a layer, the image of a layer, or a text.
+ */
+export type KeptDrop = 'ink' | 'image' | 'text';
+
+/** The kinds of loss of the boundary, in the order they are named in. */
+export const KEPT_DROPS: readonly KeptDrop[] = ['ink', 'image', 'text'];
+
 /** What the last start brought back, or could not. */
 export interface KeptNotice {
   restored: { id: string; name: string }[];
   lost: string[];
   /** A record the studio could not read; it is left as it is. */
   unreadable: boolean;
+  /** What the boundary could not keep, named so that the user learns of it. */
+  dropped?: KeptDrop[];
 }
 
 export const KEEP_WARNING = 'Not kept — export to save';
@@ -143,6 +156,12 @@ export interface NoticeWords {
   waitingHere(names: string): string;
   /** The sentence over work kept on sealed files, standing in a session file for the password (§4.22). */
   waitingInFile(names: string): string;
+  /** The sentence over the ink of a layer the boundary could not keep. */
+  droppedInk: string;
+  /** The sentence over the image of a layer the boundary could not keep. */
+  droppedImage: string;
+  /** The sentence over a text the boundary could not keep. */
+  droppedText: string;
 }
 
 /** The words the workbench was written in. */
@@ -154,6 +173,9 @@ export const ENGLISH_NOTICE_WORDS: NoticeWords = {
   waitingHere: (names) => `The work on ${names} is still kept in this browser: it comes back with the password.`,
   waitingInFile: (names) =>
     `The work on ${names} is still in the session file: open the file again and enter the password.`,
+  droppedInk: 'The ink of a layer past its cap was not kept: the layer stands without it.',
+  droppedImage: 'The image of a layer could not be kept: the layer stands without it.',
+  droppedText: 'A text was not kept: it is read as empty or left out.',
 };
 
 /** The reason of the warning; null while the keeping stands. */
@@ -174,6 +196,19 @@ export function keptNoticeText(notice: KeptNotice, words: NoticeWords = ENGLISH_
       : restored.length > 1
         ? words.broughtMany(restored.length)
         : '';
-  if (lost.length === 0) return brought;
-  return [brought, words.lost(lost.join(', '))].filter((part) => part.length > 0).join(' ');
+  const sentences = [brought];
+  if (lost.length > 0) sentences.push(words.lost(lost.join(', ')));
+  // What the boundary could not keep is named as well: a layer that stands
+  // without its ink is told apart from one that came back whole.
+  for (const kind of KEPT_DROPS) {
+    if (notice.dropped?.includes(kind)) sentences.push(dropSentence(kind, words));
+  }
+  return sentences.filter((part) => part.length > 0).join(' ');
+}
+
+/** The sentence over what the boundary could not keep, by kind. */
+function dropSentence(kind: KeptDrop, words: NoticeWords): string {
+  if (kind === 'ink') return words.droppedInk;
+  if (kind === 'image') return words.droppedImage;
+  return words.droppedText;
 }

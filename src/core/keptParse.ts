@@ -6,12 +6,22 @@
  * the studio does not know is refused, and a property no parser declares is
  * dropped at the boundary. The shapes of the record itself live in keptRecord.
  */
+import type { KeptDrop } from './keep';
 import type { Point, Quad, Rect } from './types';
 
 type Shape = Record<string, unknown>;
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false };
-export type Parser<T> = (value: unknown) => ParseResult<T>;
+
+/**
+ * What a parser tells the reader of the record when it could not keep a value.
+ *
+ * A value past its cap costs that value and never the record (§2.13); whoever
+ * asked for the record is told what did not come back.
+ */
+export type Drop = (what: KeptDrop) => void;
+
+export type Parser<T> = (value: unknown, drop?: Drop) => ParseResult<T>;
 
 export const FAIL: ParseResult<never> = { ok: false };
 export const ok = <T>(value: T): ParseResult<T> => ({ ok: true, value });
@@ -58,12 +68,13 @@ export const shape = (value: unknown): value is Shape =>
 export function read<T extends Record<string, Parser<unknown>>>(
   value: unknown,
   fields: T,
+  drop?: Drop,
 ): { [K in keyof T]: T[K] extends Parser<infer R> ? R : never } | null {
   if (!shape(value)) return null;
   const out: Record<string, unknown> = {};
   for (const [key, parse] of Object.entries(fields)) {
     const raw = Object.prototype.hasOwnProperty.call(value, key) ? value[key] : undefined;
-    const parsed = parse(raw);
+    const parsed = parse(raw, drop);
     if (!parsed.ok) return null;
     if (parsed.value !== undefined) out[key] = parsed.value;
   }
@@ -76,9 +87,11 @@ export function read<T extends Record<string, Parser<unknown>>>(
  */
 export const freeText =
   (maxLength: number): Parser<string> =>
-  (value) => {
+  (value, drop) => {
     if (typeof value !== 'string') return FAIL;
-    return ok(value.length <= maxLength ? value : '');
+    if (value.length <= maxLength) return ok(value);
+    drop?.('text');
+    return ok('');
   };
 
 export const boundedText =
@@ -139,12 +152,12 @@ export const fontSizeNumber: Parser<number> = positiveBounded(MAX_FONT_SIZE);
 
 /** A field a record of an older version leaves out. */
 export function optional<T>(parser: Parser<T>): Parser<T | undefined> {
-  return (value) => (value === undefined ? ok(undefined) : parser(value));
+  return (value, drop) => (value === undefined ? ok(undefined) : parser(value, drop));
 }
 
 /** A parser that also takes null. */
 export function nullable<T>(parser: Parser<T>): Parser<T | null> {
-  return (value) => (value === null ? ok(null) : parser(value));
+  return (value, drop) => (value === null ? ok(null) : parser(value, drop));
 }
 
 export function oneOf<T extends string | number>(values: readonly T[]): Parser<T> {
@@ -153,11 +166,11 @@ export function oneOf<T extends string | number>(values: readonly T[]): Parser<T
 }
 
 export function listOf<T>(item: Parser<T>): Parser<T[]> {
-  return (value) => {
+  return (value, drop) => {
     if (!Array.isArray(value)) return FAIL;
     const out: T[] = [];
     for (const entry of value) {
-      const parsed = item(entry);
+      const parsed = item(entry, drop);
       if (!parsed.ok) return FAIL;
       out.push(parsed.value);
     }

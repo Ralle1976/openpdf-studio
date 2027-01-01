@@ -258,6 +258,9 @@ export function keptNotice(state: SessionState): KeptNotice | null {
   const { notice } = state;
   if (!notice) return null;
   const restored = notice.restored.filter((entry) => state.docs[entry.id]);
-  if (restored.length === 0 && notice.lost.length === 0 && !notice.unreadable) return null;
+  const dropped = notice.dropped ?? [];
+  if (restored.length === 0 && notice.lost.length === 0 && !notice.unreadable && dropped.length === 0) {
+    return null;
+  }
   return restored.length === notice.restored.length ? notice : { ...notice, restored };
 }

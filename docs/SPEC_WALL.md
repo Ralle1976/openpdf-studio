@@ -511,18 +511,32 @@ does not cost the work. It is a record of version 1:
   `Object.prototype` — `__proto__`, `constructor`, `prototype` — is a value like
   any other: the values are kept as their own object without a prototype.
 - The signature image of a layer is of a raster type the vault takes — PNG, JPEG,
-  WebP, GIF, BMP or AVIF. The export embeds PNG and JPEG only.
+  WebP, GIF, BMP or AVIF. The export embeds PNG and JPEG as they are; a raster of
+  another type is written again as a PNG where the browser can draw it, and where
+  it cannot the export names the loss (§4.11).
 - What the studio itself wrote past a cap costs that value and never the record
   (`AT-T64`). A text past 65 536 characters — the body or the author of a note
   or of a layer, a property of the metadata, the text of a text edit, of the
   watermark, of the numbering or of the header and footer, an option or the
   default value of a placed field — is read as empty. The title of a bookmark is
-  read as `Untitled`, since a bookmark never stands without one. A layer or a
+  read as `Untitled`, since a bookmark never stands without one, and it is
+  trimmed as the reader of a file trims it (`AT-T67`): a title of nothing but
+  spaces is `Untitled` there as well. A layer or a
   drawing with more than 1 000 strokes or with a stroke of more than 20 000
   points keeps its place without its strokes, and a path past 500 000 characters
   is read as none. A placed field whose name is past 4 096 characters is dropped,
   and the fields beside it stay. A record of a shape or value the studio does not
-  write is refused whole as before.
+  write is refused whole as before — except in the strokes of a layer that is
+  past a cap: those points are not read at all, so a point that is not a point
+  among them cannot refuse the record.
+- A cap bounds the **work**, not only the result (`AT-T66`): the length of a
+  stroke and the number of strokes are looked at before a single point is read,
+  so a record with a stroke of a million points costs the strokes and not the
+  memory of a million objects.
+- What the boundary could not keep is **named** (`AT-T65`): the notice over the
+  page says what did not come back — the ink of a layer, the image of a layer or
+  a text — so that a layer the list of the page names and the page does not draw
+  is told apart from one that came back whole.
 
 ### 2.14 The switch of the keeping (v0.6)
 
@@ -883,6 +897,13 @@ item    := number | number "-" number | "all" | "-number" | "number-"
   export **measured**: the pages it proved by reading them back and at what scale, how
   many hidden annotations the file carries, how many layers stayed translucent (§2.6) —
   counted over every file a split or an extract wrote.
+- A **signature** of the workbench is the most sensitive thing the export writes, and
+  it is never left out without a word (`AT-T68`). A signature image of a raster type
+  the file does not know — WebP, GIF, BMP, AVIF — is written again as a PNG where the
+  browser can draw it. Where it cannot, the export names the loss: the image is not
+  in the file, and the layer stands without it. A signature layer that carries no ink
+  at all — no image, no quick mark, no strokes and no text — is written without one,
+  and the export names that too.
 
 ### 4.12 Multiple documents
 

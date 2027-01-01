@@ -64,6 +64,7 @@ export function useOpeningActions() {
                 settings: brought.settings,
                 lost: brought.lost,
                 sealed: brought.sealed,
+                dropped: brought.dropped,
               });
             }
             continue;
