@@ -100,8 +100,10 @@ describe('Issue #26: exportText redaction safety and inline text edits', () => {
       expect(md).not.toBeNull();
       for (const output of [txt!, md!]) {
         expect(output).not.toContain('QUARTERLY');
-        expect(output).toContain('EDITED_LINE_MARKER_XYZ');
       }
+      expect(txt).toContain('EDITED_LINE_MARKER_XYZ');
+      // In the Markdown the signs of the language stand escaped (#173); the words of the edit are all there.
+      expect(md).toContain('EDITED\\_LINE\\_MARKER\\_XYZ');
     } finally {
       openViewerSpy.mockRestore();
       await (viewer as { destroy?: () => Promise<void> }).destroy?.();

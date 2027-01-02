@@ -64,9 +64,10 @@ const BOX_OF_W = { x: 140, y: 745, width: 60, height: 36 };
  * name their glyphs as two-byte codes. Both lines stand where the lines of
  * the other pages stand: the first at (72, 760), the second at (72, 700),
  * each four glyphs of 1000 in a size of 24 - an advance of 96, which the
- * measured tail stretches to 108.
+ * measured tail stretches to 108. `entries` stand in the descendant font in
+ * place of the ones named here.
  */
-async function type0Page(encodingOf: (context: PDFContext) => PDFObject): Promise<Uint8Array> {
+async function type0Page(encodingOf: (context: PDFContext) => PDFObject, entries: Record<string, unknown> = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const page = doc.addPage([595, 842]);
   const context = doc.context;
@@ -77,6 +78,7 @@ async function type0Page(encodingOf: (context: PDFContext) => PDFObject): Promis
     BaseFont: 'Test',
     DW: 500,
     W: [1, [1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000]],
+    ...entries,
   });
   const font = context.obj({
     Type: 'Font',
@@ -141,10 +143,11 @@ async function type0VerticalDocument(): Promise<Uint8Array> {
  * `withWidths` gives the font a /Widths array of its own, which names the
  * width of every renamed code; without them the font is one of the standard
  * fourteen, whose metrics the walker knows - the renamed codes are measured
- * with the widest glyph of the font. Both lines stand where the lines of
- * the other pages stand.
+ * with the widest glyph of the font. Both lines stand where the lines of the
+ * other pages stand. `widths` stand in the /Widths array where the font
+ * carries one.
  */
-async function differencesDocument(withWidths: boolean): Promise<Uint8Array> {
+async function differencesDocument(withWidths: boolean, widths: readonly number[] = [1000, 1000, 1000, 1000]): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const page = doc.addPage([595, 842]);
   const context = doc.context;
@@ -156,7 +159,7 @@ async function differencesDocument(withWidths: boolean): Promise<Uint8Array> {
       BaseEncoding: 'StandardEncoding',
       Differences: [65, 'A', 'B', 'C', 'D'],
     },
-    ...(withWidths ? { FirstChar: 65, Widths: [1000, 1000, 1000, 1000] } : {}),
+    ...(withWidths ? { FirstChar: 65, Widths: [...widths] } : {}),
   });
   const words =
     'BT /F0 24 Tf\n' +
@@ -264,6 +267,51 @@ describe('a redaction over a font the file names the widths of', () => {
 
     const written = await loadDocument(bytes);
     expect(fileText(bytes)).not.toContain(LINE_ONE);
+    expect(pageXObjects(written, 0)).toHaveLength(1);
+  });
+
+  it('AT-T80 pictures a Type 0 page whose /W array names a width below zero', async () => {
+    // The last glyph steps back behind the whole line: the advance of the run ends where the
+    // line began, the band of the run lies away from the glyph, and a box over the glyph - the
+    // box that reaches into the line from the fourth glyph on - would leave its code in the file.
+    const source = await loadDocument(await type0Page(() => PDFName.of('Identity-H'), { W: [1, [1000, 1000, 1000, -3000]] }));
+
+    const { bytes } = await exportPdf(
+      [{ docId: 'doc', document: source }],
+      [{ ...exportPage('doc', 0), burns: [makeBurn({ kind: 'redaction', rect: BOX_OF_W })] }],
+      { pictureOfPage, pixelProof: pixelProofOf(BOX_OF_W) },
+    );
+
+    const written = await loadDocument(bytes);
+    expect(fileText(bytes)).not.toContain(LINE_ONE);
+    expect(pageXObjects(written, 0)).toHaveLength(1);
+  });
+
+  it('AT-T80 pictures a Type 0 page whose /DW is below zero', async () => {
+    const source = await loadDocument(await type0Page(() => PDFName.of('Identity-H'), { DW: -1000, W: [] }));
+
+    const { bytes } = await exportPdf(
+      [{ docId: 'doc', document: source }],
+      [{ ...exportPage('doc', 0), burns: [makeBurn({ kind: 'redaction', rect: BOX })] }],
+      { pictureOfPage, pixelProof: pixelProofOf(BOX) },
+    );
+
+    const written = await loadDocument(bytes);
+    expect(fileText(bytes)).not.toContain(LINE_ONE);
+    expect(pageXObjects(written, 0)).toHaveLength(1);
+  });
+
+  it('AT-T81 pictures a page whose simple font names a width below zero', async () => {
+    const source = await loadDocument(await differencesDocument(true, [-1000, 1000, 1000, 1000]));
+
+    const { bytes } = await exportPdf(
+      [{ docId: 'doc', document: source }],
+      [{ ...exportPage('doc', 0), burns: [makeBurn({ kind: 'redaction', rect: BOX })] }],
+      { pictureOfPage, pixelProof: pixelProofOf(BOX) },
+    );
+
+    const written = await loadDocument(bytes);
+    expect(fileText(bytes)).not.toContain('ABCD');
     expect(pageXObjects(written, 0)).toHaveLength(1);
   });
 });

@@ -302,6 +302,13 @@ name is not cleared with its value. Four of them are closed: the P2 blueprint's 
 `AT-P2-B10`–`B13` and `B14` stand proven in the ledger (`docs/ACCEPTANCE_TESTS.md`), and
 `AT-P2-B11` decides the name.
 
+A font whose widths name a number below zero is not measured: in the `/W` array or the
+default width `/DW` of a composite font, or in the `/Widths` of a simple font. A glyph that
+steps back moves the line away from where the band of its run lies, and a cut that measured
+it would leave the word beside the box. A page with a box over the words of such a font is
+written as its picture, the way a page with a pattern is (`AT-T80`, `AT-T81`); a width of
+zero is the width it is.
+
 A form that is drawn with a matrix of its own is measured where the page shows it, so the
 words of a form stand where the box can reach them. A page whose resources carry a
 **pattern** that draws words is refused: the walk does not follow a pattern, and the
@@ -887,6 +894,21 @@ item    := number | number "-" number | "all" | "-number" | "number-"
   destination. A jump to a page that is not in the file is written without its target,
   and the export says so (`AT-X106`); so is a jump on a page whose words were cut, which
   named the page before the cut.
+- A page can name more than its own things. An entry of a page that leads to the catalog of
+  the source file — and behind it to every attachment and every name of that file — is
+  taken out with what it led to, whether or not the export was asked to sanitize: the
+  written file carries one catalog, and no page leads to it (`AT-T69`).
+- An annotation of a type that carries a file — `FileAttachment`, `RichMedia`, `Sound`,
+  `Movie`, `Screen` and `3D` — is taken out whole with its asset when the export is asked
+  to take attachments out, and the report counts it as one. An annotation that stays loses
+  the file it carries under `/AF`, on the annotation itself, on the catalog, on a page or
+  on a field of the form (`AT-T70`, `AT-T71`, `AT-T72`).
+- A hidden optional content group costs the file the block of marked content that names
+  it, wherever the block is drawn — in the stream of the page and in a form the page
+  draws, nested or not; the form keeps everything beside the block (`AT-T88`).
+- A content stream the export rewrote is written as an object of its own, however the
+  source wrote it: a stream that stands in the page itself is read by a reader once and
+  never again (`AT-T87`).
 - A place that is not a number is not a place. A markup whose rectangle or whose quads
   carry `NaN` or `Infinity` is written without an annotation, and a burned layer whose
   numbers are not all numbers is left out; the other layers of the page are burned all the
@@ -1172,6 +1194,12 @@ links of a page stand over the words as boxes that can be pressed: a link that o
 opens it in a new tab, a link that names another page of the document brings that page into
 view. A page without a text layer is a picture and stays one.
 
+**The words of a page as a file.** The text of the document leaves the machine as plain
+text (`.txt`) or as Markdown (`.md`). What a document says is written as it says it: in
+the Markdown every sign of punctuation of the title and of every line is escaped, so no
+line of a document becomes a heading, a list or a link of the export (`AT-T82`). The
+plain text carries the words as they are.
+
 **Print.** `Ctrl+P` and the *Print* button of the toolbar print the working document. The
 document is written first, so the print carries the ink, the markups and the redactions. The pages are handed to the browser as pictures, because a picture prints the same
 in every reader. The print is not an export: the document counts as unsaved afterwards.
@@ -1396,6 +1424,12 @@ waits for the password, and the question stands where a sealed file asks already
   their own (§2.6), which takes the unpacker of the platform: Chrome 97,
   Firefox 102 or Safari 16.4 and newer. An older browser refuses the export
   with a word about it.
+- Work that is not exported is kept- Continuous integration audits the dependencies after the install (`npm audit
+  --audit-level=high`) and reads the code for vulnerabilities with CodeQL on every push,
+  every pull request and every week; the actions of that workflow are pinned by commit
+  (`AT-T84`). The smoke of a live target holds the host to the caching the files of the
+  proof ask for — a day at most and never `immutable` — and to a `Server` header that
+  names no version (`AT-T85`).
 - Work that is not exported is kept in the browser profile and brought back after a
   reload (§4.19), unless the user turned the keeping off (§4.20); the rest of the
   state lives in memory, the switch of the keeping in the local storage of the origin.
@@ -1546,6 +1580,9 @@ an edit: Undo and Redo are not touched by a calculation.
    - The sheet of each side marks the words of a passage in the colour of the pixel
      compare; the dialog lists the passages by kind; the report leaves the machine as
      Markdown, JSON or PDF.
+   - The report as Markdown escapes the names of the documents and every passage: what a
+     document says is written as it says it, and no passage becomes markup of the report
+     (`AT-T83`).
    - The compare reads the text layer as the engine extracts it: a hyphen at the end
      of a line and a ligature are reported as what the engine gives, and two
      documents that differ in nothing but their pictures compare as equal.
@@ -1673,6 +1710,17 @@ an edit: Undo and Redo are not touched by a calculation.
   reported by its bytes: the workbench does not know the file it was signed from.
 - A signature that names reference digests (`/Reference`), a digest algorithm the
   platform does not offer or a page without WebCrypto is *not checked*.
+- A time-stamp token holds where its signed attributes name the content type of the
+  stamped information (`id-ct-TSTInfo`) and carry the digest of the information that
+  stands in the token. A token whose signed content is of another type is refused as
+  other content, and nothing of its imprint is checked (`AT-T73`, `AT-T74`).
+- The signatures of a document are checked one after the other: one copy of the signed
+  bytes stands in memory at a time, whatever the number of signatures (`AT-T76`). A
+  document with more than 64 signatures lists the slots past the cap and checks none of
+  them; each says that the document carries more signatures than are checked (`AT-T77`).
+- A name of a certificate that carries a code point no character has is read as the
+  replacement sign, and a check that throws says its slot is *unreadable*; neither
+  costs the document its other signatures (`AT-T78`, `AT-T79`).
 
 ## 12. Wave P7 — The Book View: Two Pages Beside Each Other (`v0.23.0`)
 

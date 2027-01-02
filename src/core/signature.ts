@@ -27,7 +27,8 @@ export type Unchecked =
   | 'unsupported signature kind'
   | 'unsupported algorithm'
   | 'signature does not hold'
-  | 'key or curve unsupported';
+  | 'key or curve unsupported'
+  | 'too many signatures';
 
 export interface Outcome {
   readonly check: Check;

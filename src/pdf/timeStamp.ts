@@ -38,9 +38,13 @@ export async function checkTimeStamp(
     const hash = await digestBytes(subtle, digest.algorithm, stamped);
     imprint = 'bytes' in hash ? (sameBytes(hash.bytes, info.imprint) ? HOLDS : FAILS) : hash;
   }
-  // The token carries the information it stamps inside itself.
+  // The token carries the information it stamps inside itself. Its signature
+  // over the information holds where the signature of the authority holds and
+  // the information is the one the authority digested: a token whose
+  // information was swapped after the signing attests nothing.
   const content = readSignedData(stampToken, TIME_STAMP_INFO)?.content ?? null;
-  const signed = (await checkCms(subtle, stampToken, content, TIME_STAMP_INFO)).signature;
+  const cms = await checkCms(subtle, stampToken, content, TIME_STAMP_INFO);
+  const signed = cms.integrity.check === 'fails' ? FAILS : cms.signature;
   // An imprint nobody signed proves nothing: it says what was stamped only where the token holds.
   return { time: info.time, digest, authority: info.authority, imprint: attestedDigest(imprint, signed), stampToken: signed };
 }

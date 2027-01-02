@@ -189,7 +189,7 @@ describe('Wave P4 PDF engine features', () => {
       'md',
       'contract.pdf',
     );
-    expect(md).toContain('# contract.pdf');
+    expect(md).toContain('# contract\\.pdf');
     expect(md).toContain('## Page 1');
     expect(md).toContain('Opening Summary');
     expect(md).toContain('## Page 2');

@@ -14,7 +14,7 @@ import type { PageBox } from '../core/frame';
 import type { PdfAConformanceTarget } from '../core/pdfa';
 import type { Markup, MarkupKind, Quad, Rect } from '../core/types';
 import { removeUnsafeActions } from './actions';
-import { dropPagePointers } from './sweep';
+import { dropCatalogPointers, dropPagePointers } from './sweep';
 
 /** Annotation subtype per markup kind. */
 const SUBTYPES: Record<MarkupKind, string> = {
@@ -146,6 +146,7 @@ export function attachAnnotations(
   refs: readonly (PDFRef | null)[],
 ): void {
   dropPagePointers(context, page.node);
+  dropCatalogPointers(context, page.node);
   removeUnsafeActions(context, page.node);
 
   const annots = PDFArray.withContext(context);

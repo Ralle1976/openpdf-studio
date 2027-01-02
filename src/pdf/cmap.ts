@@ -382,7 +382,9 @@ function tokenize(bytes: Uint8Array): Token[] {
  * between them. A width the array does not name is a width the /DW of the
  * font takes; that default is the promise of the file, not a guess.
  *
- * Throws a ContentStreamError for a /W the walker cannot read.
+ * Throws a ContentStreamError for a /W the walker cannot read, and for a
+ * width below zero: a glyph that steps back moves the line away from where
+ * the band of its run lies, and a box over it would leave it in the file.
  */
 export function readWidths(context: PDFContext, array: PDFArray): Map<number, number> {
   const widths = new Map<number, number>();
@@ -403,6 +405,7 @@ export function readWidths(context: PDFContext, array: PDFArray): Map<number, nu
         if (width === undefined || !Number.isFinite(width)) {
           throw new ContentStreamError('the /W array carries a width that is no number');
         }
+        if (width < 0) throw new ContentStreamError('the /W array carries a width below zero');
         widths.set(code + index, width);
       }
       at += 2;
@@ -419,6 +422,7 @@ export function readWidths(context: PDFContext, array: PDFArray): Map<number, nu
     if (!Number.isInteger(end) || end < code || end > MAX_CID) {
       throw new ContentStreamError(`the /W array carries a range that ends before it begins`);
     }
+    if (width.asNumber() < 0) throw new ContentStreamError('the /W array carries a width below zero');
     for (let run = code; run <= end; run += 1) widths.set(run, width.asNumber());
     at += 3;
   }

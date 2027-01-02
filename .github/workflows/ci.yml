@@ -26,6 +26,10 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
+      # Reads the lock file as it was installed: a dependency with a known
+      # flaw of high severity or above stops the run (#175).
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
       - name: Install Chromium for visual proof tests
         run: npx playwright install --with-deps chromium
       - name: Build production bundle

@@ -101,6 +101,35 @@ function unreadableOf(slot: SignatureSlot, spans: readonly Span[] | null): Unche
   return slot.byteRange.length === 0 ? 'no byte range' : 'byte range outside the file';
 }
 
+/** How many signatures of a document are checked; the ones past it are listed and not checked. */
+export const MAX_INSPECTED_SIGNATURES = 64;
+
+/** The signature as it is listed where its check is not made: what the file says of it, and the reason. */
+function unchecked(slot: SignatureSlot, why: Unchecked): Checked {
+  return {
+    view: {
+      name: slot.name,
+      page: slot.page,
+      signer: slot.signer,
+      timeStamp: slot.timeStamp,
+      integrity: notChecked(why),
+      outside: null,
+      signature: notChecked(why),
+      digest: null,
+      certificate: null,
+      standing: null,
+      chain: notChecked(why),
+      claimedTime: slot.claimedTime,
+      reason: slot.reason,
+      location: slot.location,
+      stamp: null,
+    },
+    spans: null,
+    outside: [],
+    holds: false,
+  };
+}
+
 async function inspectSlot(
   slot: SignatureSlot,
   bytes: Uint8Array,
@@ -186,7 +215,17 @@ export async function inspectSignatures(
 ): Promise<SignatureView[] | null> {
   const slots = signatureSlots(doc);
   if (!slots) return null;
-  const checked = await Promise.all(slots.map((slot) => inspectSlot(slot, bytes, subtle, now)));
+  const checked: Checked[] = [];
+  // The signatures are checked one after the other: one copy of the signed
+  // bytes stands at a time, whatever the document carries.
+  for (const [index, slot] of slots.entries()) {
+    try {
+      checked.push(index < MAX_INSPECTED_SIGNATURES ? await inspectSlot(slot, bytes, subtle, now) : unchecked(slot, 'too many signatures'));
+    } catch {
+      // A check that throws - a name no character has, bytes no reader follows - costs this signature its check, not the others.
+      checked.push(unchecked(slot, 'unreadable'));
+    }
+  }
   // The bytes a signature leaves outside its range are sealed by the first
   // later signature that covers them and holds.
   return checked.map(({ view, outside }, index) => {

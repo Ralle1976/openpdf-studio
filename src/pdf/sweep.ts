@@ -48,6 +48,31 @@ export function dropPagePointers(context: PDFContext, page: PDFPageLeaf): void {
   });
 }
 
+const TYPE = PDFName.of('Type');
+const CATALOG = PDFName.of('Catalog');
+
+/**
+ * Takes the entries off a page that lead to a catalog other than the one of
+ * the file.
+ *
+ * pdf-lib copies what a copied page names. Behind a private entry of a page
+ * can stand the catalog of the document the page came from, and behind that
+ * catalog everything the document holds: the tree of names with its
+ * attachments, the action it opens with, its metadata. A second catalog is
+ * seen by none of the passes, which deal with the catalog of the file. The
+ * entry goes, and nothing leads to the copy: the sweep takes it.
+ */
+export function dropCatalogPointers(context: PDFContext, page: PDFPageLeaf): void {
+  const own = context.lookup(context.trailerInfo.Root);
+  walk(context, page, (object) => {
+    if (!(object instanceof PDFDict) || object === own) return;
+    for (const [key, value] of object.entries()) {
+      const to = value instanceof PDFRef ? context.lookup(value) : value;
+      if (to instanceof PDFDict && to !== own && String(to.get(TYPE)) === String(CATALOG)) object.delete(key);
+    }
+  });
+}
+
 /**
  * Leads every page the file names to a page the file carries.
  *

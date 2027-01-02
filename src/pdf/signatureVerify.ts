@@ -207,8 +207,10 @@ export async function checkCms(
   }
   const certificate = certificateOf(data.certificates, signer);
   const contentTypeAttribute = signedAttribute(signer, ID_DATA);
-  // Attributes that do not name the document sign something other than it.
-  if (signer.signedAttrs && (!contentTypeAttribute || derOid(contents, contentTypeAttribute.values[0]) !== ID_DATA)) {
+  // Attributes that do not name the content the structure holds sign something
+  // other than it: the document for a signature, the stamped information for a
+  // time stamp token.
+  if (signer.signedAttrs && (!contentTypeAttribute || derOid(contents, contentTypeAttribute.values[0]) !== data.contentType)) {
     return { ...UNREADABLE, digest, certificate, certificates: data.certificates, integrity: notChecked('other content'), signature: notChecked('other content') };
   }
 

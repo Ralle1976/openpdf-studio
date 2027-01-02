@@ -7,6 +7,7 @@ import {
   digestOf,
   identities,
   load,
+  OIDS,
   signedPdf,
   signatureOf,
   timeStamp,
@@ -137,6 +138,52 @@ describe('the time stamp a signer left on its signature (AT-A05)', () => {
     const pdf = await signedPdf([{ make: signatureOf(who) }]);
     expect((await inspect(pdf))[0]!.stamp).toBeNull();
     expect(await checkSignatureStamp(crypto.subtle, await signatureOf(who)(pdf.signed[0]!))).toBeNull();
+  });
+});
+
+describe('a token of the shape RFC 3161 asks for (AT-T73)', () => {
+  const stamped = new Uint8Array(64).fill(7);
+
+  it('AT-T73 holds where the authority signed its attributes and their digest is the digest of the stamped information', async () => {
+    const who = await identities();
+    const stampToken = await timeStamp(who.tsa, await digestOf('SHA-256', stamped), { attributes: true });
+    expect(await checkTimeStamp(crypto.subtle, stampToken, stamped)).toMatchObject({
+      time: '2026-06-01 12:00:00',
+      authority: 'CN=Time Authority',
+      imprint: HOLDS,
+      stampToken: HOLDS,
+    });
+  });
+
+  it('AT-T74 fails the token where the information it carries is not the one the authority signed', async () => {
+    const who = await identities();
+    const stampToken = await timeStamp(who.tsa, await digestOf('SHA-256', stamped), { attributes: true, anotherTime: '20300101000000Z' });
+    // The imprint is the digest of the bytes, but the time the token shows is attested by nobody.
+    expect(await checkTimeStamp(crypto.subtle, stampToken, stamped)).toMatchObject({
+      time: '2030-01-01 00:00:00',
+      imprint: notChecked('signature does not hold'),
+      stampToken: { check: 'fails' },
+    });
+  });
+
+  it('AT-T74 checks nothing of a token whose attributes name the content of a document, not a time stamp', async () => {
+    const who = await identities();
+    const stampToken = await timeStamp(who.tsa, await digestOf('SHA-256', stamped), { attributes: true, contentType: OIDS.idData });
+    expect(await checkTimeStamp(crypto.subtle, stampToken, stamped)).toMatchObject({
+      imprint: notChecked('other content'),
+      stampToken: notChecked('other content'),
+    });
+  });
+
+  it('AT-T73 holds a document time stamp of that shape in a PDF', async () => {
+    const pdf = await signedPdf([
+      {
+        timeStamp: true,
+        make: async (signed) => timeStamp((await identities()).tsa, await digestOf('SHA-256', signed), { attributes: true }),
+      },
+    ]);
+    const [view] = await inspect(pdf);
+    expect(view).toMatchObject({ integrity: HOLDS, signature: HOLDS, stamp: { imprint: HOLDS, stampToken: HOLDS } });
   });
 });
 

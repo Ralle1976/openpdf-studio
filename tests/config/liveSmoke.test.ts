@@ -15,7 +15,14 @@ import { join } from 'node:path';
 import { build } from 'vite';
 import { describe, expect, it } from 'vitest';
 
-import { bundlesOf, extractReaderWorkerPath, readerWorkerPathOf } from '../../scripts/live-smoke.mjs';
+import {
+  assertNoServerVersion,
+  assertRevalidatedCacheHeaders,
+  bundlesOf,
+  extractReaderWorkerPath,
+  ocrAssetsOf,
+  readerWorkerPathOf,
+} from '../../scripts/live-smoke.mjs';
 
 // The chunks of a page in the order the page names them.
 const PAGE: Record<string, string> = {
@@ -87,5 +94,39 @@ describe('the live smoke finds the reader worker across the bundles of a page', 
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the live smoke holds the files that carry no hash in their name to the caching the host document names (AT-T85)', () => {
+  const DAY = { 'cache-control': 'public, max-age=86400' };
+  const MONTH = { 'cache-control': 'public, max-age=2592000, immutable' };
+
+  it('Issue #174: lists the engine of the OCR and its languages as the page asks for them, and no notice', async () => {
+    const assets = await ocrAssetsOf();
+    expect(assets).toEqual([
+      'ocr/engine/tesseract-core-lstm.wasm.js',
+      'ocr/engine/tesseract-core-simd-lstm.wasm.js',
+      'ocr/engine/worker.min.js',
+      'ocr/lang/deu.traineddata.gz',
+      'ocr/lang/eng.traineddata.gz',
+    ]);
+    // The names are the ones the page asks for: relative to it, with the slashes of an address.
+    for (const name of assets) expect(name).toMatch(/^ocr\/[a-z0-9/.\-]+$/);
+  });
+
+  it('Issue #174: holds such a file to a day at most, and never as immutable', () => {
+    expect(() => assertRevalidatedCacheHeaders('ocr/engine/worker.min.js', DAY)).not.toThrow();
+    expect(() => assertRevalidatedCacheHeaders('ocr/lang/deu.traineddata.gz', { 'cache-control': 'no-cache' })).not.toThrow();
+    expect(() => assertRevalidatedCacheHeaders('ocr/engine/worker.min.js', MONTH)).toThrow('ocr/engine/worker.min.js answered "public, max-age=2592000, immutable"');
+    expect(() => assertRevalidatedCacheHeaders('ocr/engine/worker.min.js', { 'cache-control': 'public, max-age=2592000' })).toThrow(
+      'a day at most',
+    );
+    expect(() => assertRevalidatedCacheHeaders('ocr/lang/eng.traineddata.gz', {})).toThrow('a day at most');
+  });
+
+  it('Issue #174: lets no version of the server stand in the Server header', () => {
+    expect(() => assertNoServerVersion({ server: 'nginx' })).not.toThrow();
+    expect(() => assertNoServerVersion({})).not.toThrow();
+    expect(() => assertNoServerVersion({ server: 'nginx/1.24.0 (Ubuntu)' })).toThrow('Server header names a version: "nginx/1.24.0 (Ubuntu)".');
   });
 });

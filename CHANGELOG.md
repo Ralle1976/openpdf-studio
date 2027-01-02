@@ -161,6 +161,135 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **A Page Does Not Lead the Export to the Catalog of Its Source (#167)**
+  (`src/pdf/sweep.ts`, `src/pdf/annotation.ts`, `tests/pdf/sanitizeCarry.test.ts`,
+  `docs/SPEC_WALL.md` §4.11, `AT-T69`): the engine copies what a copied page
+  names. Behind a private entry of a page stood the catalog of the document the
+  page came from, and behind that catalog everything the document holds — the
+  tree of names with its attachments, the action it opens with, its metadata.
+  No pass of the export saw a second catalog; each of them reads the catalog of
+  the file. An export asked to take attachments out wrote them out behind the
+  page. The export now takes every entry of a page that leads to a catalog
+  other than the one of the file, and the sweep takes the copy with it — in an
+  export that was not asked to sanitize as well as in one that was.
+
+- **An Annotation That Carries a File Goes with the File (#168)**
+  (`src/pdf/sanitize.ts`, `src/pdf/sanitizeLayers.ts`, `tests/pdf/sanitizeMedia.test.ts`,
+  `tests/pdf/sanitizeFormLayers.test.ts`, `docs/SPEC_WALL.md` §4.11, `AT-T70`,
+  `AT-T71`, `AT-T72`, `AT-T88`): the pass that takes attachments out knew one
+  subtype, `FileAttachment`. An annotation of `RichMedia`, `Sound`, `Movie`,
+  `Screen` or `3D` stayed in the file with its asset, and so did the file of an
+  associated-file entry (`/AF`) on an annotation that stays — on the annotation,
+  on the catalog, on a page or on a field of the form. Every type that carries a
+  file is taken out whole and counted as an attachment; an annotation that stays
+  loses its files. The subtype is read where it stands behind a reference. The
+  strip of the hidden layers read the stream of the page alone: a form that
+  drew a block of a hidden layer — with a property of its own resources or of
+  those of the page, nested or not — kept the block. The form loses the block
+  and keeps the rest; the strip moved into a module of its own.
+
+- **A Time Stamp Is Checked for What It Signs (#169)**
+  (`src/pdf/signatureVerify.ts`, `src/pdf/timeStamp.ts`, `tests/pdf/timeStamp.test.ts`,
+  `docs/SPEC_WALL.md` §11.5, `AT-T73`, `AT-T74`): the check of a signature
+  compares the content type named in the signed attributes with the one the
+  structure holds — and it held every structure to the content of a document.
+  A token of RFC 3161 signs `id-ct-TSTInfo`, so its signature was never
+  checked, and a token whose stamped information was swapped after the signing
+  was told apart from none. The token is compared with the content type it
+  carries now: it holds where the authority signed its attributes and their
+  digest is the digest of the stamped information, it fails where the
+  information it carries is not the one the authority digested, and nothing is
+  checked of a token whose attributes name the content of a document.
+
+- **The Signatures Are Checked One at a Time, and the Number Past the Cap Is
+  Named (#170)** (`src/pdf/signatureInspect.ts`, `src/core/signature.ts`,
+  `src/ui/signatureWords.ts`, `src/ui/germanWordsRules.ts`,
+  `tests/pdf/signatureSlots.test.ts`, `tests/ui/signatureWords.test.ts`,
+  `docs/SPEC_WALL.md` §11.5, `AT-T76`, `AT-T77`): every slot of a document
+  copied and digested its byte range at the same time; a document of many
+  signatures held one copy of the signed bytes per signature in memory, and
+  nothing bounded the number. The slots are checked one after the other now,
+  and a document with more than 64 signatures lists the slots past the cap and
+  checks none of them: each says *The document carries more signatures than
+  are checked.*
+
+- **A Code Point Without a Character Does Not Cost the Inspection Its Other
+  Signatures (#171)** (`src/pdf/der.ts`, `tests/derFixture.ts`,
+  `tests/pdf/signatureSlots.test.ts`, `docs/SPEC_WALL.md` §11.5, `AT-T78`,
+  `AT-T79`): a name of a certificate written as a UniversalString that carries
+  a code point no character has — beyond the last plane, or between the two
+  halves of a pair — threw out of the reading, and the inspection of the whole
+  document failed. The code point reads as the replacement sign. A check that
+  throws for any other reason says that its slot is unreadable, and the other
+  signatures of the document are checked all the same.
+
+- **A Width Below Zero Moves No Word out of the Box (#172)**
+  (`src/pdf/cmap.ts`, `src/pdf/redactGlyphs.ts`, `tests/pdf/cmap.test.ts`,
+  `tests/pdf/redactFonts.test.ts`, `docs/SPEC_WALL.md` §2.6, `AT-T80`,
+  `AT-T81`): a glyph whose width is below zero steps back, and the band the cut
+  measures for its run lies away from the glyph: a width below zero in the
+  `/W` array or in the `/DW` of a composite font left the word readable beside
+  the box. Such a width is refused now — in the `/W`, in the `/DW` and in the
+  `/Widths` of a simple font — and the page is written as its picture, the way
+  a page with a pattern is. A width of zero is measured as the width it is.
+
+- **The Markdown of a Document Is Escaped (#173)** (`src/pdf/markdown.ts`,
+  `src/pdf/extractText.ts`, `src/pdf/diffReport.ts`,
+  `tests/pdf/extractTextMarkdown.test.ts`, `tests/pdf/diffReport.test.ts`,
+  `docs/SPEC_WALL.md` §4.21 and §11, `AT-T82`, `AT-T83`): the export of the
+  text as Markdown wrote the title and every line of the document as they
+  stood — a line that began with `#` became a heading of the export — and the
+  report of the word compare wrote the names of the documents and every
+  passage as they stood. Every sign of punctuation is escaped in both, and no
+  line of a document becomes markup. The export as plain text carries the words
+  as they are.
+
+- **The Files of the Proof Are Held to a Day, and the Server Names No Version
+  (#174)** (`scripts/live-smoke.mjs`, `scripts/live-smoke.d.mts`,
+  `docs/HOST_SECURITY_HEADERS.md`, `tests/config/liveSmoke.test.ts`,
+  `docs/SPEC_WALL.md` §8, `AT-T85`): the engine of the proof, its cores and its
+  languages carry no hash in their names, and the reference configuration
+  served them `immutable` for thirty days: a file replaced on the host stayed
+  in the browser for a month. The reference configuration holds every file
+  under `/ocr/` to a day at most and takes the version out of the `Server`
+  header; the smoke of a live target fails on a host that does neither. The
+  host of the demo carries the change when its operator applies the reference
+  configuration.
+
+- **CI Audits the Dependencies and Reads the Code (#175)**
+  (`.github/workflows/ci.yml`, `.github/workflows/codeql.yml`,
+  `tests/config/governanceAndDco.test.ts`, `SECURITY.md`, `README.md`,
+  `docs/SPEC_WALL.md` §8, `AT-T84`): continuous integration built, tested and
+  read the tree for leaks, and never read the lock file or the code: a
+  dependency with a known flaw passed every gate. The install is followed by
+  `npm audit --audit-level=high`, and CodeQL reads the code on every push to
+  `main`, every pull request and every week; the actions of both workflows are
+  pinned by commit.
+
+- **The Sweep of the Browser Slot Is Proved Against IndexedDB (#176)**
+  (`tests/state/keepStoreSweep.test.ts`, `package.json`, `AT-T86`): the sweep
+  of `BrowserSlot.commit` was tested against a store written by hand, and
+  never against IndexedDB itself. Three cases run it against the real one now
+  (`fake-indexeddb`): a record that names fewer files than before, a record
+  that was cleared, and a record with a key that is no string. No line of the
+  source changed; without the sweep the three fail.
+
+- **A Stream the Workbench Drew Is Read by Its Operators, and One It Rewrote
+  Is an Object of Its Own** (`src/pdf/redactPatch.ts`,
+  `tests/pdf/hostileWorkflow.test.ts`, `docs/SPEC_WALL.md` §4.11, `AT-T87`):
+  two defects the guided test of this batch found in the export of a hostile
+  document, older than the batch. (1) A stream the workbench drew itself — a
+  box of a redaction, a layer of ink — holds operators and hands out its
+  encoded form as its contents; the cut and the strip of the hidden layers
+  read compressed bytes as operators, and an export with a redaction and a
+  hidden layer to strip was refused (*Sanitize could not parse a content
+  stream with hidden layers*). Its operators are read now. (2) A stream the
+  cut rewrote was written into the page itself when the old one stood there
+  directly — a file that keeps to the format has none, but a reader may meet
+  one. A stream is an indirect object, and one written into the page is read
+  by a reader once and never again. Every rebuilt stream is registered before
+  it is put back.
+
 - **A Signature the Vault Keeps Is in the File, or the Export Says So (#140)**
   (`src/pdf/burnImage.ts`, `src/pdf/burn.ts`, `src/pdf/export.ts`,
   `src/core/exportLoss.ts`, `src/ui/words.ts`,

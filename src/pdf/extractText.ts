@@ -4,6 +4,7 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 import type { TextSpan } from '../core/types';
+import { escapeMarkdown } from './markdown';
 import { readTextSpans } from './render';
 
 export type TextExportFormat = 'txt' | 'md';
@@ -57,6 +58,8 @@ export function spansToLines(spans: readonly TextSpan[]): string[] {
 
 /**
  * Extracts readable text across active page entries as plain text or Markdown.
+ * The words of the document are the same in both; in the Markdown they stand
+ * escaped, so no line of the document turns into markup.
  */
 export async function extractDocumentText(
   viewer: PDFDocumentProxy,
@@ -66,14 +69,14 @@ export async function extractDocumentText(
 ): Promise<string> {
   const sections: string[] = [];
   if (format === 'md' && documentTitle?.trim()) {
-    sections.push(`# ${documentTitle.trim()}`);
+    sections.push(`# ${escapeMarkdown(documentTitle.trim())}`);
   }
 
   for (let i = 0; i < pages.length; i += 1) {
     const page = await viewer.getPage(pages[i]!.sourceIndex + 1);
     const spans = await readTextSpans(page);
     const lines = spansToLines(spans);
-    const body = lines.join('\n');
+    const body = format === 'md' ? lines.map(escapeMarkdown).join('\n') : lines.join('\n');
     if (format === 'md') {
       sections.push(`## Page ${i + 1}\n\n${body || '_No selectable text on this page._'}`);
     } else {

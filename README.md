@@ -314,7 +314,9 @@ question and its notice at the desk, in a laptop window, in a small landscape wi
 on a phone — and the report of a sealed export at the desk and on a phone. Before a
 shot the layout is measured; what the pictures showed is in [`docs/VISUAL_PROOF.md`](docs/VISUAL_PROOF.md).
 
-The zero-leak gate runs in CI on every push and every pull request.
+The zero-leak gate runs in CI on every push and every pull request, the dependencies are
+audited after the install, and CodeQL reads the code on every push, every pull request
+and every week.
 
 The acceptance ledger lives in [`docs/ACCEPTANCE_TESTS.md`](docs/ACCEPTANCE_TESTS.md) and the release gates in [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md).
 

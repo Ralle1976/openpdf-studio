@@ -101,13 +101,25 @@ export async function cms(options: CmsOptions): Promise<Uint8Array> {
   );
 }
 
-/** A time stamp token (RFC 3161): the authority signs the time and the imprint of what it stamps. */
-export async function timeStamp(
-  authority: Identity,
-  imprint: Uint8Array,
-  { time = '20260601120000Z', named = 'Time Authority', broken = false }: { readonly time?: string; readonly named?: string; readonly broken?: boolean } = {},
-): Promise<Uint8Array> {
-  const info = der.sequence(
+export interface TimeStampOptions {
+  readonly time?: string;
+  readonly named?: string;
+  readonly broken?: boolean;
+  /**
+   * The authority names what it signs in its attributes, the shape RFC 3161
+   * asks for: the content type and the digest of the stamped information.
+   * Without them it signs the information itself.
+   */
+  readonly attributes?: boolean;
+  /** What the content type attribute names; the stamped information where none. */
+  readonly contentType?: string;
+  /** The time the token carries where it is not the time the authority signed. */
+  readonly anotherTime?: string;
+}
+
+/** The information a time stamp stamps: its version, policy, imprint, serial, time and authority. */
+const stampedInfo = (time: string, named: string, imprint: Uint8Array): Uint8Array =>
+  der.sequence(
     der.integer(1),
     der.oid('1.3.6.1.4.1.99900.1'),
     der.sequence(algorithm.digest(OIDS.sha256), der.octetString(imprint)),
@@ -115,14 +127,35 @@ export async function timeStamp(
     der.generalizedTime(time),
     der.explicit(0, der.directoryName(name({ CN: named }).der)),
   );
+
+/** A time stamp token (RFC 3161): the authority signs the time and the imprint of what it stamps. */
+export async function timeStamp(
+  authority: Identity,
+  imprint: Uint8Array,
+  {
+    time = '20260601120000Z',
+    named = 'Time Authority',
+    broken = false,
+    attributes = false,
+    contentType = OIDS.timeStampInfo,
+    anotherTime,
+  }: TimeStampOptions = {},
+): Promise<Uint8Array> {
+  const info = stampedInfo(time, named, imprint);
+  const signedAttributes = attributes
+    ? [
+        attribute(OIDS.idData, der.oid(contentType)),
+        attribute(OIDS.messageDigest, der.octetString(await digestOf('SHA-256', info))),
+      ]
+    : null;
   return contentInfo(
     OIDS.timeStampInfo,
     der.sequence(
       der.integer(1),
       der.set(),
-      der.sequence(der.oid(OIDS.timeStampInfo), der.explicit(0, der.octetString(info))),
+      der.sequence(der.oid(OIDS.timeStampInfo), der.explicit(0, der.octetString(anotherTime ? stampedInfo(anotherTime, named, imprint) : info))),
       der.implicitSet(0, authority.certificate),
-      der.set(await signerInfo({ signer: authority, broken }, info, null)),
+      der.set(await signerInfo({ signer: authority, broken }, info, signedAttributes)),
     ),
   );
 }

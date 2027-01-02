@@ -180,6 +180,7 @@ export const germanRules: Record<string, string> = {
     'Der Hash stimmt, aber die Signatur darüber ist verletzt.',
   'This browser does not support the key or its curve.':
     'Dieser Browser unterstützt den Schlüssel oder seine Kurve nicht.',
+  'The document carries more signatures than are checked.': 'Das Dokument trägt mehr Signaturen, als geprüft werden.',
   'Self-signed. No trust list is asked.': 'Selbstsigniert. Keine Vertrauensliste wird gefragt.',
   'A chain of {n} certificates, ending in a certificate that is its own issuer.':
     'Eine Kette aus {n} Zertifikaten, endend in einem Zertifikat, das sein eigener Aussteller ist.',

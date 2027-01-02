@@ -9,6 +9,7 @@
  */
 import {
   PDFArray,
+  PDFContentStream,
   PDFDict,
   PDFName,
   PDFNumber,
@@ -30,6 +31,9 @@ export interface BlankSpan {
  * The bytes of a stream of the page, decoded - or null when the cut cannot
  * read them: a stream that lives in a file of its own is not in the page,
  * and a stream that does not decode is one the cut cannot follow.
+ *
+ * A stream the workbench drew itself holds operators, not bytes: what it
+ * hands out as its contents is the encoded form, so its operators are read.
  */
 export function streamBytes(stream: PDFStream): Uint8Array | null {
   if (stream.dict.has(PDFName.of('F'))) return null;
@@ -40,6 +44,7 @@ export function streamBytes(stream: PDFStream): Uint8Array | null {
       return null;
     }
   }
+  if (stream instanceof PDFContentStream) return stream.getUnencodedContents();
   return stream.getContents();
 }
 
@@ -47,16 +52,18 @@ export function streamBytes(stream: PDFStream): Uint8Array | null {
  * The stream of a page or a form, put back where it stood.
  *
  * A stream that is its own object in the file is replaced under the same
- * reference; a stream that stands in an array of streams is written over its
- * entry in the array; a stream that stands in a dict directly is written over
- * the entry it stood at. The old stream loses its reader either way.
+ * reference. One that stands in an array or a dict directly - a file that
+ * keeps to the format has none, but a reader may meet one - is replaced by a
+ * stream that is registered first: a stream is an indirect object, and one
+ * written into the page itself is read by pdf.js once and never again. The
+ * old stream loses its reader either way.
  */
 export function installStream(
   context: PDFContext,
   holder: PDFDict,
   key: PDFName,
   old: PDFStream,
-  fresh: PDFRawStream,
+  fresh: PDFStream,
   index = -1,
 ): void {
   const ref = context.getObjectRef(old);
@@ -64,14 +71,15 @@ export function installStream(
     context.assign(ref, fresh);
     return;
   }
+  const freshRef = context.register(fresh);
   if (index >= 0) {
     const array = holder.lookupMaybe(key, PDFArray);
     if (array) {
-      array.set(index, fresh);
+      array.set(index, freshRef);
       return;
     }
   }
-  holder.set(key, fresh);
+  holder.set(key, freshRef);
 }
 
 /**

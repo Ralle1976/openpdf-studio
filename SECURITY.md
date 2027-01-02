@@ -165,3 +165,8 @@ core and language data (Apache-2.0). The engine of the proof travels as files
 of the origin and not inside the bundle; `public/ocr/NOTICE.md` names every
 file. A vulnerability in one of them is reported upstream first; report it here
 as well so that the dependency can be pinned or replaced.
+
+Continuous integration reads the lock file after the install (`npm audit
+--audit-level=high`: a dependency with a known flaw of high severity or above
+stops the run), and CodeQL reads the code on every push, every pull request and
+every week; the actions of both workflows are pinned by commit (`AT-T84`).

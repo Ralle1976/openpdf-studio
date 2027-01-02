@@ -196,14 +196,14 @@ export function derText(bytes: Uint8Array, element: DerElement | undefined): str
       return text;
     }
     case DER.universalString: {
-      const points: number[] = [];
+      // A code point no character has - beyond the format, or between the halves of a pair - is the replacement sign.
+      let text = '';
       for (let index = 0; index + 3 < content.length; index += 4) {
-        points.push(
-          ((content[index]! * 256 + content[index + 1]!) * 256 + content[index + 2]!) * 256 +
-            content[index + 3]!,
-        );
+        const point =
+          ((content[index]! * 256 + content[index + 1]!) * 256 + content[index + 2]!) * 256 + content[index + 3]!;
+        text += point <= 0x10ffff && (point < 0xd800 || point > 0xdfff) ? String.fromCodePoint(point) : '\ufffd';
       }
-      return String.fromCodePoint(...points);
+      return text;
     }
     default:
       return '';

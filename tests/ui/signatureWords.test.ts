@@ -52,6 +52,7 @@ describe('the words of a status', () => {
       'unsupported signature kind',
       'unsupported algorithm',
       'key or curve unsupported',
+      'too many signatures',
     ] as const;
     for (const why of reasons) {
       const english = reasonWords(en, { check: 'not checked', why })!;

@@ -45,6 +45,9 @@ server {
     root /var/www/openpdf-studio;
     index index.html;
 
+    # A version in the Server header tells a reader which flaws to try (#174).
+    server_tokens off;
+
     include /etc/nginx/snippets/openpdf-security-headers.conf;
     add_header Content-Security-Policy "frame-ancestors 'none'; upgrade-insecure-requests" always;
 
@@ -72,6 +75,16 @@ server {
     location = /ocr/engine/worker.min.js {
         include /etc/nginx/snippets/openpdf-security-headers.conf;
         add_header Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'" always;
+        add_header Cache-Control "public, max-age=86400" always;
+    }
+
+    # The rest of the OCR engine and its languages carry no hash in their
+    # names: a new build changes them under the same name. A browser keeps
+    # them for a day at most, the way it keeps the worker, and never as
+    # immutable (#174) - a rule for "static assets" that catches them would
+    # run an old engine against a new page.
+    location ^~ /ocr/ {
+        include /etc/nginx/snippets/openpdf-security-headers.conf;
         add_header Cache-Control "public, max-age=86400" always;
     }
 
@@ -119,4 +132,7 @@ npm run live:smoke -- https://openpdf.ralle1976.cloud/ --expect-this-build
 
 It fails if HSTS, `X-Content-Type-Options`, `Referrer-Policy`, the page
 `frame-ancestors 'none'` CSP, either worker script CSP, `Cache-Control`, or the
-HTTP-to-HTTPS redirect is missing.
+HTTP-to-HTTPS redirect is missing. It fails as well when the `Server` header
+names a version, or when a file under `/ocr/` - the engine, its two WebAssembly
+cores and the two languages, every file the tree carries there - is answered
+with more than a day of caching or as `immutable`.

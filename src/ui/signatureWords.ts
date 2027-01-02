@@ -38,6 +38,7 @@ const REASONS: Readonly<Record<Unchecked, string>> = {
   'unsupported algorithm': 'The algorithm is not checked.',
   'signature does not hold': 'The digest matches, but the signature over it does not hold.',
   'key or curve unsupported': 'This browser does not support the key or its curve.',
+  'too many signatures': 'The document carries more signatures than are checked.',
 };
 
 /** The sentence of why a check was not made; null where the check was made. */

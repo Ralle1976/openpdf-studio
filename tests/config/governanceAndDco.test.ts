@@ -91,24 +91,23 @@ describe('Issue #33 & #34: DCO enforcement and SECURITY.md version parity', () =
     }
   });
 
-  it('Issue #56: both GitHub Actions workflows pin actions by 40-char SHA, set permissions, persist-credentials: false, concurrency, timeout, and safe env interpolation', () => {
-    const workflowFiles = [
-      '.github/workflows/ci.yml',
-      '.github/workflows/zero-leak-hygiene.yml',
-    ];
+  it('Issue #56: every GitHub Actions workflow pins actions by 40-char SHA, set permissions, persist-credentials: false, concurrency, timeout, and safe env interpolation', () => {
+    // The two gates read the commits of a branch against main; the static analysis reads the code alone.
+    const gates = ['.github/workflows/ci.yml', '.github/workflows/zero-leak-hygiene.yml'];
+    const workflowFiles = [...gates, '.github/workflows/codeql.yml'];
     for (const rel of workflowFiles) {
       const yaml = readFileSync(join(ROOT, rel), 'utf8');
       const usesLines = [...yaml.matchAll(/^\s*-?\s*uses:\s*([^\s#]+)/gm)].map((m) => m[1]!);
       expect(usesLines.length, rel).toBeGreaterThanOrEqual(2);
       for (const ref of usesLines) {
-        expect(ref, `${rel} uses ${ref}`).toMatch(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40}$/);
+        // An action may stand in a directory of its repository: github/codeql-action/init.
+        expect(ref, `${rel} uses ${ref}`).toMatch(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)?@[0-9a-f]{40}$/);
       }
       expect(yaml, rel).toMatch(/permissions:\s*\n\s+contents:\s*read/);
       expect(yaml, rel).toContain('persist-credentials: false');
       expect(yaml, rel).toContain('concurrency:');
       expect(yaml, rel).toContain('${{ github.event_name }}');
       expect(yaml, rel).toMatch(/timeout-minutes:\s*\d+/);
-      expect(yaml, rel).toContain('origin/main..HEAD');
 
       // No ${{ ... }} expression directly inside any `run:` block.
       const runBlocks = [...yaml.matchAll(/^\s*run:\s*\|?\n((?:[ \t]+.*\n?)*)/gm)];
@@ -116,9 +115,26 @@ describe('Issue #33 & #34: DCO enforcement and SECURITY.md version parity', () =
         expect(match[1], `${rel} run block`).not.toContain('${{');
       }
     }
+    for (const rel of gates) expect(readFileSync(join(ROOT, rel), 'utf8'), rel).toContain('origin/main..HEAD');
 
     const dependabot = readFileSync(join(ROOT, '.github/dependabot.yml'), 'utf8');
     expect(dependabot).toContain('package-ecosystem: github-actions');
+  });
+
+  it('AT-T84, Issue #175: CI audits the dependencies after the install, and CodeQL reads the code on every push, pull request and week', () => {
+    const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8');
+    // The audit reads the lock file as CI installed it, so it stands after the install.
+    expect(ci.indexOf('npm audit --audit-level=high')).toBeGreaterThan(ci.indexOf('npm ci'));
+
+    const codeql = readFileSync(join(ROOT, '.github/workflows/codeql.yml'), 'utf8');
+    for (const step of ['init', 'autobuild', 'analyze']) {
+      expect(codeql).toContain(`github/codeql-action/${step}@`);
+    }
+    expect(codeql).toContain('javascript-typescript');
+    expect(codeql).toContain('security-events: write');
+    for (const event of ['push:', 'pull_request:', 'schedule:']) {
+      expect(codeql).toContain(event);
+    }
   });
 
   it('Issue #57: evaluateBranchProtection fails when required checks, strict mode, PR, or no-force-push are missing and passes when configured', () => {

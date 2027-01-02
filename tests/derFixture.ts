@@ -82,6 +82,8 @@ export const der = {
   implicitOctet: (tag: number, bytes: Uint8Array): Uint8Array => tlv(0x80 | tag, bytes),
   /** `[4]` a directory name, as a general name of a time stamping authority. */
   directoryName: (name: Uint8Array): Uint8Array => tlv(0xa4, name),
+  /** A UniversalString: four bytes for every code point. */
+  universalString: (bytes: Uint8Array): Uint8Array => tlv(0x1c, bytes),
 };
 
 /** The algorithm of a signature: the scheme and the digest it names. */
@@ -159,11 +161,13 @@ export interface IdentityOptions {
   readonly hash?: 'SHA-256' | 'SHA-1';
   /** Gives the certificate the extension that names its key. */
   readonly keyIdentifier?: boolean;
+  /** The name of the subject as DER, in an encoding of the fixture's choice; `subject` where none. */
+  readonly subjectDer?: Uint8Array;
 }
 
 export async function identity(
   subject: Record<string, string>,
-  { issuer, kind = 'RSA', serial = 1, hash = 'SHA-256', keyIdentifier = false }: IdentityOptions = {},
+  { issuer, kind = 'RSA', serial = 1, hash = 'SHA-256', keyIdentifier = false, subjectDer }: IdentityOptions = {},
 ): Promise<Identity> {
   const pair = (await crypto.subtle.generateKey(
     kind === 'RSA'
@@ -173,7 +177,7 @@ export async function identity(
     ['sign', 'verify'],
   )) as unknown as CryptoKeyPair;
   const spki = bytesOf(await crypto.subtle.exportKey('spki', pair.publicKey));
-  const own = name(subject);
+  const own = subjectDer === undefined ? name(subject) : { der: subjectDer, label: '' };
   const issuerName = issuer?.name ?? own.der;
   const issuerKind = issuer?.kind ?? kind;
   const signedWith =

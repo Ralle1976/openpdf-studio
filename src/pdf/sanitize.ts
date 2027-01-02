@@ -7,16 +7,12 @@
  * private page/catalog data — while keeping visible pages and user form field
  * values intact.
  */
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFStream, PDFString } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRef, PDFString } from '@cantoo/pdf-lib';
 import type { PDFContext, PDFDocument } from '@cantoo/pdf-lib';
 
-import { readOperators } from './contentStream';
-import { PdfError } from './document';
 import { stripHiddenAnnotations } from './hiddenFlags';
 import { clearMetadata } from './metadata';
-import { hiddenNamesOf, ocgNameOf } from './optionalContent';
-import { installStream, rebuilt, rebuiltDict, streamBytes } from './redactPatch';
-import type { BlankSpan } from './redactPatch';
+import { stripHiddenLayersFromDoc } from './sanitizeLayers';
 import type { PdfSource } from './exportTypes';
 
 export interface SanitizeOptions {
@@ -60,164 +56,18 @@ function hasAnyMetadata(doc: PDFDocument): boolean {
   return METADATA_INFO_KEYS.some((key) => info.has(PDFName.of(key)));
 }
 
-function hiddenPropertyNames(
-  context: PDFContext,
-  dict: PDFDict | undefined,
-  hiddenNames: ReadonlySet<string>,
-): Set<string> {
-  const propKeys = new Set<string>();
-  if (!dict) return propKeys;
-  for (const [key, val] of dict.entries()) {
-    const group = val instanceof PDFDict ? val : context.lookupMaybe(val, PDFDict);
-    const groupName = group ? ocgNameOf(group) : null;
-    if (groupName !== null && hiddenNames.has(groupName)) {
-      propKeys.add(key.decodeText());
-    }
-  }
-  return propKeys;
-}
-
 /**
- * Strips `/OC /<propKey> BDC ... EMC` spans from a stream for hidden layer names.
- * Throws `PdfError('unsupported', ...)` if the stream cannot be parsed cleanly.
+ * Annotation subtypes that carry a file in the document: the attachment
+ * itself, and the media kinds whose asset or target travels as a stream or a
+ * file specification of the annotation.
  */
-function stripHiddenLayerSpans(bytes: Uint8Array | null, propKeys: ReadonlySet<string>): BlankSpan[] {
-  if (!bytes) {
-    throw new PdfError(
-      'unsupported',
-      'Sanitize could not read a content stream with hidden layers, so no file was written.',
-    );
-  }
-  let operators;
-  try {
-    operators = readOperators(bytes);
-  } catch {
-    throw new PdfError(
-      'unsupported',
-      'Sanitize could not parse a content stream with hidden layers, so no file was written.',
-    );
-  }
+const FILE_BEARING_SUBTYPES: ReadonlySet<string> = new Set(['FileAttachment', 'RichMedia', 'Sound', 'Movie', 'Screen', '3D']);
 
-  const spans: BlankSpan[] = [];
-  const stack: Array<{ start: number; hidden: boolean }> = [];
-  let hiddenDepth = 0;
-
-  for (const op of operators) {
-    if (op.name === 'BDC' || op.name === 'BMC') {
-      const start = op.operands[0]?.start ?? Math.max(0, op.end - op.name.length);
-      const tag = op.operands[0]?.kind === 'name' ? op.operands[0].name : '';
-      const prop = op.operands[1]?.kind === 'name' ? op.operands[1].name : '';
-      const isHidden = op.name === 'BDC' && tag === 'OC' && prop !== undefined && propKeys.has(prop);
-      if (hiddenDepth === 0 && isHidden) {
-        hiddenDepth = 1;
-        stack.push({ start, hidden: true });
-      } else {
-        if (hiddenDepth > 0) hiddenDepth += 1;
-        stack.push({ start, hidden: false });
-      }
-    } else if (op.name === 'EMC') {
-      const top = stack.pop();
-      if (!top) {
-        throw new PdfError(
-          'unsupported',
-          'Sanitize found unbalanced marked content around hidden layers, so no file was written.',
-        );
-      }
-      if (hiddenDepth > 0) {
-        hiddenDepth -= 1;
-        if (hiddenDepth === 0 && top.hidden) {
-          spans.push({ start: top.start, end: op.end, put: '' });
-        }
-      }
-    }
-  }
-
-  if (stack.length > 0 || hiddenDepth > 0) {
-    throw new PdfError(
-      'unsupported',
-      'Sanitize found unclosed marked content around hidden layers, so no file was written.',
-    );
-  }
-  return spans;
-}
-
-function stripHiddenLayersFromDoc(output: PDFDocument, sources: readonly PdfSource[]): number {
-  const hiddenNames = hiddenNamesOf(sources);
-  if (hiddenNames.size === 0) return 0;
-
-  const context = output.context;
-  const seenStreams = new Set<PDFStream>();
-
-  const scrubForm = (stream: PDFStream, inheritedProps: Set<string>): void => {
-    if (seenStreams.has(stream)) return;
-    seenStreams.add(stream);
-    const res = stream.dict.lookupMaybe(PDFName.of('Resources'), PDFDict);
-    const propDict = res?.lookupMaybe(PDFName.of('Properties'), PDFDict);
-    const ownProps = hiddenPropertyNames(context, propDict, hiddenNames);
-    const active = new Set([...inheritedProps, ...ownProps]);
-    if (active.size > 0) {
-      const bytes = streamBytes(stream);
-      const spans = stripHiddenLayerSpans(bytes, active);
-      if (spans.length > 0 && bytes) {
-        const nextBytes = rebuilt(bytes, spans);
-        const fresh = PDFRawStream.of(rebuiltDict(stream, context, nextBytes.length), nextBytes);
-        // Replace referenced form XObject in-place across IndirectObjects so caller keeps same ref.
-        for (const [ref, obj] of context.enumerateIndirectObjects()) {
-          if (obj === stream) {
-            context.assign(ref, fresh);
-            break;
-          }
-        }
-      }
-      for (const k of ownProps) propDict?.delete(PDFName.of(k));
-    }
-  };
-
-  for (const page of output.getPages()) {
-    const pageProps = page.node.lookupMaybe(PDFName.of('Properties'), PDFDict);
-    const res = page.node.Resources();
-    const resProps = res?.lookupMaybe(PDFName.of('Properties'), PDFDict);
-    const hiddenKeys = new Set([
-      ...hiddenPropertyNames(context, pageProps, hiddenNames),
-      ...hiddenPropertyNames(context, resProps, hiddenNames),
-    ]);
-
-    if (hiddenKeys.size > 0) {
-      const contents = page.node.Contents();
-      const entries = contents instanceof PDFArray ? contents.asArray() : contents ? [contents] : [];
-      const inArray = contents instanceof PDFArray;
-      for (const [index, entry] of entries.entries()) {
-        const stream = entry instanceof PDFStream ? entry : context.lookupMaybe(entry, PDFStream);
-        if (!stream) continue;
-        const bytes = streamBytes(stream);
-        const spans = stripHiddenLayerSpans(bytes, hiddenKeys);
-        if (spans.length > 0 && bytes) {
-          const nextBytes = rebuilt(bytes, spans);
-          const fresh = PDFRawStream.of(rebuiltDict(stream, context, nextBytes.length), nextBytes);
-          installStream(context, page.node, PDFName.of('Contents'), stream, fresh, inArray ? index : -1);
-        }
-      }
-
-      const xobjects = res?.lookupMaybe(PDFName.of('XObject'), PDFDict);
-      if (xobjects) {
-        for (const [, raw] of xobjects.entries()) {
-          const xobj = raw instanceof PDFStream ? raw : context.lookupMaybe(raw, PDFStream);
-          if (xobj) {
-            const sub = xobj.dict.get(PDFName.of('Subtype'));
-            if (sub instanceof PDFName && sub.decodeText() === 'Form') scrubForm(xobj, hiddenKeys);
-          }
-        }
-      }
-
-      for (const k of hiddenKeys) {
-        pageProps?.delete(PDFName.of(k));
-        resProps?.delete(PDFName.of(k));
-      }
-    }
-  }
-
-  output.catalog.delete(PDFName.of('OCProperties'));
-  return hiddenNames.size;
+/** Takes the associated files (/AF) off a dictionary and returns how many it named. */
+function takeAssociatedFiles(dict: PDFDict): number {
+  const count = Math.max(1, dict.lookupMaybe(PDFName.of('AF'), PDFArray)?.size() ?? 1);
+  dict.delete(PDFName.of('AF'));
+  return count;
 }
 
 const ALLOWED_URI_SCHEMES: ReadonlySet<string> = new Set(['http', 'https', 'mailto', 'ftp']);
@@ -376,9 +226,7 @@ export function sanitizeDocument(
       namesDict.delete(PDFName.of('EmbeddedFiles'));
     }
     if (output.catalog.has(PDFName.of('AF'))) {
-      const af = output.catalog.lookupMaybe(PDFName.of('AF'), PDFArray);
-      report.attachmentsRemoved += Math.max(1, af?.size() ?? 1);
-      output.catalog.delete(PDFName.of('AF'));
+      report.attachmentsRemoved += takeAssociatedFiles(output.catalog);
     }
 
     if (namesDict?.has(PDFName.of('JavaScript'))) {
@@ -400,9 +248,7 @@ export function sanitizeDocument(
 
     for (const page of output.getPages()) {
       if (page.node.has(PDFName.of('AF'))) {
-        const af = page.node.lookupMaybe(PDFName.of('AF'), PDFArray);
-        report.attachmentsRemoved += Math.max(1, af?.size() ?? 1);
-        page.node.delete(PDFName.of('AF'));
+        report.attachmentsRemoved += takeAssociatedFiles(page.node);
       }
       if (page.node.has(PDFName.of('AA'))) {
         page.node.delete(PDFName.of('AA'));
@@ -417,11 +263,14 @@ export function sanitizeDocument(
         const raw = annots.get(i);
         const dict = raw instanceof PDFDict ? raw : context.lookupMaybe(raw, PDFDict);
         if (dict) {
-          const subtype = dict.get(PDFName.of('Subtype'));
-          if (subtype instanceof PDFName && subtype.decodeText() === 'FileAttachment') {
+          // The subtype may stand behind a reference, as any value of the file may.
+          if (FILE_BEARING_SUBTYPES.has(dict.lookupMaybe(PDFName.of('Subtype'), PDFName)?.decodeText() ?? '')) {
             report.attachmentsRemoved += 1;
             changed = true;
             continue;
+          }
+          if (dict.has(PDFName.of('AF'))) {
+            report.attachmentsRemoved += takeAssociatedFiles(dict);
           }
           if (dict.has(PDFName.of('AA'))) {
             dict.delete(PDFName.of('AA'));
@@ -448,6 +297,9 @@ export function sanitizeDocument(
       const sanitizeField = (field: PDFDict): void => {
         if (seenFields.has(field)) return;
         seenFields.add(field);
+        if (field.has(PDFName.of('AF'))) {
+          report.attachmentsRemoved += takeAssociatedFiles(field);
+        }
         if (field.has(PDFName.of('AA'))) {
           field.delete(PDFName.of('AA'));
           report.scriptsAndActionsRemoved += 1;

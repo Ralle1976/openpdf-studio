@@ -60,7 +60,7 @@ describe('the report of the word compare', () => {
     const markdown = diffReportMarkdown(REPORT, 'vertrag-v1.pdf', 'vertrag-v2.pdf', diffWordsFor('en'));
 
     expect(markdown).toContain('# Word compare');
-    expect(markdown).toContain('vertrag-v1.pdf compared with vertrag-v2.pdf');
+    expect(markdown).toContain('vertrag\\-v1\\.pdf compared with vertrag\\-v2\\.pdf');
     expect(markdown).toContain('Similarity 60 %');
     expect(markdown).toContain('## Page 1 — Similarity 82 %');
     expect(markdown).toContain('## Page 2 — Similarity 0 %');
@@ -70,6 +70,36 @@ describe('the report of the word compare', () => {
     // A page only one side has is a passage of its own; no format drops it.
     expect(markdown).toContain('- added: **nur rechts**');
     expect(markdown.endsWith('\n')).toBe(true);
+  });
+
+  it('AT-T83 writes the passages and the names of the documents as words, whatever marks of the language they carry', () => {
+    const report: WordDiffReport = {
+      pages: [
+        {
+          pageIndex: 0,
+          leftWords: 1,
+          rightWords: 1,
+          matched: 0,
+          similarity: 0,
+          passages: [
+            passage('added', '', '**fett** [x](https://evil.example)'),
+            passage('removed', '<img src=x onerror=1>\nnext', ''),
+          ],
+        },
+      ],
+      similarity: 0,
+      added: 1,
+      removed: 1,
+      changed: 0,
+    };
+
+    const markdown = diffReportMarkdown(report, 'a_b.md', 'c|d.md', diffWordsFor('en'));
+
+    expect(markdown).toContain('a\\_b\\.md compared with c\\|d\\.md');
+    expect(markdown).toContain('- added: **\\*\\*fett\\*\\* \\[x\\]\\(https\\:\\/\\/evil\\.example\\)**');
+    // A line break in a passage would end the line of the report; it is a space.
+    expect(markdown).toContain('- removed: ~~\\<img src\\=x onerror\\=1\\> next~~');
+    expect(markdown.split('\n').includes('next')).toBe(false);
   });
 
   it('AT-Z03 carries the version of its shape, the passages and the similarity in the JSON', () => {

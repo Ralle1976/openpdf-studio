@@ -14,6 +14,7 @@ import type { PDFFont, RGB } from '@cantoo/pdf-lib';
 
 import type { DiffWords } from '../core/diffReportWords';
 import type { WordDiffReport, WordPassage } from '../core/wordDiff';
+import { escapeMarkdown } from './markdown';
 import { encodable } from './winAnsi';
 
 /** The page of the report: A4 portrait with a margin a printer can bind. */
@@ -25,19 +26,26 @@ const MARK_ROOM = 12;
 /** The similarity in percent, none of its decimals. */
 const percent = (similarity: number): number => Math.round(similarity * 100);
 
+/**
+ * The report as Markdown. The names of the documents and the words of every
+ * passage are escaped: what a document says is written as it says it, and no
+ * line of it becomes markup in the report.
+ */
 export function diffReportMarkdown(
   report: WordDiffReport,
   leftName: string,
   rightName: string,
   words: DiffWords,
 ): string {
-  const lines: string[] = [`# ${words.title}`, '', words.documents(leftName, rightName), '', words.similarity(percent(report.similarity))];
+  const left = escapeMarkdown(leftName);
+  const right = escapeMarkdown(rightName);
+  const lines: string[] = [`# ${words.title}`, '', words.documents(left, right), '', words.similarity(percent(report.similarity))];
   for (const page of report.pages) {
     lines.push('', `## ${words.page(page.pageIndex + 1)} — ${words.similarity(percent(page.similarity))}`, '');
     for (const passage of page.passages) {
-      if (passage.kind === 'added') lines.push(`- ${words.added}: **${passage.rightText}**`);
-      else if (passage.kind === 'removed') lines.push(`- ${words.removed}: ~~${passage.leftText}~~`);
-      else lines.push(`- ${words.changed}: ~~${passage.leftText}~~ **${passage.rightText}**`);
+      if (passage.kind === 'added') lines.push(`- ${words.added}: **${escapeMarkdown(passage.rightText)}**`);
+      else if (passage.kind === 'removed') lines.push(`- ${words.removed}: ~~${escapeMarkdown(passage.leftText)}~~`);
+      else lines.push(`- ${words.changed}: ~~${escapeMarkdown(passage.leftText)}~~ **${escapeMarkdown(passage.rightText)}**`);
     }
   }
   return `${lines.join('\n')}\n`;

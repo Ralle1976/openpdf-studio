@@ -216,7 +216,10 @@ function readFontWidths(
   if (widths) {
     const list: number[] = [];
     for (let index = 0; index < widths.size(); index += 1) {
-      list.push(widths.lookupMaybe(index, PDFNumber)?.asNumber() ?? 0);
+      const width = widths.lookupMaybe(index, PDFNumber)?.asNumber();
+      // A glyph that steps back stands where the band of its run does not reach.
+      if (width !== undefined && width < 0) throw new ContentStreamError('the /Widths array of a font carries a width below zero');
+      list.push(width ?? 0);
     }
     const firstChar = resolved.lookupMaybe(PDFName.of('FirstChar'), PDFNumber)?.asNumber() ?? 0;
     return { widths: list, firstChar, unknown: widestOf(list), tail: MEASURED_TAIL };
@@ -313,7 +316,8 @@ function widestOf(widths: readonly number[]): number {
  * 0 font the walker cannot follow - a named CMap it does not carry, a
  * descendant it does not measure, vertical writing - is refused: the
  * refusal turns the page into its picture. A CID the /W array does not
- * name is measured with the /DW of the font.
+ * name is measured with the /DW of the font. A width below zero - in the
+ * /W array or in the /DW - is refused the same way.
  */
 function type0Widths(context: PDFContext, font: PDFDict): FontWidths | null {
   const encoding = resolveOf(font, PDFName.of('Encoding'));
@@ -330,6 +334,7 @@ function type0Widths(context: PDFContext, font: PDFDict): FontWidths | null {
   const wArray = descendant.lookupMaybe(PDFName.of('W'), PDFArray);
   const widths = wArray ? readWidths(context, wArray) : new Map<number, number>();
   const defaultWidth = descendant.lookupMaybe(PDFName.of('DW'), PDFNumber)?.asNumber() ?? 1000;
+  if (defaultWidth < 0) throw new ContentStreamError('the /DW of a font is below zero');
   return {
     widths: null,
     firstChar: 0,

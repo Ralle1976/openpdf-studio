@@ -18,8 +18,10 @@
  * put there.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright';
 import { build } from 'vite';
@@ -160,6 +162,49 @@ export function assertAssetCacheHeaders(headers) {
   }
 }
 
+/** Where the tree keeps the files of the OCR, which the build copies as they are. */
+const OCR_ASSETS = fileURLToPath(new URL('../public/ocr', import.meta.url));
+
+/**
+ * The files of the OCR engine and of its languages, named as the page asks
+ * for them. Their names carry no hash, so a new build changes them under the
+ * same name. A notice among them is documentation, not a file the page asks for.
+ */
+export async function ocrAssetsOf(root = OCR_ASSETS) {
+  const entries = await readdir(root, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isFile() && !entry.name.endsWith('.md'))
+    .map((entry) => `ocr/${relative(root, join(entry.parentPath, entry.name)).split(sep).join('/')}`)
+    .sort();
+}
+
+/**
+ * Asserts that a file whose name carries no hash is held to a day of caching
+ * at most, and never as immutable: a browser that kept it for longer would
+ * run an engine of an older build against the page of a newer one.
+ */
+export function assertRevalidatedCacheHeaders(name, headers) {
+  const cache = (getHeader(headers, 'cache-control') ?? '').trim().toLowerCase();
+  if (cache.includes('immutable')) {
+    throw new Error(`${name} answered "${cache}". A file whose name carries no hash is never immutable.`);
+  }
+  const maxAge = Number(cache.match(/max-age="?(\d+)"?/)?.[1] ?? NaN);
+  const dayAtMost = cache.includes('no-cache') || cache.includes('no-store') || maxAge <= 86_400;
+  if (!dayAtMost) {
+    throw new Error(`${name} answered "${cache || 'none'}". The document lets it be cached for a day at most.`);
+  }
+}
+
+/**
+ * Asserts that the Server header names no version: a version tells a reader which flaws to try.
+ */
+export function assertNoServerVersion(headers) {
+  const server = (getHeader(headers, 'server') ?? '').trim();
+  if (/\d+\.\d+/.test(server)) {
+    throw new Error(`Server header names a version: "${server}".`);
+  }
+}
+
 /**
  * Asserts that an HTTP request to the target host redirects to HTTPS.
  */
@@ -222,6 +267,7 @@ async function main() {
   await report.check('root page carries HSTS, nosniff, referrer, clickjacking CSP and HTML cache headers', async () => {
     if (!rootHeaders) throw new Error('no root response headers captured.');
     assertPageSecurityHeaders(rootHeaders, isHttps);
+    assertNoServerVersion(rootHeaders);
   });
 
   if (isHttps) {
@@ -242,6 +288,14 @@ async function main() {
     const response = await fetch(new URL('ocr/engine/worker.min.js', address), { method: 'HEAD' });
     if (!response.ok) throw new Error(`ocr/engine/worker.min.js answered ${response.status}.`);
     assertWorkerSecurityHeaders(response.headers, 'ocr/engine/worker.min.js');
+  });
+
+  await report.check('the files of the OCR engine and of its languages are cached for a day at most', async () => {
+    for (const name of await ocrAssetsOf()) {
+      const response = await fetch(new URL(name, address), { method: 'HEAD' });
+      if (!response.ok) throw new Error(`${name} answered ${response.status}.`);
+      assertRevalidatedCacheHeaders(name, response.headers);
+    }
   });
 
   await report.check('PDF reader worker script carries strict worker CSP and nosniff', async () => {

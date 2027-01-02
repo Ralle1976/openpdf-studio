@@ -223,4 +223,17 @@ describe('the CMap of a composite font', () => {
     // A range that ends before it begins.
     expect(() => readWidths(context, context.obj([5, 3, 100]))).toThrow(ContentStreamError);
   });
+
+  it('AT-T80 refuses a width below zero in either form, and measures a width of zero as the width it is', async () => {
+    const doc = await PDFDocument.create();
+    const context = doc.context;
+
+    // A glyph that steps back stands where the band of its run does not reach; the font is refused.
+    expect(() => readWidths(context, context.obj([1, [1000, -1000]]))).toThrow('below zero');
+    expect(() => readWidths(context, context.obj([1, 3, -1000]))).toThrow('below zero');
+
+    // A glyph that steps nowhere stays within the band of its run: its width is measured as zero.
+    expect(readWidths(context, context.obj([1, [1000, 0, 500]])).get(2)).toBe(0);
+    expect(readWidths(context, context.obj([1, 3, 0])).get(2)).toBe(0);
+  });
 });

@@ -28,6 +28,12 @@ export declare function assertWorkerSecurityHeaders(
   label: string,
 ): void;
 export declare function assertAssetCacheHeaders(headers: Headers | Record<string, string>): void;
+export declare function ocrAssetsOf(root?: string): Promise<string[]>;
+export declare function assertRevalidatedCacheHeaders(
+  name: string,
+  headers: Headers | Record<string, string>,
+): void;
+export declare function assertNoServerVersion(headers: Headers | Record<string, string>): void;
 export declare function assertHttpToHttpsRedirect(
   status: number,
   location: string | null,
