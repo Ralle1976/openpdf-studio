@@ -51,7 +51,7 @@ import { redactPage, cutPageText } from './redactPage';
 import type { CutPage } from './redactPage';
 import { cutRedactedText } from './redact';
 import { drawTextEdits, embedEditFonts } from './textEdits';
-import { leadToPagesOfFile, sweepUnreachable } from './sweep';
+import { foreignForms, leadToPagesOfFile, sweepUnreachable } from './sweep';
 import { pruneUnusedResources } from './pruneResources';
 import { dedupeIdenticalStreams } from './dedupeStreams';
 import { sanitizeDocument } from './sanitize';
@@ -637,6 +637,12 @@ export async function exportPdf(
   // of a page that was not exported must not be readable out of it.
   await maybeYield();
   sweepUnreachable(output);
+  // A second form in the file is the form of the source, with every field of
+  // every page and its value. The export wrote the one form the file has;
+  // what came in beside it behind another link is not written.
+  if (foreignForms(output) > 0) {
+    throw new PdfError('unsupported', 'The export carries a second form beside its own, so no file was written.');
+  }
   const hiddenAnnotations = hiddenAnnotationsOf(output);
   const askedHiddenStrip = Boolean(
     options.stripHiddenAnnotations ||

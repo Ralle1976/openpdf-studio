@@ -11,7 +11,8 @@
 import { PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 
-import { IDENTITY_H, cidOf, codesOf, readCMap, readWidths } from '../../src/pdf/cmap';
+import { IDENTITY_H, cidOf, codesOf, readCMap } from '../../src/pdf/cmap';
+import { readWidths } from '../../src/pdf/cidWidths';
 import { ContentStreamError } from '../../src/pdf/contentSyntax';
 
 /** A CMap body, written as a stream the document carries. */
@@ -222,5 +223,68 @@ describe('the CMap of a composite font', () => {
     expect(() => readWidths(context, context.obj([2, 1]))).toThrow(ContentStreamError);
     // A range that ends before it begins.
     expect(() => readWidths(context, context.obj([5, 3, 100]))).toThrow(ContentStreamError);
+  });
+});
+
+describe('a CMap stream the reader must not read forever (#161)', () => {
+  const stray = (body: string, sign: string): string => `${body}\n${sign}`;
+
+  it('AT-X107 reads the literal string every honest CMap carries, and maps its codes', async () => {
+    const doc = await PDFDocument.create();
+    // The system info of the CMap is a literal string in the stream: the
+    // reader used to stand on its bracket for good.
+    const body = rangedCmap().replace('begincmap', 'begincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> def');
+
+    const map = readCMap(doc.context, cmapStream(doc, body));
+
+    expect(cidOf(map, 3)).toBe(102);
+    expect(cidOf(map, 6)).toBe(0);
+  });
+
+  it('AT-X107 reads a code written as a literal string', async () => {
+    const doc = await PDFDocument.create();
+    const body = wrapped(['1 begincodespacerange', '(\\000\\000) (\\377\\377)', 'endcodespacerange', '1 begincidrange', '(\\000\\001) (\\000\\005) 100', 'endcidrange'].join('\n'));
+
+    const map = readCMap(doc.context, cmapStream(doc, body));
+
+    expect(cidOf(map, 2)).toBe(101);
+  });
+
+  it('AT-X107 refuses a bracket that opens a string the stream never closes', async () => {
+    const doc = await PDFDocument.create();
+    expect(() => readCMap(doc.context, cmapStream(doc, stray(rangedCmap(), '(')))).toThrow(ContentStreamError);
+  });
+
+  it('AT-X107 refuses a closing bracket that stands alone, by its byte', async () => {
+    const doc = await PDFDocument.create();
+    const body = stray(rangedCmap(), ')');
+    expect(() => readCMap(doc.context, cmapStream(doc, body))).toThrow(`a stray delimiter stands at byte ${body.length - 1} of the CMap`);
+  });
+
+  it('AT-X107 refuses a closing angle bracket that stands alone, by its byte', async () => {
+    const doc = await PDFDocument.create();
+    const body = stray(rangedCmap(), '>');
+    expect(() => readCMap(doc.context, cmapStream(doc, body))).toThrow(`a stray delimiter stands at byte ${body.length - 1} of the CMap`);
+  });
+
+  it('AT-X108 refuses a CMap of more pieces than the reader walks through, before it walks to the end', async () => {
+    const doc = await PDFDocument.create();
+    const body = wrapped(['200000 begincidchar', ...Array.from({ length: 100_000 }, (_, index) => `<${(index + 1).toString(16).padStart(4, '0')}> 1`), 'endcidchar'].join('\n'));
+
+    expect(() => readCMap(doc.context, cmapStream(doc, body))).toThrow('the CMap holds more pieces than the reader walks through');
+  });
+
+  it('AT-X108 refuses a CMap stream that decodes past the byte cap, without decoding it whole', async () => {
+    const doc = await PDFDocument.create();
+    const bomb = doc.context.flateStream(new TextEncoder().encode('/Registry (Adobe) def\n'.repeat(200_000)));
+
+    expect(() => readCMap(doc.context, bomb)).toThrow('a CMap stream is longer than the reader decodes');
+  });
+
+  it('AT-X108 refuses a CMap stream no filter of the reader decodes, as a refusal and not as a filter error', async () => {
+    const doc = await PDFDocument.create();
+    const broken = PDFRawStream.of(doc.context.obj({ Filter: PDFName.of('FlateDecode') }), new TextEncoder().encode('not one byte of flate'));
+
+    expect(() => readCMap(doc.context, broken)).toThrow(ContentStreamError);
   });
 });

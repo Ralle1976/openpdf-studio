@@ -76,15 +76,30 @@ describe('the byte range of a signature', () => {
     expect(spansOf([], 60)).toBeNull();
   });
 
-  it('leaves the hole between the first two parts out of the bytes outside the range', () => {
-    const outside = outsideOf(
-      [
-        { start: 0, length: 10 },
-        { start: 20, length: 30 },
-      ],
-      60,
-    );
-    expect(outside).toEqual([{ start: 50, length: 10 }]);
+  it('leaves every byte of the hole between the first two parts outside the range, where no place is exempt', () => {
+    const parts = [
+      { start: 0, length: 10 },
+      { start: 20, length: 30 },
+    ];
+    expect(outsideOf(parts, 60, null)).toEqual([
+      { start: 10, length: 10 },
+      { start: 50, length: 10 },
+    ]);
+  });
+
+  it('leaves only the exempt place out of the hole, and names the rest of the hole outside', () => {
+    const parts = [
+      { start: 0, length: 10 },
+      { start: 20, length: 30 },
+    ];
+    // The hole is the place of the signature, whole.
+    expect(outsideOf(parts, 60, { start: 10, length: 10 })).toEqual([{ start: 50, length: 10 }]);
+    // The hole is wider than the place of the signature, on both sides of it.
+    expect(outsideOf(parts, 60, { start: 13, length: 4 })).toEqual([
+      { start: 10, length: 3 },
+      { start: 17, length: 3 },
+      { start: 50, length: 10 },
+    ]);
   });
 
   it('names the first later signature that holds and covers the bytes outside the range', () => {
@@ -92,12 +107,24 @@ describe('the byte range of a signature', () => {
       { start: 0, length: 10 },
       { start: 20, length: 40 },
     ];
+    const own = { start: 10, length: 10 };
     const appended: Span[] = [{ start: 50, length: 10 }];
     // The place of the later signature lies among the appended bytes: it seals them all the same.
-    expect(sealingOf([{ spans: whole, holds: true }], appended)).toBe(0);
-    expect(sealingOf([{ spans: whole, holds: false }, { spans: whole, holds: true }], appended)).toBe(1);
-    expect(sealingOf([{ spans: whole, holds: false }], appended)).toBeNull();
-    expect(sealingOf([{ spans: whole, holds: true }], [])).toBeNull();
+    expect(sealingOf([{ spans: whole, exempt: own, holds: true }], appended)).toBe(0);
+    expect(
+      sealingOf(
+        [
+          { spans: whole, exempt: own, holds: false },
+          { spans: whole, exempt: own, holds: true },
+        ],
+        appended,
+      ),
+    ).toBe(1);
+    expect(sealingOf([{ spans: whole, exempt: own, holds: false }], appended)).toBeNull();
+    expect(sealingOf([{ spans: whole, exempt: own, holds: true }], [])).toBeNull();
+    // A signature seals the bytes of its own place only where the file names it as its place.
+    expect(sealingOf([{ spans: whole, exempt: null, holds: true }], [own])).toBeNull();
+    expect(sealingOf([{ spans: whole, exempt: own, holds: true }], [own])).toBe(0);
   });
 });
 

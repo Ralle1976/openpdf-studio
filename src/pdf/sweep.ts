@@ -48,6 +48,53 @@ export function dropPagePointers(context: PDFContext, page: PDFPageLeaf): void {
   });
 }
 
+const FIELDS = PDFName.of('Fields');
+const PARENT = PDFName.of('Parent');
+const WIDGET = PDFName.of('Widget');
+
+/**
+ * Takes the chain of its field off the widgets a page brought along from its
+ * document.
+ *
+ * A widget names the field it belongs to in `/Parent`, and the field names
+ * its parent, up to a copy of the AcroForm of the source: with every field of
+ * the source - on the pages that were not exported too - and every value. A
+ * button or a signature widget stays on the page for its look alone, and
+ * nothing on the page reads the chain, so it goes before the sweep.
+ *
+ * Only widgets lose the entry. A popup names its note in `/Parent`, and that
+ * link is the note's own.
+ */
+export function dropFieldChains(context: PDFContext, page: PDFPageLeaf): void {
+  walk(context, page.Annots(), (object) => {
+    if (object instanceof PDFDict && object.get(SUBTYPE) === WIDGET) object.delete(PARENT);
+  });
+}
+
+/**
+ * How many forms the file carries beside the one its catalog names: every
+ * dictionary with `/Fields` that the trailer leads to, the dictionary of a
+ * stream included.
+ *
+ * Called after the sweep, before the file is written. The export takes the
+ * chain off every widget it keeps; what still stands here came in behind
+ * another link, and it is the form of the source - every field of it, with
+ * every value.
+ */
+export function foreignForms(doc: PDFDocument): number {
+  const { context } = doc;
+  const own = doc.catalog.getAcroForm()?.dict;
+  const { Root, Info, Encrypt, ID } = context.trailerInfo;
+  let found = 0;
+  // The four entries pdf-lib writes into the trailer.
+  for (const start of [Root, Info, Encrypt, ID]) {
+    walk(context, start, (object) => {
+      if (object instanceof PDFDict && object !== own && object.has(FIELDS)) found += 1;
+    });
+  }
+  return found;
+}
+
 /**
  * Leads every page the file names to a page the file carries.
  *

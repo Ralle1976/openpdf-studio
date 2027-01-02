@@ -134,7 +134,12 @@ export function DocumentPanels({
         />
       </InspectorGroup>
 
-      <FormCheckPanel fields={doc.formFields} form={form} onLocateField={onLocateField} />
+      <FormCheckPanel
+        fields={doc.formFields}
+        form={form}
+        unread={doc.formUnread}
+        onLocateField={onLocateField}
+      />
       <SignaturesPanel doc={doc} onLocateField={onLocateField} />
 
       <InspectorGroup label="Bookmarks">

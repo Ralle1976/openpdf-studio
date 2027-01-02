@@ -29,6 +29,10 @@ export const germanRules: Record<string, string> = {
     'Die Rechnung ergibt bei jedem Lauf einen anderen Wert. Das Feld behält seinen Wert.',
   'This field calculates in a circle with {names}.': 'Dieses Feld rechnet im Kreis mit {names}.',
   'Every field of the form is valid.': 'Alle Felder des Formulars sind in Ordnung.',
+  'One field of the form was not read: the form names it in a shape the workbench does not read. It stays as the file draws it.':
+    'Ein Feld des Formulars wurde nicht gelesen: Das Formular nennt es in einer Gestalt, die die Workbench nicht liest. Es bleibt, wie die Datei es zeichnet.',
+  '{n} fields of the form were not read: the form holds more than the workbench reads, or names them in a shape it does not read. They stay as the file draws them.':
+    '{n} Felder des Formulars wurden nicht gelesen: Das Formular hält mehr, als die Workbench liest, oder nennt sie in einer Gestalt, die sie nicht liest. Sie bleiben, wie die Datei sie zeichnet.',
   'Calculated by the form and not to be typed into: {names}.':
     'Vom Formular berechnet und nicht einzugeben: {names}.',
   Locate: 'Zeigen',
@@ -45,6 +49,7 @@ export const germanRules: Record<string, string> = {
   'a chain of operators is longer than {limit}': 'Eine Kette von Operatoren ist länger als {limit}',
   'a chain of members is longer than {limit}': 'Eine Kette von Mitgliedern ist länger als {limit}',
   'the script is longer than {limit} signs': 'Das Skript ist länger als {limit} Zeichen',
+  'the scripts of the form are longer than {limit} signs': 'Die Skripte des Formulars sind länger als {limit} Zeichen',
   'a string grew past {limit} signs': 'Eine Zeichenkette ist über {limit} Zeichen gewachsen',
   'an array of {count} places is too long': 'Ein Array von {count} Plätzen ist zu lang',
   'an array of {count} places is longer than {limit}': 'Ein Array von {count} Plätzen ist länger als {limit}',

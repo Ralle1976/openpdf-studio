@@ -1,5 +1,5 @@
 /**
- * The CMap of a composite font, and the widths of its CIDs.
+ * The CMap of a composite font.
  *
  * A Type 0 font draws its words with CIDs: the bytes of a string name a
  * glyph through the CMap the font names in /Encoding, and the width of the
@@ -13,27 +13,18 @@
  * the Adobe CMap set among them - is refused, as is vertical writing: a
  * width the walker cannot measure is a band it cannot draw, and a guessed
  * band can leave words standing under a black box.
+ *
+ * The words of a stream are read by ./cmapParse, the widths of the descendant
+ * font by ./cidWidths.
  */
-import {
-  PDFArray,
-  PDFDict,
-  PDFName,
-  PDFNumber,
-  PDFRawStream,
-  PDFRef,
-  PDFStream,
-  decodePDFRawStream,
-} from '@cantoo/pdf-lib';
-import type { PDFContext, PDFObject } from '@cantoo/pdf-lib';
+import { PDFName, PDFStream } from '@cantoo/pdf-lib';
+import type { PDFContext, PDFDict, PDFObject } from '@cantoo/pdf-lib';
 
-import { ContentStreamError, readHexString, readKeyword, readName, readNumber, skipInsignificant } from './contentSyntax';
-import type { Token } from './contentSyntax';
+import { ContentStreamError } from './contentSyntax';
+import { bytesOf, collectCMap, resolveOf } from './cmapParse';
 
 /** How deep the chain of a UseCMap is followed before the CMap is refused. */
 const MAX_USE_CMAP_DEPTH = 5;
-
-/** The highest CID the format names. */
-const MAX_CID = 0xffff;
 
 /** One codespace of a CMap: the codes it names, and how many bytes they take. */
 export interface Codespace {
@@ -46,7 +37,7 @@ export interface Codespace {
 }
 
 /** One range of codes that stands for CIDs in a row. */
-interface CidRange {
+export interface CidRange {
   low: number;
   high: number;
   /** The CID the first code of the range names. */
@@ -150,10 +141,10 @@ export function readCMap(context: PDFContext, encoding: PDFObject, depth = 0): C
   if (!(encoding instanceof PDFStream)) {
     throw new ContentStreamError('the Encoding of a Type 0 font is neither a name nor a stream');
   }
-  const own = collectCMap(tokenize(bytesOf(encoding)));
+  const own = collectCMap(bytesOf(encoding));
   const inherited = useCMapOf(encoding.dict);
   if (!inherited) return finish(own.map, null);
-  const parent = readCMap(context, resolve(context, inherited), depth + 1);
+  const parent = readCMap(context, resolveOf(context, inherited), depth + 1);
   return finish(own.map, parent);
 }
 
@@ -186,80 +177,6 @@ function finish(own: CMap, parent: CMap | null): CMap {
   return map;
 }
 
-/** What the tokens of one CMap stream describe. */
-interface CollectedCMap {
-  map: CMap;
-  /** Whether the stream names its writing mode itself. */
-  wmodeDefined: boolean;
-}
-
-/** Reads the tokens of one CMap stream into its codespaces and its mappings. */
-function collectCMap(tokens: Token[]): CollectedCMap {
-  const spaces: Codespace[] = [];
-  const ranges: CidRange[] = [];
-  const chars = new Map<number, number>();
-  let identity = false;
-  let wmode: 0 | 1 = 0;
-  let wmodeDefined = false;
-  let at = 0;
-  while (at < tokens.length) {
-    const token = tokens[at]!;
-    const word = token.kind === 'keyword' ? token.name : undefined;
-    if (word === 'begincodespacerange') {
-      at = readBlock(tokens, at + 1, 'endcodespacerange', 2, (line) => {
-        const [low, high] = line;
-        if (low?.kind !== 'string' || high?.kind !== 'string') {
-          throw new ContentStreamError('a codespace range is not two strings');
-        }
-        spaces.push({
-          low: codeOfBytes(low.bytes!),
-          high: codeOfBytes(high.bytes!),
-          bytes: Math.max(low.bytes!.length, high.bytes!.length),
-        });
-      });
-    } else if (word === 'begincidrange') {
-      at = readBlock(tokens, at + 1, 'endcidrange', 3, (line) => {
-        const [low, high, base] = line;
-        if (low?.kind !== 'string' || high?.kind !== 'string' || base?.kind !== 'number') {
-          throw new ContentStreamError('a CID range is not two strings and a number');
-        }
-        ranges.push({
-          low: codeOfBytes(low.bytes!),
-          high: codeOfBytes(high.bytes!),
-          base: base.number ?? 0,
-        });
-      });
-    } else if (word === 'begincidchar') {
-      at = readBlock(tokens, at + 1, 'endcidchar', 2, (line) => {
-        const [code, cid] = line;
-        if (code?.kind !== 'string' || cid?.kind !== 'number') {
-          throw new ContentStreamError('a CID character is not a string and a number');
-        }
-        chars.set(codeOfBytes(code.bytes!), cid.number ?? 0);
-      });
-    } else if (token.kind === 'name' && token.name === 'WMode' && tokens[at + 1]?.kind === 'number') {
-      wmode = tokens[at + 1]!.number === 1 ? 1 : 0;
-      wmodeDefined = true;
-      at += 2;
-    } else if (word === 'usecmap') {
-      const named = tokens[at - 1];
-      if (named?.kind !== 'name') {
-        throw new ContentStreamError('a usecmap stands without the name of a CMap');
-      }
-      if (named.name === 'Identity-H') {
-        identity = true;
-      } else {
-        throw new ContentStreamError(`the CMap /${named.name} is not carried by the walker`);
-      }
-      at += 1;
-    } else {
-      at += 1;
-    }
-  }
-  const map: CMap = { spaces, ranges, chars, identity, wmode };
-  return { map, wmodeDefined };
-}
-
 /**
  * The UseCMap a CMap stream names in its dictionary.
  *
@@ -268,164 +185,4 @@ function collectCMap(tokens: Token[]): CollectedCMap {
  */
 function useCMapOf(dict: PDFDict): PDFObject | null {
   return dict.get(PDFName.of('UseCMap')) ?? null;
-}
-
-/**
- * The bytes of a CMap stream, decoded.
- *
- * A stream that names a file of its own (/F) is not read: its bytes are not
- * the ones the file carries in the open.
- */
-function bytesOf(stream: PDFStream): Uint8Array {
-  if (stream.dict.has(PDFName.of('F'))) {
-    throw new ContentStreamError('a CMap stream is read from a file of its own');
-  }
-  if (stream instanceof PDFRawStream) {
-    return decodePDFRawStream(stream).decode();
-  }
-  return stream.getContents();
-}
-
-/**
- * Walks the tokens of a `begin...`/`end...` block and hands each line of it
- * to the reader; returns the place after the block.
- *
- * A line is as many tokens as its entries take: two for a codespace or a
- * CID character, three for a CID range. The words `dup` and `def` of the
- * CMap dialect carry no entry of their own and are walked past, so a block
- * that writes them between its lines is read like one that writes none.
- */
-function readBlock(
-  tokens: Token[],
-  from: number,
-  end: string,
-  arity: number,
-  read: (line: Token[]) => void,
-): number {
-  let at = from;
-  let line: Token[] = [];
-  while (at < tokens.length) {
-    const token = tokens[at]!;
-    if (token.kind === 'keyword' && token.name === end) {
-      if (line.length !== 0) {
-        throw new ContentStreamError(`a line of a CMap block runs past its "${end}"`);
-      }
-      return at + 1;
-    }
-    at += 1;
-    if (token.kind === 'keyword' && (token.name === 'dup' || token.name === 'def')) continue;
-    line.push(token);
-    if (line.length === arity) {
-      read(line);
-      line = [];
-    }
-  }
-  throw new ContentStreamError(`a block of the CMap runs past its "${end}"`);
-}
-
-/** The bytes of a hex string of a CMap, read as one big-endian code. */
-function codeOfBytes(bytes: Uint8Array): number {
-  if (bytes.length < 1 || bytes.length > 4) {
-    throw new ContentStreamError('a code of a CMap is longer than four bytes');
-  }
-  let code = 0;
-  for (const byte of bytes) code = (code << 8) | byte;
-  return code;
-}
-
-/** Reads the bytes of a CMap into tokens the way a content stream is read. */
-function tokenize(bytes: Uint8Array): Token[] {
-  const tokens: Token[] = [];
-  let at = skipInsignificant(bytes, 0);
-  while (at < bytes.length) {
-    const byte = bytes[at]!;
-    if (byte === 60 && bytes[at + 1] === 60) {
-      // The brackets of a dictionary in a CMap carry nothing the walker
-      // reads from its tokens; the names inside stand on their own.
-      at = skipInsignificant(bytes, at + 2);
-      continue;
-    }
-    if (byte === 62 && bytes[at + 1] === 62) {
-      at = skipInsignificant(bytes, at + 2);
-      continue;
-    }
-    const read = byte === 60 ? readHexString : byte === 47 ? readName : null;
-    if (read) {
-      tokens.push(read(bytes, at));
-      at = skipInsignificant(bytes, tokens.at(-1)!.end);
-      continue;
-    }
-    if (
-      (byte >= 48 && byte <= 57) ||
-      byte === 43 ||
-      byte === 45 ||
-      byte === 46
-    ) {
-      tokens.push(readNumber(bytes, at));
-    } else if (byte === 91 || byte === 93 || byte === 123 || byte === 125) {
-      // The brackets of an array or a procedure carry entries on their own.
-      at = skipInsignificant(bytes, at + 1);
-      continue;
-    } else {
-      tokens.push(readKeyword(bytes, at));
-    }
-    at = skipInsignificant(bytes, tokens.at(-1)!.end);
-  }
-  return tokens;
-}
-
-/**
- * The widths of the CIDs of a descendant font, read out of its /W array.
- *
- * The array carries its widths in two forms: a code and an array of widths
- * for the codes from there on, and two codes with one width for the codes
- * between them. A width the array does not name is a width the /DW of the
- * font takes; that default is the promise of the file, not a guess.
- *
- * Throws a ContentStreamError for a /W the walker cannot read.
- */
-export function readWidths(context: PDFContext, array: PDFArray): Map<number, number> {
-  const widths = new Map<number, number>();
-  let at = 0;
-  while (at < array.size()) {
-    const first = resolve(context, array.get(at));
-    if (!(first instanceof PDFNumber)) {
-      throw new ContentStreamError('the /W array of a font starts with no code');
-    }
-    const code = first.asNumber();
-    if (!Number.isInteger(code) || code < 0 || code > MAX_CID) {
-      throw new ContentStreamError(`the /W array names the code ${code} no font has`);
-    }
-    const next = resolve(context, array.get(at + 1));
-    if (next instanceof PDFArray) {
-      for (let index = 0; index < next.size(); index += 1) {
-        const width = next.lookupMaybe(index, PDFNumber)?.asNumber();
-        if (width === undefined || !Number.isFinite(width)) {
-          throw new ContentStreamError('the /W array carries a width that is no number');
-        }
-        widths.set(code + index, width);
-      }
-      at += 2;
-      continue;
-    }
-    // The other form is two codes with one width for the codes between them:
-    // the second code stands where the array would carry the widths of a run.
-    const last = next;
-    const width = resolve(context, array.get(at + 2));
-    if (!(last instanceof PDFNumber) || !(width instanceof PDFNumber)) {
-      throw new ContentStreamError('the /W array carries a range that is not two codes and a width');
-    }
-    const end = last.asNumber();
-    if (!Number.isInteger(end) || end < code || end > MAX_CID) {
-      throw new ContentStreamError(`the /W array carries a range that ends before it begins`);
-    }
-    for (let run = code; run <= end; run += 1) widths.set(run, width.asNumber());
-    at += 3;
-  }
-  return widths;
-}
-
-/** An entry of a dict or an array, read through the reference it may stand at. */
-function resolve(context: PDFContext, object: PDFObject): PDFObject {
-  return object instanceof PDFRef ? context.lookup(object) ?? object : object;
 }

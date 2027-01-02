@@ -87,11 +87,13 @@ function documentLosses(document: PDFDocument): ExportLoss[] {
  * signature that was signed does not hold for a file that was written again.
  * A radio group is written, so it is named only when its choice is lost: no
  * widget of the group stands on a page the export keeps, or the choice of the
- * field is a word no kept widget speaks.
+ * field is a word no kept widget speaks. A field the reader did not read is
+ * not written again: it stays on its page the way the file drew it.
  */
 function formLosses(form: FormSource | null, seen: PagesOfDoc): ExportLoss[] {
   if (!form) return [];
   const losses: ExportLoss[] = [];
+  if (form.unread > 0) losses.push('fields-not-read');
 
   for (const field of form.fields) {
     const pages = field.widgets.map((widget) => widget.pageIndex);

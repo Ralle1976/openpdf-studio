@@ -41,6 +41,13 @@ describe('what an export says it left behind', () => {
     );
   });
 
+  it('AT-J09 names the fields of a form the reader did not read, before a value that stayed fillable', () => {
+    expect(exportLossMessage(['fields-not-read', 'fields-not-flattened'])).toBe(
+      'Fields of a form were not read: the export carries them as the file drew them, not as fields. ' +
+        'A value of the form could not be baked into its page and stays fillable: the reader draws it.',
+    );
+  });
+
   it('AT-U139 can name every kind, and names each kind once', () => {
     expect(new Set(EXPORT_LOSSES).size).toBe(EXPORT_LOSSES.length);
     for (const kind of EXPORT_LOSSES) {

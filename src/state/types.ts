@@ -146,6 +146,8 @@ export interface DocumentState {
   active: number;
   /** The fields of the interactive form, empty when the document has none. */
   formFields: FormField[];
+  /** How many fields of the form the reader did not read; they are said by their count and never worked with. */
+  formUnread: number;
   /** The values the user entered, keyed by the name of the field. */
   formValues: FormValues;
   /** Custom tab order of editable form fields (field names in sequence). */

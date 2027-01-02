@@ -228,7 +228,7 @@ describe('sandbox resilience: ReDoS, document budgets, wall-clock deadline and o
     expect(resolved.calculated.size).toBeLessThan(fields.length);
   });
 
-  it('does not cache a timed-out form resolution so a transient stall recovers on retry (#52)', () => {
+  it('AT-J10 keeps a resolution that ran out of time, and runs again when the user changes a value', () => {
     const fields = [calculating('sum', 'event.value = 21 + 21;')];
     const values = {};
 
@@ -246,18 +246,38 @@ describe('sandbox resilience: ReDoS, document budgets, wall-clock deadline and o
       expect(timedOut.issues).toHaveLength(1);
       expect(timedOut.issues[0]!.kind).toBe('not run');
       expect(timedOut.issues[0]!.detail).toContain(`${FORM_TIME_BUDGET_MS} ms`);
+      const asked = calls;
 
-      // Retry with the exact same references once the clock is steady: must recompute and succeed.
-      const recovered = resolveForm(fields, values);
+      // The page and the panel ask for the same values on every render: the
+      // kept answer comes back, and the clock is not asked again.
+      expect(resolveForm(fields, values)).toBe(timedOut);
+      expect(calls).toBe(asked);
+
+      // A value changed by hand is a new run, and the clock has come to rest by then.
+      const changed = {};
+      const recovered = resolveForm(fields, changed);
       expect(recovered.issues).toEqual([]);
       expect(recovered.values.sum).toBe('42');
-      expect(recovered).not.toBe(timedOut);
-
-      // Successful non-timed-out result IS cached normally.
-      expect(resolveForm(fields, values)).toBe(recovered);
+      expect(resolveForm(fields, changed)).toBe(recovered);
     } finally {
       nowSpy.mockRestore();
     }
+  });
+
+  it('AT-J10 pays a calculation that runs out of time once, however many renders ask for it', () => {
+    // Every round parses a string of 640,000 signs as a number, and never ends.
+    const hostile = `var s = "${'1'.repeat(40_000)}";s = s + s;s = s + s;s = s + s;s = s + s;for (;;) { parseInt(s); }`;
+    const fields = [calculating('stuck', hostile)];
+    const values = {};
+
+    const start = performance.now();
+    resolveForm(fields, values);
+    resolveForm(fields, values);
+    resolveForm(fields, values);
+    const elapsed = performance.now() - start;
+
+    // Three renders, one wait: with every render paying, the three would take three times the budget.
+    expect(elapsed).toBeLessThan(2 * FORM_TIME_BUDGET_MS);
   });
 
   it('caps issue details from huge alerts and failed member lookups (#52)', () => {

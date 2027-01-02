@@ -16,7 +16,8 @@ import type { ScriptProgram } from './formScriptAst';
 import { MAX_ISSUE_DETAIL_LENGTH, say, ScriptError, truncateText } from './formScriptLex';
 import type { ScriptReason } from './formScriptLex';
 import { orderOf } from './formOrder';
-import { parseScript } from './formScriptParse';
+import { parseForm } from './formParse';
+import type { FormParsed, Rule } from './formParse';
 import { checkBudget, createScriptBudget, runScript } from './formScriptRun';
 import type { ScriptBudget } from './formScriptRun';
 import { toText } from './formScriptValues';
@@ -66,21 +67,8 @@ export interface ResolvedForm {
   readonly hasRules: boolean;
 }
 
-interface Rule {
-  readonly field: FormField;
-  readonly program: ScriptProgram;
-  readonly format?: ScriptProgram;
-}
-
-interface Validation {
-  readonly field: FormField;
-  readonly program: ScriptProgram;
-}
-
-interface Parsed {
-  readonly rules: readonly Rule[];
-  readonly validations: readonly Validation[];
-  /** The fields whose script the sandbox refuses; their value is never calculated here. */
+interface Parsed extends FormParsed {
+  /** The fields whose script does not run; their value is never calculated here. */
   readonly stopped: readonly FormIssue[];
 }
 
@@ -108,7 +96,13 @@ export function resolveForm(
 
   let parsed = parsedOf.get(fields);
   if (!parsed) {
-    parsed = parseFields(fields);
+    const stopped: FormIssue[] = [];
+    parsed = {
+      ...parseForm(fields, (field, reason) => {
+        stopped.push({ field: field.name, kind: 'not run', detail: say(reason), reason });
+      }),
+      stopped,
+    };
     parsedOf.set(fields, parsed);
   }
   const budget =
@@ -119,8 +113,10 @@ export function resolveForm(
       options?.now,
     );
   const result = resolve(fields, parsed, values, budget);
-  // Skip caching a wall-clock timeout so a transient stall recovers on the next call.
-  if (!options && !budget.timedOut) {
+  // A resolution that ran out of time is kept like any other: the page and the
+  // panel ask for the same values on every render, and each would pay the wait
+  // again. The user asks for a new run by changing a value; a render never does.
+  if (!options) {
     let byValues = resolvedBy.get(fields);
     if (!byValues) {
       byValues = new WeakMap();
@@ -139,37 +135,6 @@ export function typedChange(
   return (name, value) => {
     if (!form.calculated.has(name)) onChange(name, value);
   };
-}
-
-function parseFields(fields: readonly FormField[]): Parsed {
-  const rules: Rule[] = [];
-  const validations: Validation[] = [];
-  const stopped: FormIssue[] = [];
-  for (const field of fields) {
-    const scripts = field.script;
-    if (!scripts) continue;
-    const calculate = parseOrStop(scripts.calculate, field, stopped);
-    if (calculate) {
-      rules.push({ field, program: calculate, format: parseOrStop(scripts.format, field, stopped) });
-    } else if (!field.readOnly) {
-      // A calculated field is not typed into, so its value is not validated.
-      const validate = parseOrStop(scripts.validate, field, stopped);
-      if (validate) validations.push({ field, program: validate });
-    }
-  }
-  return { rules, validations, stopped };
-}
-
-/** A parsed script; one the sandbox refuses is named and counts as absent. */
-function parseOrStop(script: string | undefined, field: FormField, stopped: FormIssue[]): ScriptProgram | undefined {
-  if (script === undefined) return undefined;
-  try {
-    return parseScript(script);
-  } catch (error) {
-    const reason = reasonOf(error);
-    stopped.push({ field: field.name, kind: 'not run', detail: say(reason), reason });
-    return undefined;
-  }
 }
 
 interface Pass {

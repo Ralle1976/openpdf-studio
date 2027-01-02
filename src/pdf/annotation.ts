@@ -14,7 +14,7 @@ import type { PageBox } from '../core/frame';
 import type { PdfAConformanceTarget } from '../core/pdfa';
 import type { Markup, MarkupKind, Quad, Rect } from '../core/types';
 import { removeUnsafeActions } from './actions';
-import { dropPagePointers } from './sweep';
+import { dropFieldChains, dropPagePointers } from './sweep';
 
 /** Annotation subtype per markup kind. */
 const SUBTYPES: Record<MarkupKind, string> = {
@@ -145,6 +145,9 @@ export function attachAnnotations(
   page: PDFPage,
   refs: readonly (PDFRef | null)[],
 ): void {
+  // The chain goes first: the walk of the page pointers stays on the page
+  // then, and does not run through the form of the source.
+  dropFieldChains(context, page.node);
   dropPagePointers(context, page.node);
   removeUnsafeActions(context, page.node);
 

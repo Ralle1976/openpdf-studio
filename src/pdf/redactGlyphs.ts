@@ -7,7 +7,8 @@ import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRef, PDFStream } from '@canto
 import type { PDFContext, PDFObject } from '@cantoo/pdf-lib';
 
 import type { Rect } from '../core/types';
-import { cidOf, codesOf, readCMap, readWidths } from './cmap';
+import { cidOf, codesOf, readCMap } from './cmap';
+import { readWidths } from './cidWidths';
 import type { CMap } from './cmap';
 import { ContentStreamError } from './contentSyntax';
 import { rectsIntersect } from './redactBoxes';

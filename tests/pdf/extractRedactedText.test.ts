@@ -84,6 +84,7 @@ describe('Issue #26: exportText redaction safety and inline text edits', () => {
         selection: [],
         anchor: null,
         formFields: [],
+        formUnread: 0,
         formValues: {},
         metadata: { title: '', author: '', subject: '', keywords: '', creator: '', producer: '' },
         stripMetadata: false,

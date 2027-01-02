@@ -166,14 +166,13 @@ describe('what nothing in the file points at', () => {
     doc.addPage(page);
     attachAnnotations(doc.context, page, [own]);
 
-    // The widget on the page, and the one of the page that was not copied.
-    const widgets = widgetsInTable(doc);
-    expect(widgets).toHaveLength(2);
-    for (const widget of widgets) {
-      expect(widget.has(PAGE)).toBe(false);
-      // The field the widget belongs to is left as it is.
-      expect(widget.has(PDFName.of('Parent'))).toBe(true);
-    }
+    // The widget of the page loses its page and the chain of its field. The
+    // widget of the page that was not copied is led to by nothing from here
+    // on: the sweep takes it, with its page pointer.
+    expect(widgetsInTable(doc)).toHaveLength(2);
+    const [widget] = annotations(doc, 0);
+    expect(widget?.has(PAGE)).toBe(false);
+    expect(widget?.has(PDFName.of('Parent'))).toBe(false);
     expect(annotations(doc, 0).map((annotation) => annotation.get(PAGE))).toEqual([undefined, page.ref]);
   });
 

@@ -209,42 +209,64 @@ export function spansOf(byteRange: readonly number[], size: number): Span[] | nu
 }
 
 /**
- * The parts of the file that no span names, besides the place of the
- * signature itself: a byte range leaves a hole between its first two parts
- * for the signature to stand in.
+ * The parts of the file that no span names and that the exempt place does
+ * not cover.
+ *
+ * A byte range leaves out the place of the signature itself, since no
+ * signature can seal its own bytes. That place is `exempt`: the `/Contents`
+ * entry of the signature dictionary, found in the file where the slot is
+ * inspected. Only those bytes are left out. A hole wider than the entry
+ * leaves bytes outside, and a range that signs ten bytes at each end of the
+ * file leaves a file outside.
  */
-export function outsideOf(spans: readonly Span[], size: number): Span[] {
-  const outside: Span[] = [];
+export function outsideOf(spans: readonly Span[], size: number, exempt: Span | null): Span[] {
+  const gaps: Span[] = [];
   let at = 0;
-  spans.forEach((span, index) => {
-    if (span.start > at && index !== 1) outside.push({ start: at, length: span.start - at });
+  for (const span of spans) {
+    if (span.start > at) gaps.push({ start: at, length: span.start - at });
     at = span.start + span.length;
+  }
+  if (at < size) gaps.push({ start: at, length: size - at });
+  if (!exempt) return gaps;
+  const from = exempt.start;
+  const to = exempt.start + exempt.length;
+  return gaps.flatMap((gap) => {
+    const end = gap.start + gap.length;
+    const kept: Span[] = [];
+    if (from > gap.start) kept.push({ start: gap.start, length: Math.min(from, end) - gap.start });
+    if (to < end) kept.push({ start: Math.max(to, gap.start), length: end - Math.max(to, gap.start) });
+    return kept;
   });
-  if (at < size) outside.push({ start: at, length: size - at });
-  return outside;
-}
-
-/**
- * Whether the spans name every byte of the parts. A signature of the usual
- * two parts does not sign its own place — the hole between them — and that
- * hole counts as covered: no signature can seal itself.
- */
-function coversAll(spans: readonly Span[], parts: readonly Span[]): boolean {
-  const [first, second] = spans;
-  const whole =
-    first && second && spans.length === 2
-      ? [{ start: first.start, length: second.start + second.length - first.start }]
-      : spans;
-  return parts.every((part) =>
-    whole.some((span) => span.start <= part.start && part.start + part.length <= span.start + span.length),
-  );
 }
 
 /** A signature that could seal the bytes a second signature leaves outside its range. */
 export interface Sealing {
   readonly spans: readonly Span[];
+  /** The place the signature leaves out for itself: its `/Contents` entry. */
+  readonly exempt: Span | null;
   /** Whether the bytes the signature names are intact and its signature holds. */
   readonly holds: boolean;
+}
+
+/**
+ * Whether the signature names every byte of the parts. The place it leaves
+ * out for itself counts as covered: no signature can seal itself. A part may
+ * lie across a span and that place, so the bytes are walked from its start.
+ */
+function coversAll(sealing: Sealing, parts: readonly Span[]): boolean {
+  const whole: Span[] = [...sealing.spans];
+  if (sealing.exempt) whole.push(sealing.exempt);
+  whole.sort((left, right) => left.start - right.start);
+  return parts.every((part) => {
+    const end = part.start + part.length;
+    let at = part.start;
+    for (const span of whole) {
+      if (span.start > at) break;
+      at = Math.max(at, span.start + span.length);
+      if (at >= end) return true;
+    }
+    return false;
+  });
 }
 
 /**
@@ -253,7 +275,7 @@ export interface Sealing {
  */
 export function sealingOf(later: readonly Sealing[], outside: readonly Span[]): number | null {
   if (outside.length === 0) return null;
-  const found = later.findIndex((candidate) => candidate.holds && coversAll(candidate.spans, outside));
+  const found = later.findIndex((candidate) => candidate.holds && coversAll(candidate, outside));
   return found < 0 ? null : found;
 }
 

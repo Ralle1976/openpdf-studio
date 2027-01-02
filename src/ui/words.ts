@@ -104,6 +104,8 @@ const GERMAN_LOSS_WORDS: LossWords = {
   fieldsGone: 'Die Formularfelder einer geschwärzten Seite sind weg: Die Seite ist ein Bild.',
   fieldsUnderRedactions:
     'Die im Workbench platzierten Felder unter einer Schwärzung sind weg: Was der Kasten verdeckt, lässt sich nicht lesen.',
+  fieldsNotRead:
+    'Felder eines Formulars wurden nicht gelesen: Der Export trägt sie weiter, wie die Datei sie zeichnet, nicht als Felder.',
   fieldsKept:
     'Ein Formularwert ließ sich nicht in seine Seite einbrennen und bleibt ausfüllbar: Das Leseprogramm zeichnet ihn.',
   annotationsGone:

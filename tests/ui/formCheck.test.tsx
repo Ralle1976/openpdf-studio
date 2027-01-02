@@ -70,7 +70,7 @@ function entries(): Record<string, [string | null, string | null]> {
 describe('the group of the form rules (AT-J08)', () => {
   it('AT-J08 lists every rule with the word of its kind and the sentence of its rule', () => {
     const { fields, form } = ruleForm();
-    render(tree(<FormCheckPanel fields={fields} form={form} />));
+    render(tree(<FormCheckPanel fields={fields} form={form} unread={0} />));
     const group = screen.getByRole('region', { name: 'Form rules' });
     expect(entries()).toEqual({
       name: ['Empty', 'This field must be filled in.'],
@@ -87,7 +87,7 @@ describe('the group of the form rules (AT-J08)', () => {
   it('AT-J08 brings the field of a rule into view', () => {
     const { fields, form } = ruleForm();
     const onLocateField = vi.fn();
-    render(tree(<FormCheckPanel fields={fields} form={form} onLocateField={onLocateField} />));
+    render(tree(<FormCheckPanel fields={fields} form={form} unread={0} onLocateField={onLocateField} />));
     fireEvent.click(screen.getByRole('button', { name: 'Locate word (p. 2)' }));
     expect(onLocateField).toHaveBeenCalledWith('word', 1);
     // Every entry offers its field.
@@ -96,7 +96,7 @@ describe('the group of the form rules (AT-J08)', () => {
 
   it('AT-J08 shows no group over a document without rules', () => {
     const fields = [field('plain')];
-    render(tree(<FormCheckPanel fields={fields} form={resolveForm(fields, { plain: 'x' })} />));
+    render(tree(<FormCheckPanel fields={fields} form={resolveForm(fields, { plain: 'x' })} unread={0} />));
     expect(screen.queryByText('Form rules')).toBeNull();
     expect(screen.queryByRole('listitem')).toBeNull();
   });
@@ -145,7 +145,7 @@ describe('the group of the form rules (AT-J08)', () => {
 
   it('AT-J08 speaks German', () => {
     const { fields, form } = ruleForm();
-    render(tree(<FormCheckPanel fields={fields} form={form} />, 'de'));
+    render(tree(<FormCheckPanel fields={fields} form={form} unread={0} />, 'de'));
     expect(screen.getByRole('region', { name: 'Formularregeln' })).toBeTruthy();
     expect(entries()).toEqual({
       name: ['Leer', 'Dieses Feld muss ausgefüllt werden.'],
@@ -165,7 +165,7 @@ describe('the group of the form rules (AT-J08)', () => {
       field('endless', { script: { calculate: 'while (true) {}' } }),
       field('nothing', { script: { calculate: 'event.value = null.value;' } }),
     ];
-    render(tree(<FormCheckPanel fields={fields} form={resolveForm(fields, {})} />, 'de'));
+    render(tree(<FormCheckPanel fields={fields} form={resolveForm(fields, {})} unread={0} />, 'de'));
     expect(entries()).toEqual({
       mystery: [
         'Nicht gelaufen',
@@ -184,12 +184,74 @@ describe('the group of the form rules (AT-J08)', () => {
     ];
     const form = resolveForm(fields, { hugeAlert: huge, hugeMember: huge });
 
-    render(tree(<FormCheckPanel fields={fields} form={form} />, 'de'));
+    render(tree(<FormCheckPanel fields={fields} form={form} unread={0} />, 'de'));
     const deHints = entries();
     expect(deHints.hugeAlert![0]).toBe('Ungültig');
     expect(deHints.hugeAlert![1]!.length).toBeLessThan(1200);
     expect(deHints.hugeMember![0]).toBe('Nicht gelaufen');
     expect(deHints.hugeMember![1]!.length).toBeLessThan(1200);
+  });
+
+  it('AT-J09 says by its count when fields of the form were not read, beside the rules and without them', () => {
+    // The document hands the count over with its fields; the panel needs no rule to speak.
+    const doc = makeDocState({ formFields: [], formUnread: 3 });
+    const state = reducer(initialState, { type: 'doc/open', doc });
+    const panels = (locale: 'en' | 'de') => (
+      <LocaleProvider storage={{ getItem: () => locale, setItem: () => undefined }} languages={[]}>
+        <DocumentPanels
+          state={state}
+          doc={state.docs[state.activeDocId!]!}
+          onFieldChange={() => undefined}
+          onFieldReset={() => undefined}
+          onRenameField={() => undefined}
+          onFieldOptions={() => undefined}
+          onRemoveField={() => undefined}
+          onFlattenForms={() => undefined}
+          onBatesConfig={() => undefined}
+          onBatesEnabled={() => undefined}
+          onBatesScope={() => undefined}
+          onWatermarkConfig={() => undefined}
+          onWatermarkEnabled={() => undefined}
+          onMetadataChange={() => undefined}
+          onStripMetadata={() => undefined}
+          onRestoreMetadata={() => undefined}
+          onOpenOutline={() => undefined}
+        />
+      </LocaleProvider>
+    );
+    const { unmount } = render(panels('en'));
+    expect(screen.getByRole('region', { name: 'Form rules' })).toBeTruthy();
+    expect(screen.getByText(/3 fields of the form were not read/)).toBeTruthy();
+    // Nothing is said over rules there are none of.
+    expect(screen.queryByText('Every field of the form is valid.')).toBeNull();
+    unmount();
+
+    render(panels('de'));
+    expect(
+      screen.getByText(/3 Felder des Formulars wurden nicht gelesen: Das Formular hält mehr/),
+    ).toBeTruthy();
+  });
+
+  it('AT-J09 names one unread field in the singular, and says it above the rules of the form', () => {
+    const { fields, form } = ruleForm();
+    render(tree(<FormCheckPanel fields={fields} form={form} unread={1} />));
+    const notes = screen.getAllByText(/was not read|were not read/);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.textContent).toMatch(/^One field of the form was not read: /);
+    // The list of the rules stands under the note.
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    expect(notes[0]!.compareDocumentPosition(screen.getAllByRole('listitem')[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('AT-I39 cuts the name of a field an issue names, in the entry and on its button', () => {
+    const long = 'n'.repeat(250_000);
+    const fields = [field(long, { required: true })];
+    render(tree(<FormCheckPanel fields={fields} form={resolveForm(fields, {})} unread={0} onLocateField={() => undefined} />));
+    const label = screen.getByText('Empty').parentElement!.querySelector('.formcheck__field')!.textContent!;
+    expect(label.length).toBe(200);
+    expect(label.endsWith('…')).toBe(true);
+    const locate = screen.getByRole('button', { name: /^Locate n+… \(p\. 2\)$/ });
+    expect(locate.getAttribute('aria-label')!.length).toBeLessThan(250);
   });
 
   it('AT-J08 writes the word of a kind and its hint in colours that stand AA on the card', () => {

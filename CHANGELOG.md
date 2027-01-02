@@ -161,6 +161,77 @@ cut on a tree that holds them.
 
 ### Fixed
 
+- **The Reader of a CMap Returns (#161)** (`src/pdf/cmap.ts`, `src/pdf/cmapParse.ts`,
+  `src/pdf/cidWidths.ts`, `src/pdf/boundedStream.ts`, `src/pdf/redactGlyphs.ts`,
+  `tests/pdf/cmap.test.ts`, `docs/SPEC_WALL.md` §2.6, `AT-X107`, `AT-X108`): the
+  reader of an embedded CMap was written for the hex strings an honest CMap
+  carries. A literal string — the system information of the font, a code
+  written as a string — made it stand on a bracket for good, and so did a
+  string the stream never closed or a closing bracket that stood alone: the
+  page never came, and the words with it. The reader is one of its own now and
+  bounds its work before it does it: a literal string is read, a stray
+  delimiter is refused with the byte it stands at, and a CMap with more pieces
+  than the reader walks through, a stream that inflates past its byte cap and a
+  stream no filter decodes are refused before they are decoded whole.
+
+- **Only the Place of the Signature Is Outside Its Byte Range (#162)**
+  (`src/core/signature.ts`, `src/pdf/signatureRead.ts`, `src/pdf/signatureInspect.ts`,
+  `tests/core/signature.test.ts`, `tests/pdf/signatureVerify.test.ts`,
+  `docs/SPEC_WALL.md` §11, `AT-A07`): the inspection left the hole between the
+  two parts of a byte range out of the bytes it counted, as wide as the hole
+  was. A signer who signed ten bytes at each end of the file and left the rest
+  in the hole got a file that was said to be whole. The place of `/Contents` —
+  its name, its brackets and its digits — is found in the bytes of the file,
+  and only that place is left out; every other byte outside the ranges is
+  named by its count, though digest and signature hold.
+
+- **A Kept Widget Brings No Form Along (#163)** (`src/pdf/sweep.ts`,
+  `src/pdf/annotation.ts`, `src/pdf/export.ts`, `tests/pdf/sweep.test.ts`,
+  `tests/pdf/exportFormChain.test.ts`, `docs/SPEC_WALL.md` §4.11, `AT-X109`,
+  `AT-X110`): a button or a signature widget stays on an exported page for its
+  look alone, and its `/Parent` led up to a copy of the AcroForm of the source
+  — every field, on the pages that were not exported too, with every value. A
+  text field with a secret on a page that was left out travelled into the
+  file. The export takes the chain off the widgets it keeps before the sweep,
+  and a file that carries a second form beside its own after the sweep is not
+  written.
+
+- **A Form Is Read to a Count, and Says How Many It Did Not Read (#164)**
+  (`src/pdf/formRead.ts`, `src/pdf/formFieldRead.ts`, `src/pdf/formNames.ts`,
+  `src/core/formParse.ts`, `src/state/types.ts`, `src/state/opening.ts`,
+  `src/ui/FormCheckPanel.tsx`, `src/ui/DocumentPanels.tsx`,
+  `src/ui/germanWordsRules.ts`, `src/ui/words.ts`, `src/core/exportLoss.ts`,
+  `src/pdf/exportLoss.ts`, `tests/pdf/formBounds.test.ts`,
+  `tests/ui/formCheck.test.tsx`, `tests/state/hostileFormWorkflow.test.tsx`,
+  `tests/core/exportLoss.test.ts`, `docs/SPEC_WALL.md` §2.15 and §4.13,
+  `AT-I39`, `AT-I40`, `AT-J09`, `AT-J11`): the reader walked every field of a
+  form, parsed the script of each, and walked the chain of the parents as far
+  as it led — a form that named a field as its own ancestor, or a name written
+  as a name instead of a string, ended the read of the file in a stack
+  overflow or a throw, and the file did not open. A form is read to two
+  thousand fields, a name to 4096 signs over 32 parents, and a field beyond is
+  not read; the group of the form rules says how many were not read — one in
+  the singular, more in the plural, above its rules and without any — and the
+  export carries such a field as the file drew it and names it. A script is
+  parsed once per text, and the parse stops at a budget of a million signs.
+
+- **A Stall Is Paid Once (#165)** (`src/core/formCalc.ts`,
+  `tests/core/formCalc.test.ts`, `docs/SPEC_WALL.md` §4.13, `AT-J10`): the
+  resolution of a form was kept only when it ended well. A script that ran out
+  of time on every call was run again by every panel that asked for the rules
+  of the form — the stall was paid per drawing. A resolution that ran out of
+  time is kept for the life of the values, and a changed value asks for a new
+  run.
+
+- **A Script as a Plain String Gets the Bound of a Stream (#166)**
+  (`src/pdf/formScripts.ts`, `src/pdf/stringText.ts`, `tests/pdf/formBounds.test.ts`,
+  `docs/SPEC_WALL.md` §4.13, `AT-I38`): a `/JS` written as a plain string was
+  read whole, with a decoder that spreads the signs of a string as arguments —
+  a string of 125 000 signs ended the read of the form in a stack overflow. A
+  plain string gets the bound of a stream, 65536 signs, is decoded in pieces
+  and once per object however many fields share it, and the field says why its
+  script does not run.
+
 - **A Signature the Vault Keeps Is in the File, or the Export Says So (#140)**
   (`src/pdf/burnImage.ts`, `src/pdf/burn.ts`, `src/pdf/export.ts`,
   `src/core/exportLoss.ts`, `src/ui/words.ts`,

@@ -69,6 +69,7 @@ export function makeDocState(overrides: Partial<DocumentState> = {}): DocumentSt
     anchor: null,
     active: 0,
     formFields: [],
+    formUnread: 0,
     formValues: {},
     metadata: { ...EMPTY_METADATA },
     stripMetadata: false,

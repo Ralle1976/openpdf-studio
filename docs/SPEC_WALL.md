@@ -215,6 +215,14 @@ vertical writing are refused to the picture. An encoding that renames glyphs thr
 /Differences is measured by the widths of the file when it names a /Widths array, and by
 the widest glyph of the font for the renamed codes when only the metrics of a standard
 font stand behind it; a renaming whose widths nothing describes is refused.
+An embedded CMap is read by a reader of its own that bounds its work before it
+does it: a literal string — the system information every honest CMap names, a code
+written as a string — is read like a hex string; a string the stream never closes and
+a closing bracket or a closing angle bracket that stands alone are refused with the
+byte it stands at, and the reader returns. A CMap with more pieces than the reader
+walks through, a stream that inflates past its byte cap and a stream no filter of the
+reader decodes are refused before they are decoded whole (`AT-X107`, `AT-X108`).
+Before, the reader stood on a bracket for good and the words of a page never came.
 
 The **ink of the workbench itself** is drawn with the standard fonts of the format, whose
 encoding carries the Latin alphabet and a handful of its marks. Ink that reaches past
@@ -586,6 +594,9 @@ openpdf-studio-locale = "de"
   workbench the same way: the sandbox throws them with their gaps, and the panel
   fills the gaps and speaks the sentence in the language of the session, a
   sentence that stands in a gap included (§11.3, `AT-J08`).
+- The count of the fields of a form that were not read is a word of the workbench the
+  same way, in the singular and in the plural (§4.13, `AT-J09`), and so is the sentence
+  of the report of the export that names them.
 - The switch stands in the toolbar, a group of two, the word of the choice pressed.
   On a phone under 480 px it takes a row of its own under the operations, so the
   name of the document is not cut (`AT-U146` … `AT-U153`, `AT-H08`).
@@ -876,6 +887,12 @@ item    := number | number "-" number | "all" | "-number" | "number-"
   source document and not on its pages is not carried: the bookmarks (§2.9), the
   attachments, the page labels and the tags for screen readers. A page that is not
   exported leaves nothing in the file.
+- The **form** of the source is not carried either. A kept annotation — a button, a
+  signature widget — stays on its page for its look alone, and the chain of its parents
+  does not bring the form of the source along: a field on a page that was not exported is
+  in no object of the file, and a field under a redaction box stays on its page blank. A
+  source that carries a second form beside the one its catalog names is refused by name,
+  and no file is written (`AT-X109`, `AT-X110`).
 - A page brought along from another file can **act**: start a program, run a script, open
   an address that a reader runs as code. The export writes none of these — not in the
   annotations of the page, not in the triggers of the page, not in the fields its widgets
@@ -1020,6 +1037,21 @@ item    := number | number "-" number | "all" | "-number" | "number-"
   keeps the inspector and page widget in sync, the panel offers a button to scroll and focus a
   field's visible widget on the page (`AT-I36`), and editable export writes multi-select option
   lists intact alongside edited values (`AT-I37`).
+- What a form of a third party may hold is bounded, and what lies beyond a bound is not
+  read. A form is read to two thousand fields. A field is read under a name of at most
+  4096 signs, written as a string or a hex string and joined over its parents to a depth
+  of 32. A script written as a plain string gets the bound of a stream, 65536 signs, and
+  every string is decoded in pieces and once per object (`AT-I38`, `AT-I39`, `AT-I40`).
+  A field beyond a bound is not read, and the form says how many it did not read — in the
+  group of the form rules, one in the singular and more in the plural, above its rules
+  and without any, and in the report of the export, which carries such a field as the
+  file drew it (`AT-J09`). The names of the fields that were not read are not listed.
+- A resolution that ran out of time is kept for the life of the values: a panel that
+  asks again gets it and does not pay the stall again, and a changed value asks for a new
+  run (`AT-J10`). A script is parsed once per text, however many fields share it and
+  however often the form is read, and the parse stops at a budget of a million signs and
+  says of every field beyond it that its script does not run; the budget is taken once
+  per form, so a second asking parses nothing and runs the same fields (`AT-J11`).
 
 ### 4.14 Bates numbering
 
@@ -1559,6 +1591,10 @@ an edit: Undo and Redo are not touched by a calculation.
      digest the signature names and compared with the message digest of the signed
      attributes; the signature of the signer is verified over the signed attributes
      (§11.5).
+   - The bytes outside the byte range are counted, and the place of `/Contents` — its
+     name, its brackets and its digits — is not among them. A signature whose range
+     signs ten bytes at each end of the file is named by its count though digest and
+     signature hold, and so is every byte beyond the hole of its own entry (`AT-A07`).
    - The certificate of the signer is read by the workbench's own reader of DER
      (`src/pdf/der.ts`, `src/pdf/cmsRead.ts`): subject, issuer, serial number,
      validity, the public key and the certificates the signature carries. No

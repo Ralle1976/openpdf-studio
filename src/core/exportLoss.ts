@@ -25,6 +25,7 @@ export const EXPORT_LOSSES = [
   'signatures-without-ink',
   'fields-on-flattened-pages',
   'fields-under-redactions',
+  'fields-not-read',
   'fields-not-flattened',
   'annotations-on-flattened-pages',
   'links-to-pages',
@@ -62,6 +63,8 @@ export interface LossWords {
   fieldsGone: string;
   /** The sentence over the fields of the workbench that lie under a redaction. */
   fieldsUnderRedactions: string;
+  /** The sentence over the fields of a form the reader did not read. */
+  fieldsNotRead: string;
   /** The sentence over a value that stayed fillable when the form was flattened. */
   fieldsKept: string;
   /** The sentence over the annotations of a flattened page. */
@@ -87,6 +90,8 @@ export const ENGLISH_LOSS_WORDS: LossWords = {
   fieldsGone: 'The form fields of a redacted page are gone: the page is a picture.',
   fieldsUnderRedactions:
     'The fields authored in the workbench under a redaction are gone: what the box hides cannot be read.',
+  fieldsNotRead:
+    'Fields of a form were not read: the export carries them as the file drew them, not as fields.',
   fieldsKept:
     'A value of the form could not be baked into its page and stays fillable: the reader draws it.',
   annotationsGone:
@@ -146,6 +151,7 @@ export function exportLossMessage(
   if (present.has('signatures-without-ink')) sentences.push(words.signatureWithoutInk);
   if (present.has('fields-on-flattened-pages')) sentences.push(words.fieldsGone);
   if (present.has('fields-under-redactions')) sentences.push(words.fieldsUnderRedactions);
+  if (present.has('fields-not-read')) sentences.push(words.fieldsNotRead);
   if (present.has('fields-not-flattened')) sentences.push(words.fieldsKept);
   if (present.has('annotations-on-flattened-pages')) sentences.push(words.annotationsGone);
   if (present.has('links-to-pages')) sentences.push(words.linkWithoutTarget);

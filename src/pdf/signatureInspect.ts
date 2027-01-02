@@ -12,7 +12,7 @@ import { chainOf, notChecked, outsideOf, sealingOf, spansOf, standingOf, validit
 import type { Digest, Outcome, Span, Standing, Unchecked } from '../core/signature';
 import { checkCms, checkChain, readPublicKey } from './signatureVerify';
 import type { PublicKey } from './signatureVerify';
-import { signatureSlots } from './signatureRead';
+import { contentsPlace, signatureSlots } from './signatureRead';
 import type { SignatureSlot } from './signatureRead';
 import { checkSignatureStamp, checkTimeStamp } from './timeStamp';
 import type { TimeStampCheck } from './timeStamp';
@@ -61,9 +61,19 @@ export interface SignatureView {
 interface Checked {
   readonly view: SignatureView;
   readonly spans: readonly Span[] | null;
+  /** The place of the `/Contents` entry of the signature, where the file carries it in the hole of its range. */
+  readonly exempt: Span | null;
   readonly outside: readonly Span[];
   /** Whether the signed bytes are intact and the signature holds. */
   readonly holds: boolean;
+}
+
+/** The hole a byte range of two parts leaves between them; null where it leaves none. */
+function holeOf(spans: readonly Span[]): Span | null {
+  const [first, second] = spans;
+  if (!first || !second) return null;
+  const start = first.start + first.length;
+  return { start, length: second.start - start };
 }
 
 /** The bytes a byte range names, one after the other. */
@@ -109,7 +119,11 @@ async function inspectSlot(
 ): Promise<Checked> {
   const spans = spansOf(slot.byteRange, bytes.length);
   const signed = spans ? signedBytes(bytes, spans) : null;
-  const outside = spans ? outsideOf(spans, bytes.length) : [];
+  // Only the place of the signature itself is left out of the bytes outside
+  // the range; a hole wider than that place names its other bytes.
+  const hole = spans ? holeOf(spans) : null;
+  const exempt = hole && slot.contents ? contentsPlace(bytes, hole, slot.contents) : null;
+  const outside = spans ? outsideOf(spans, bytes.length, exempt) : [];
   const contents = slot.contents;
   const unreadable = unreadableOf(slot, spans);
   const cms = contents && !slot.timeStamp ? await checkCms(subtle, contents, signed) : null;
@@ -168,6 +182,7 @@ async function inspectSlot(
       stamp,
     },
     spans,
+    exempt,
     outside,
     holds: integrity.check === 'holds' && signature.check === 'holds',
   };
@@ -193,7 +208,7 @@ export async function inspectSignatures(
     if (!view.outside) return view;
     const later = checked.slice(index + 1).filter((sealer) => !sealer.view.timeStamp && sealer.spans);
     const found = sealingOf(
-      later.map((sealer) => ({ spans: sealer.spans ?? [], holds: sealer.holds })),
+      later.map((sealer) => ({ spans: sealer.spans ?? [], exempt: sealer.exempt, holds: sealer.holds })),
       outside,
     );
     return { ...view, outside: { ...view.outside, sealedBy: found === null ? null : later[found]!.view.name } };

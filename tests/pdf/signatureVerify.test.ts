@@ -99,6 +99,53 @@ describe('the integrity of the signed bytes (AT-A01)', () => {
   });
 });
 
+describe('the hole of the byte range (AT-A07)', () => {
+  /** A document with the place of its signature and its length, signed by nobody. */
+  const bare = async (): Promise<SignedPdf> => signedPdf([{ make: async () => new Uint8Array([0]) }]);
+
+  it('AT-A07 leaves the place of the signature out of the bytes outside its range, be it the digits alone or the whole entry', async () => {
+    const digitsOnly = (await signedDocument()).pdf;
+    expect((await inspect(digitsOnly))[0]!.outside).toBeNull();
+
+    const { pdf } = await signedDocument();
+    const brackets = pdf.places[0]!.end;
+    const total = pdf.bytes.length;
+    const name = new TextDecoder().decode(pdf.bytes).indexOf('/Contents');
+    // A signer that signed neither the name of the entry nor its brackets.
+    const wholeEntry = await signedPdf([{ make: signatureOf(await identities()), range: [0, name, brackets + 1, total - brackets - 1] }]);
+    const [view] = await inspect(wholeEntry);
+    expect(view!.integrity).toEqual(HOLDS);
+    expect(view!.outside).toBeNull();
+  });
+
+  it('AT-A07 names every byte outside a range that signs ten bytes at each end of the file, though the signature holds', async () => {
+    const probe = await bare();
+    const total = probe.bytes.length;
+    const pdf = await signedPdf([{ make: signatureOf(await identities()), range: [0, 10, total - 10, 10] }]);
+
+    const [view] = await inspect(pdf);
+
+    expect(view!.integrity).toEqual(HOLDS);
+    expect(view!.signature).toEqual(HOLDS);
+    // Everything but the twenty signed bytes and the entry of the signature: its name, its brackets and its digits.
+    const entry = probe.places[0]!.end + 1 - new TextDecoder().decode(probe.bytes).indexOf('/Contents');
+    expect(view!.outside).toEqual({ bytes: total - 20 - entry, sealedBy: null });
+  });
+
+  it('AT-A07 names the bytes of a hole wider than the entry of the signature, on both sides of it', async () => {
+    const probe = await bare();
+    const { start, end } = probe.places[0]!;
+    const total = probe.bytes.length;
+    // The hole takes forty bytes around the digits of the signature; its entry is the digits, their brackets and their name.
+    const pdf = await signedPdf([{ make: signatureOf(await identities()), range: [0, start - 40, end + 40, total - end - 40] }]);
+
+    const [view] = await inspect(pdf);
+
+    expect(view!.integrity).toEqual(HOLDS);
+    expect(view!.outside).toEqual({ bytes: 80 - 12, sealedBy: null });
+  });
+});
+
 describe('the signature of the signer (AT-A02)', () => {
   it('AT-A02 verifies a signature of an RSA key and one of an ECDSA key over the signed attributes', async () => {
     const who = await identities();

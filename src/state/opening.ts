@@ -94,6 +94,7 @@ export async function openDocument(id: string, file: File, password?: string): P
     anchor: null,
     active: 0,
     formFields: form?.fields ?? [],
+    formUnread: form?.unread ?? 0,
     formValues: emptyFormValues(),
     metadata: readMetadata(pdf),
     stripMetadata: false,
